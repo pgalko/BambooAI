@@ -41,7 +41,7 @@ def why_not(fn):
     return None
 
 
-WHISPER = "openai/whisper-large-v3-turbo"
+MODEL = "openai/gpt-transcribe"
 OWN = {"agent_configs": [{"agent": "Analyst", "details": {"model": "vendor/analyst", "provider": "openrouter"}},
                          {"agent": "Dictation", "details": {"model": "vendor/speech", "provider": "openrouter"}}]}
 NONE = {"agent_configs": [{"agent": "Analyst", "details": {"model": "vendor/analyst", "provider": "openrouter"}}]}
@@ -50,8 +50,8 @@ NAMELESS = {"agent_configs": [{"agent": "Dictation", "details": {"provider": "op
 KEY = {"openrouter": "key-1"}
 
 # ---------------------------------------------------------------------------------- the seat, and when dictation can run
-check("the seat: a configuration's own, and for one without the seat - every one written before it - Whisper large v3 turbo on OpenRouter",
-      D.seat_of(OWN) == {"model": "vendor/speech", "provider": "openrouter"} and D.seat_of(NONE) == D.seat_of({}) == D.seat_of(None) == {"provider": "openrouter", "model": WHISPER},
+check("the seat: a configuration's own, and for one without the seat - every one written before it - OpenAI's GPT Transcribe on OpenRouter",
+      D.seat_of(OWN) == {"model": "vendor/speech", "provider": "openrouter"} and D.seat_of(NONE) == D.seat_of({}) == D.seat_of(None) == {"provider": "openrouter", "model": MODEL},
       (D.seat_of(OWN), D.seat_of(NONE)))
 with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "from-the-environment"}):
     by_env = [D.unavailable(NONE), D.unavailable(OWN)]
@@ -65,7 +65,7 @@ check("a recording's format, as the provider names it, from the content type the
       "nothing for what is no recording",
       [D.format_of(t) for t in ("audio/webm;codecs=opus", "audio/webm", "Audio/MP4; codecs=mp4a.40.2", "audio/ogg; codecs=opus", "audio/wav", "audio/mpeg")] == ["webm", "webm", "m4a", "ogg", "wav", "mp3"]
       and [D.format_of(t) for t in ("application/json", "text/plain", "video/webm", "", None)] == [""] * 5, [D.format_of(t) for t in ("audio/webm;codecs=opus", "Audio/MP4; codecs=mp4a.40.2", "video/webm")])
-check("the limits: a take of three minutes at most, ten megabytes, and thirty takes waiting to be logged", (D.SECONDS, D.MAX_BYTES, D.WAITING) == (180, 10 * 1024 * 1024, 30), (D.SECONDS, D.MAX_BYTES, D.WAITING))
+check("the limits: a take of three minutes at most, ten megabytes, and ten takes waiting to be logged", (D.SECONDS, D.MAX_BYTES, D.WAITING) == (180, 10 * 1024 * 1024, 10), (D.SECONDS, D.MAX_BYTES, D.WAITING))
 
 # ---------------------------------------------------------------------------------- the request, and what is read back
 AUDIO = b"\x1aE\xdf\xa3 a recording of the field trial's question"
@@ -84,10 +84,10 @@ with mock.patch.object(D, "send", answering(200, REPLY)):
     take, take_default = D.transcribe(AUDIO, "webm", OWN, KEY), D.transcribe(AUDIO, "m4a", NONE, KEY)
 check("one request: the seat's model, the recording in base64 with its format, sent with the provider's key - and nothing else",
       sent[0] == ("key-1", {"model": "vendor/speech", "input_audio": {"data": base64.b64encode(AUDIO).decode("ascii"), "format": "webm"}})
-      and sent[1][1]["model"] == WHISPER and sent[1][1]["input_audio"]["format"] == "m4a" and len(sent) == 2, sent[0])
+      and sent[1][1]["model"] == MODEL and sent[1][1]["input_audio"]["format"] == "m4a" and len(sent) == 2, sent[0])
 check("what is read back: the words without the blanks around them, the recording's length and the cost as the provider says them, the model, and how long the request took",
       take["text"] == "Does the watering regime still matter once the soil is allowed for?" and take["seconds"] == 14.2 and take["cost"] == 0.0000426 and take["model"] == "vendor/speech"
-      and 0 <= take["elapsed"] < 5 and set(take) == {"text", "seconds", "cost", "model", "elapsed"} and take_default["model"] == WHISPER, take)
+      and 0 <= take["elapsed"] < 5 and set(take) == {"text", "seconds", "cost", "model", "elapsed"} and take_default["model"] == MODEL, take)
 with mock.patch.object(D, "send", answering(200, {"text": "  "})):
     silent = D.transcribe(AUDIO, "webm", NONE, KEY)
 with mock.patch.object(D, "send", answering(200, {"usage": "none"})):
@@ -164,13 +164,13 @@ log = log_manager.LogAndCallManager({"vendor/analyst": {"prompt_tokens": 0.001, 
 log.supabase_client = store
 MESSAGE = [{"role": "user", "content": "<a recording of 133 seconds, not kept>"}]
 with mock.patch.dict(os.environ, {"AUTH_MODE": "single"}):
-    log.write_to_log("Dictation", "c1", "2026-11-28 10:00:00", WHISPER, MESSAGE, "Does regime B still lead on clay?", 0, 0, 0, 1.3, 0, audio_fee=0.000399)
+    log.write_to_log("Dictation", "c1", "2026-11-28 10:00:00", MODEL, MESSAGE, "Does regime B still lead on clay?", 0, 0, 0, 1.3, 0, audio_fee=0.000399)
     log.write_to_log("Analyst", "c1", "2026-11-28 10:00:05", "vendor/analyst", [{"role": "user", "content": "q"}], "reply", 1000, 500, 1500, 2.0, 250.0)
-    log.write_to_log("Dictation", "c2", "2026-11-28 10:01:00", WHISPER, MESSAGE, "", 0, 0, 0, 0.4, 0, audio_fee=-1)
+    log.write_to_log("Dictation", "c2", "2026-11-28 10:01:00", MODEL, MESSAGE, "", 0, 0, 0, 0.4, 0, audio_fee=-1)
 entries = json.load(open(log.run_log_file_path, encoding="utf-8"))
 check("a take in the run log: the Dictation seat's entry under its chain, the words that came back, the note that stands for the recording, no tokens, and the provider's fee as its whole "
       "cost; a call of another seat carries no such fee",
-      [(e["agent"], e["chain_id"]) for e in entries] == [("Dictation", "c1"), ("Analyst", "c1"), ("Dictation", "c2")] and entries[0]["model"] == WHISPER
+      [(e["agent"], e["chain_id"]) for e in entries] == [("Dictation", "c1"), ("Analyst", "c1"), ("Dictation", "c2")] and entries[0]["model"] == MODEL
       and entries[0]["content"] == "Does regime B still lead on clay?" and entries[0]["messages"] == MESSAGE and entries[0]["total_tokens"] == 0
       and entries[0]["audio_fee"] == entries[0]["cost"] == 0.000399 and entries[1]["audio_fee"] == 0.0 and abs(entries[1]["cost"] - 0.003) < 1e-12, entries[0])
 check("... in the chain's running cost with the calls beside it, and in the usage table as the row's cost - to the four places a row keeps; a fee below zero is none",
@@ -180,9 +180,9 @@ check("... in the chain's running cost with the calls beside it, and in the usag
 # ---------------------------------------------------------------------------------- the shipped configurations
 TPL = json.load(open(os.path.join(ROOT, "web_app", "LLM_CONFIG_template.json"), encoding="utf-8"))
 SAMPLE = json.load(open(os.path.join(ROOT, "LLM_CONFIG_sample.json"), encoding="utf-8"))
-SEAT = {"model": WHISPER, "provider": "openrouter"}
+SEAT = {"model": MODEL, "provider": "openrouter"}
 levels = {lv: {a["agent"]: a["details"] for a in TPL[f"{lv}_agent_configs"]} for lv in ("free", "cost", "performance", "max")}
-check("the template seats Dictation on each of its four levels, and the sample seats it too: Whisper large v3 turbo on OpenRouter, the model and the provider and nothing else - what a "
+check("the template seats Dictation on each of its four levels, and the sample seats it too: OpenAI's GPT Transcribe on OpenRouter, the model and the provider and nothing else - what a "
       "configuration without the seat is read as",
       all(s.get("Dictation") == SEAT for s in levels.values()) and {a["agent"]: a["details"] for a in SAMPLE["agent_configs"]}.get("Dictation") == SEAT == D.DEFAULT,
       {lv: s.get("Dictation") for lv, s in levels.items()})
@@ -191,7 +191,7 @@ manager = ModelManager(config={"agent_configs": OWN["agent_configs"] + [{"agent"
                                "model_properties": {"vendor/analyst": {"prompt_tokens": 0.001, "completion_tokens": 0.004}}})
 check("the pricing check leaves the seat alone - a take costs what its provider reports, and the configuration holds no price for a speech model: no level of the template has an unpriced "
       "seat, and beside a seat that is unpriced only that one is named",
-      WHISPER not in TPL["model_properties"] and WHISPER not in SAMPLE["model_properties"] and unpriced == {lv: [] for lv in levels}
+      MODEL not in TPL["model_properties"] and MODEL not in SAMPLE["model_properties"] and unpriced == {lv: [] for lv in levels}
       and manager.unpriced_seats() == [("Reviewer", "vendor/unpriced")], (unpriced, manager.unpriced_seats()))
 with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "k"}):
     runs = [D.unavailable(web_search.flat(TPL, lv)) for lv in levels] + [D.unavailable(SAMPLE)]

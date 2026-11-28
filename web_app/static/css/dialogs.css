@@ -1182,10 +1182,12 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
    than reads well; the chips of the step's code stand under the words. Under a failed attempt's error, the same two lines */
 #codeMapModal .cm-plain { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
 #codeMapModal .cm-lines { display: grid; grid-template-columns: 78px minmax(0, 860px); gap: 5px 0; font-family: var(--font-ui); font-size: 12.5px; line-height: 1.45; color: var(--text-primary); }
-#codeMapModal .cm-lines .l { padding-top: 2px; font-size: var(--fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-tertiary); }
+#codeMapModal .cm-lines .l { padding-top: 3px; font-size: var(--fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-tertiary); }
+/* what a step did reads first; what it showed a shade softer (2026-11-29, the product owner's pick of three mockups) */
+#codeMapModal .cm-did { font-weight: 600; font-size: 14px; line-height: 1.4; }
+#codeMapModal .cm-showed { color: var(--text-secondary); }
 #codeMapModal .cm-what.plain .cm-chips { margin: 7px 0 0 78px; }
 #codeMapModal .cm-failed-text .cm-lines, #codeMapModal .cm-restricted-text .cm-lines { margin-top: 5px; }
-#codeMapModal .cm-failed-text .cm-showed, #codeMapModal .cm-restricted-text .cm-showed { color: var(--text-secondary); }
 #codeMapModal .cm-failed-text { grid-column: span 2; padding: 8px 14px 8px 16px; font-size: var(--fs-meta); line-height: 1.45; color: var(--text-tertiary); }
 #codeMapModal .cm-failed-text .k { color: var(--c-fail); }
 #codeMapModal .cm-failed-text .err { font-family: var(--font-mono); font-size: var(--fs-small); color: var(--c-fail); }

@@ -89,13 +89,17 @@ def walk_dictation(page, mod, wa, edition, user):
                  icon: shown(b.querySelector('svg')), mark: shown(b.querySelector('i')), live: shown(live), liveBox: box(live), time: live.querySelector('.t').textContent,
                  bars: [...live.querySelectorAll('.bars b')].map(x => Math.round(x.getBoundingClientRect().height)), says: shown(says) ? line.textContent : null, line: box(line), input: box(input),
                  hint: getComputedStyle(input, '::placeholder').color, dim: getComputedStyle(send).opacity, text: input.value, focus: document.activeElement.id, holds: DictationUI.holds(),
+                 colours: (() => { const probe = document.createElement('i'); probe.style.color = 'var(--c-fail)'; document.body.appendChild(probe); const fail = getComputedStyle(probe).color; probe.remove();
+                     const mark = getComputedStyle(b.querySelector('i')), bar = getComputedStyle(live.querySelector('.bars b')), own = getComputedStyle(b);
+                     return { red: [mark.backgroundColor, bar.backgroundColor, own.backgroundColor, own.boxShadow].filter(c => c.includes(fail)).length, mark: mark.backgroundColor, text: getComputedStyle(input).color,
+                              ring: (own.boxShadow.match(/rgba?\\(/g) || []).length }; })(),
                  chains: responses.length, running: queryRunning, popup: getComputedStyle(document.getElementById('summaryPopup')).display !== 'none' ? document.getElementById('summaryContent').textContent : '' }; }""")
     rows0, month0, rest = len(usage_rows(wa, edition, user)), month_queries(page), state()
     told = page.evaluate("async () => { const r = await window.authService.fetch('/dictate'); return [r.status, await r.json()]; }")
     check("dictation (0370): the server says a take can be written down here, three minutes at the most, and the query box has its microphone - a button left of the send button, in line "
-          "with it, that says Dictate; at rest there is no level, no time and no line in the box",
+          "with it and as large (0371), that says Dictate; at rest there is no level, no time and no line in the box",
           told == [200, {"available": True, "seconds": 180}] and rest["title"] == "Dictate" and rest["state"] == "idle" and rest["icon"] and not rest["mark"] and not rest["live"] and rest["says"] is None
-          and 4 <= rest["send"]["l"] - rest["button"]["r"] <= 10 and abs(rest["button"]["mid"] - rest["send"]["mid"]) < 1.5 and (rest["button"]["w"], rest["button"]["h"]) == (28, 28)
+          and 4 <= rest["send"]["l"] - rest["button"]["r"] <= 10 and abs(rest["button"]["mid"] - rest["send"]["mid"]) < 1.5 and (rest["button"]["w"], rest["button"]["h"]) == (rest["send"]["w"], rest["send"]["h"]) == (24, 24)
           and rest["dim"] == "1" and not rest["holds"], (told, rest))
     own_hint = rest["hint"]
     page.click("#dictateButton")
@@ -104,11 +108,13 @@ def walk_dictation(page, mod, wa, edition, user):
     page.wait_for_function("() => document.querySelector('.dictate-live .t').textContent === '0:01'", timeout=10000)
     rec = state()
     check("a click starts a take, recorded from the browser's microphone: the button is a red square that says what a click does, the time counts beside it and the level moves with the "
-          "sound - both left of the button, clear of it. The empty box says it is listening, where its own hint stood, which is hidden meanwhile; the send button is dimmed",
+          "sound - both left of the button, clear of it. The empty box says it is listening, where its own hint stood, which is hidden meanwhile; the send button is dimmed. All of it in "
+          "the page's neutral colours (0371): the square in the text's colour, one thin ring around the button, no red anywhere",
           rec["state"] == "recording" and rec["title"] == "Stop, and write down what you said" and rec["mark"] and not rec["icon"] and rec["live"] and rec["time"] == "0:01" and len(rec["bars"]) == 7
           and max(rec["bars"]) > 8 and min(rec["bars"]) < max(rec["bars"]) and rec["liveBox"]["r"] < rec["button"]["l"] and abs(rec["liveBox"]["mid"] - rec["button"]["mid"]) < 2
           and rec["says"] == "Listening… press the square when you are done" and abs(rec["line"]["l"] - rec["input"]["l"] - 12) < 1.5 and rec["line"]["mid"] < rec["input"]["mid"] + 2
-          and rec["hint"] == "rgba(0, 0, 0, 0)" and own_hint != rec["hint"] and rec["dim"] == "0.35" and rec["holds"], rec)
+          and rec["hint"] == "rgba(0, 0, 0, 0)" and own_hint != rec["hint"] and rec["dim"] == "0.35" and rec["holds"]
+          and rec["colours"]["red"] == 0 and rec["colours"]["mark"] == rec["colours"]["text"] and rec["colours"]["ring"] == 1 and (rec["button"]["w"], rec["button"]["h"]) == (24, 24), rec)
     page.fill("#queryInput", "Typed before the take")
     page.keyboard.press("Control+Enter")
     page.wait_for_timeout(400)
@@ -142,7 +148,7 @@ def walk_dictation(page, mod, wa, edition, user):
           "recording in the format the browser recorded, and nothing else - and the words stand in the box, with the cursor there. Nothing is sent: no analysis started, no query "
           "counted, nothing on the records yet",
           done["state"] == "idle" and done["text"] == mod.DICTATED and done["focus"] == "queryInput" and done["chains"] == 0 and not done["running"] and done["popup"] == ""
-          and len(takes) == 1 and takes[0]["key"] == "stack-search-key" and takes[0]["model"] == "openai/whisper-large-v3-turbo" and takes[0]["format"] == "webm" and takes[0]["bytes"] > 1000
+          and len(takes) == 1 and takes[0]["key"] == "stack-search-key" and takes[0]["model"] == "openai/gpt-transcribe" and takes[0]["format"] == "webm" and takes[0]["bytes"] > 1000
           and takes[0]["fields"] == ["input_audio", "model"] and len(usage_rows(wa, edition, user)) == rows0 and month_queries(page) == month0, (done, takes))
     page.click("#submitQuery")
     wait_run_end(page, 1)
@@ -154,7 +160,7 @@ def walk_dictation(page, mod, wa, edition, user):
           "the speech model, no tokens and the cost the speech service reported - and no other row of the kind. The run's cost on its closing card has the take's in it; one query is "
           "counted, the analysis",
           ran["asked"] == mod.DICTATED and "Replay reproduced" in ran["done"] and ran["box"] == ""
-          and (str(first.get("agent")), str(first.get("chain_id")), str(first.get("model")), int(first.get("prompt_tokens") or 0), int(first.get("completion_tokens") or 0)) == ("Dictation", ran["chain"], "openai/whisper-large-v3-turbo", 0, 0)
+          and (str(first.get("agent")), str(first.get("chain_id")), str(first.get("model")), int(first.get("prompt_tokens") or 0), int(first.get("completion_tokens") or 0)) == ("Dictation", ran["chain"], "openai/gpt-transcribe", 0, 0)
           and abs(float(first.get("cost") or 0) - 0.0004) < 1e-9 and [str(r.get("agent")) for r in new].count("Dictation") == 1 and {str(r.get("chain_id")) for r in new} == {ran["chain"]}
           and abs(ran["cost"] - sum(float(r.get("cost") or 0) for r in new)) < 1e-3 and ran["cost"] >= 0.0004
           and month_queries(page) == month0 + (1 if edition == "hosted" else 0) and len(sent()) == 1, (ran, [(r.get("agent"), r.get("chain_id"), r.get("cost")) for r in new], month0))
@@ -2647,15 +2653,17 @@ def main():
                   cm_head["chain"] == "chain 1" and cm_head["built"] == "end" and "cells" in cm_head["facts"] and "built" not in cm_head["line"] and cm_head["rows"] >= 3 and cm_head["failed"] == 1 and cm_head["lanes"] == ["field_trial.csv"]
                   and 70 < cm_head["lanesHeight"] < 160 and cm_head["results"] >= 1, cm_head)
             # the steps in plain words (0367, analyst/plain.py): written by the run's last call - the scripted model says each step back from the prompt it was given, and
-            # puts a number no record holds into the first step's lines, which therefore do not hold
+            # puts a number no record holds into the first step's lines: the sentence that carries it is left out (0371)
             cm_plain = page.evaluate("""() => { const m = document.getElementById('codeMapModal'), card = document.querySelector('#streamOutput .sp-turn[data-turn="plain"]'), text = e => (e ? e.textContent : null);
                 return { heads: [...m.querySelectorAll('.cm-col-h')].map(text),
                          rows: [...m.querySelectorAll('.cm-row.step, .cm-row.failed')].map(r => ({ failed: r.classList.contains('failed'), figures: text(r.querySelector('.cm-cell-no')).startsWith('Fig'),
-                             did: text(r.querySelector('.cm-did') || r.querySelector('.cm-purpose span')), showed: text(r.querySelector('.cm-showed')), chips: r.querySelectorAll('.cm-out .cm-res').length,
+                             did: text(r.querySelector('.cm-did') || r.querySelector('.cm-purpose span')), own: !!r.querySelector('.cm-did.own'), showed: text(r.querySelector('.cm-showed')), chips: r.querySelectorAll('.cm-out .cm-res').length,
                              labels: [...r.querySelectorAll('.cm-lines .l')].map(text), recorded: !!r.querySelector('.cm-out .cm-showed, .cm-out .cm-did'),
                              wide: r.querySelector('.cm-what') ? Math.round(r.querySelector('.cm-what').getBoundingClientRect().width) : 0,
                              out: r.querySelector('.cm-out') ? Math.round(r.querySelector('.cm-out').getBoundingClientRect().width) : 0,
-                             gutter: r.querySelector('.cm-lines') ? Math.round(r.querySelector('.cm-showed').getBoundingClientRect().left - r.querySelector('.cm-lines').getBoundingClientRect().left) : 0 })),
+                             gutter: r.querySelector('.cm-lines') ? Math.round(r.querySelector('.cm-showed').getBoundingClientRect().left - r.querySelector('.cm-lines').getBoundingClientRect().left) : 0,
+                             look: r.querySelector('.cm-did') ? [getComputedStyle(r.querySelector('.cm-did')).fontWeight, getComputedStyle(r.querySelector('.cm-did')).fontSize, getComputedStyle(r.querySelector('.cm-did')).color,
+                                                               getComputedStyle(r.querySelector('.cm-showed')).fontSize, getComputedStyle(r.querySelector('.cm-showed')).color] : null })),
                          said: [...m.querySelectorAll('.cm-pane.summary .cm-p')].filter(p => p.textContent.startsWith('The lines under Did and Showed were written by a model')).length,
                          card: card ? { n: text(card.querySelector('.n')), kind: text(card.querySelector('.kind')), peek: text(card.querySelector('.peek')), meta: text(card.querySelector('.meta')), seat: card.querySelector('.sp-prompt').dataset.agent,
                                         open: card.hasAttribute('open'), before: ((card.previousElementSibling.querySelector('.in') || {}).textContent || '').slice(0, 6), then: card.nextElementSibling.getAttribute('data-turn') } : null }; }""")
@@ -2663,9 +2671,11 @@ def main():
             cm_cells, cm_failed, cm_figs = [r for r in cm_rows if not r["failed"] and not r["figures"]], [r for r in cm_rows if r["failed"]], [r for r in cm_rows if r["figures"]]
             check("the code trace's steps in plain words: the two columns are headed for what they hold, and the summary says a model wrote the lines. A cell says what it did and what it showed "
                   "in the wide column, each under its label, and the right column holds what it recorded; the rolled-back attempt, under its error, what it tried and that nothing of it was "
-                  "kept; the figures cell, what the figures show. The first cell's lines carried a number its record lacks: that row keeps the analyst's own sentence",
+                  "kept; the figures cell, what the figures show. The first cell's lines carried a number its record lacks: that sentence is left out of both, so the row says the analyst's own "
+                  "sentence under Did, and the rest of what it showed (0371)",
                   cm_plain["heads"] == ["Step", "What the step did, and what it showed", "What it recorded"] and cm_plain["said"] == 1
-                  and not cm_cells[0]["did"].startswith(hm.PLAIN_DID) and cm_cells[0]["showed"] is None and cm_cells[0]["labels"] == []
+                  and not cm_cells[0]["did"].startswith(hm.PLAIN_DID) and cm_cells[0]["own"] and cm_cells[0]["labels"] == ["Did", "Showed"]
+                  and cm_cells[0]["showed"].startswith(hm.PLAIN_SHOWED) and "4,321" not in cm_cells[0]["showed"] and not any(r["own"] for r in cm_rows[1:])
                   and len(cm_cells) >= 2 and all(r["did"].startswith(hm.PLAIN_DID) and r["showed"].startswith(hm.PLAIN_SHOWED) and r["labels"] == ["Did", "Showed"] for r in cm_cells[1:])
                   and any(r["chips"] for r in cm_cells[1:]) and not any(r["recorded"] for r in cm_rows)
                   and [(r["did"].startswith(hm.PLAIN_DID), r["showed"], r["labels"]) for r in cm_failed] == [(True, hm.PLAIN_FAILED, ["Did", "Showed"])]
@@ -2673,15 +2683,24 @@ def main():
             check("... as the page lays them out (0368): the words have the width - their column is wider than the one of what was recorded, which keeps between 300 and 460 px - and the two "
                   "labels stand in a gutter of their own, the lines beside it",
                   all(r["wide"] > r["out"] and 300 <= r["out"] <= 460 and r["gutter"] == 78 for r in cm_cells[1:] + cm_figs), [(r["wide"], r["out"], r["gutter"]) for r in cm_rows])
+            check("... and what a step did reads first (0371): in bold and larger than what it showed, which is a shade softer - in every row of the kind, the rolled-back attempt's too",
+                  all(r["look"][0] == "600" and r["look"][1] == "14px" and r["look"][3] == "12.5px" and r["look"][2] != r["look"][4] for r in cm_rows)
+                  and len({tuple(r["look"]) for r in cm_rows}) == 1, [r["look"] for r in cm_rows])
             check("... the call that wrote them has a card in the left pane - Steps, in plain words, how many steps have their lines, shut, on the Rewriter's seat - after the replay's row, "
                   "the last of the run's own: the card of the plain version, asked for since, follows it",
                   cm_plain["card"] and (cm_plain["card"]["n"], cm_plain["card"]["kind"], cm_plain["card"]["seat"], cm_plain["card"]["open"]) == ("Steps", "in plain words", "Rewriter", False)
-                  and cm_plain["card"]["peek"] == "%d of %d steps" % (len(cm_rows) - 1, len(cm_rows)) and "$" in cm_plain["card"]["meta"] and cm_plain["card"]["before"] == "REPLAY"
+                  and cm_plain["card"]["peek"] == "%d of %d steps" % (len(cm_rows), len(cm_rows)) and "$" in cm_plain["card"]["meta"] and cm_plain["card"]["before"] == "REPLAY"
                   and cm_plain["card"]["then"] == "rewrite", cm_plain["card"])
-            page.evaluate("() => [...document.querySelectorAll('#codeMapModal .cm-row.step')].find(r => r.querySelector('.cm-showed')).querySelector('.cm-plain .cm-did').click()")
+            panel = lambda: page.evaluate("() => [...document.querySelectorAll('#codeMapModal .cm-pane.step .cm-h')].slice(0, 2).map(h => [h.textContent, h.parentElement.querySelectorAll('.cm-p').length])")      # noqa: E731
+            page.evaluate("() => [...document.querySelectorAll('#codeMapModal .cm-row.step')].find(r => r.querySelector('.cm-did:not(.own)')).querySelector('.cm-plain .cm-did').click()")
             page.wait_for_selector("#codeMapModal .cm-pane.step", timeout=5000)
-            cm_step = page.evaluate("() => [...document.querySelectorAll('#codeMapModal .cm-pane.step .cm-h')].slice(0, 2).map(h => [h.textContent, h.parentElement.querySelectorAll('.cm-p').length])")
-            check("... a click on a step opens its panel: the two lines under In plain words, and the analyst's own words under them", cm_step == [["In plain words", 2], ["Why, in the analyst's words", 1]], cm_step)
+            cm_step = panel()
+            page.click("#codeMapModal .cm-row.step .cm-did.own")
+            page.wait_for_function("() => document.querySelector('#codeMapModal .cm-row.step.marked .cm-did.own')", timeout=5000)
+            cm_own = panel()
+            check("... a click on a step opens its panel: the two lines under In plain words, and the analyst's own words under them; for the step whose Did is the analyst's own sentence, "
+                  "only what it showed stands under In plain words", cm_step == [["In plain words", 2], ["Why, in the analyst's words", 1]] and cm_own == [["In plain words", 1], ["Why, in the analyst's words", 1]],
+                  (cm_step, cm_own))
             page.click("#codeMapModal .cm-pane.step .cm-kicker button.x")
             page.click("#codeMapModal .cm-res.recorded")
             page.wait_for_selector("#codeMapModal .cm-pane.result", timeout=5000)

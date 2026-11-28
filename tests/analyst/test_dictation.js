@@ -241,14 +241,20 @@ const bars = () => live().querySelectorAll('.bars b').map(b => b.style.height ||
   check('the page loads the module after the plain version\'s, and starts it with the others',
     /js\/simplify\.js'\) }}"><\/script>\r?\n\s*<script src="{{ url_for\('static', filename='js\/dictation\.js'\) }}"><\/script>/.test(page) && core.includes('window.DictationUI.initialize();'), null);
   const rule = sel => { const at = css.indexOf(sel + ' {'); return at < 0 ? '' : css.slice(at + sel.length + 2, css.indexOf('}', at)); };
-  check('the styles: the button stands left of the send button, in line with it; the level and the time show while a take is recorded; the line shows in an empty box during a take, in '
+  check('the styles: the button stands left of the send button, in line with it and as large; the level and the time show while a take is recorded; the line shows in an empty box during a take, in '
     + 'the place of the box\'s own hint, which is hidden then; the send button is dimmed during a take, except while it is the stop of a running analysis',
-    /right: 38px; bottom: 6px; width: 28px; height: 28px;/.test(rule('.left-panel .dictate-button')) && /display: none;/.test(rule('.left-panel .dictate-live'))
+    /right: 38px; bottom: 8px; width: 24px; height: 24px;/.test(rule('.left-panel .dictate-button')) && /width: 24px; height: 24px;/.test(rule('.left-panel #submitQuery'))
+    && /bottom: 8px;/.test(rule('.left-panel #submitQuery')) && /display: none;/.test(rule('.left-panel .dictate-live'))
     && /display: flex;/.test(rule('.left-panel .dictate-recording .dictate-live')) && /display: none;/.test(rule('.left-panel .dictate-says'))
     && /display: block;/.test(rule('.left-panel .dictate-recording:has(#queryInput:placeholder-shown) .dictate-says, .left-panel .dictate-writing:has(#queryInput:placeholder-shown) .dictate-says'))
     && /color: transparent;/.test(rule('.left-panel .dictate-recording #queryInput::placeholder, .left-panel .dictate-writing #queryInput::placeholder'))
     && /opacity: \.35;/.test(rule('.left-panel .dictate-recording #submitQuery:not(.query-running):not(.auto-explore-running), .left-panel .dictate-writing #submitQuery:not(.query-running):not(.auto-explore-running)'))
     && /animation: spin-slow/.test(rule('.left-panel .dictate-writing .dictate-button i')) && css.includes('@keyframes spin-slow'), null);
+  const ours = css.split('\n').filter(l => l.includes('.dictate-'));
+  check('... and in the page\'s neutral colours (2026-11-29: the red was too loud): the stop button grey with a thin border, its square and the level in the text\'s colours - no rule of '
+    + 'the module\'s uses the colour of a failure',
+    ours.length >= 15 && !ours.some(l => l.includes('--c-fail')) && /background: var\(--bg-tertiary\); box-shadow: 0 0 0 1px var\(--border-color\);/.test(rule('.left-panel .dictate-recording .dictate-button, .left-panel .dictate-recording .dictate-button:hover'))
+    && /background: var\(--text-primary\);/.test(rule('.left-panel .dictate-recording .dictate-button i')) && /background: var\(--text-secondary\);/.test(rule('.left-panel .dictate-live .bars b')), ours.filter(l => l.includes('--c-fail')));
   check('... and in a narrow window, where the mode switches reach the button, the level goes first and then the time: the red square is what stays',
     css.includes('@media (max-width: 1200px) { .left-panel .dictate-live .bars { display: none; } }') && css.includes('@media (max-width: 1090px) { .left-panel .dictate-recording .dictate-live { display: none; } }'), null);
   check('the page\'s words are the module\'s own, and none of them reaches a prompt: the module sends the recording and nothing else', (text.match(/authService\.fetch\(/g) || []).length === 2

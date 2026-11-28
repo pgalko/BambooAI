@@ -83,8 +83,9 @@ def plain_steps(user):
     """A run's steps in plain words, read off the call's prompt: two lines for every step it names - what the step set
     out to do, said back in its first words, and the first line it printed; for an attempt that did not run through,
     that nothing of it was kept; for the figures cell, its first caption. The first step's lines carry a number its
-    record lacks (PLAIN_INVENTED): they do not hold, and the code trace keeps the analyst's own words there - so a walk
-    sees a step with its lines and one without."""
+    record lacks (PLAIN_INVENTED): its line of what it did is that sentence alone, and its line of what it showed ends
+    with it. The sentence is left out of both, so a walk sees a step that says the analyst's own words under Did, and
+    the rest of what it showed."""
     out = []
     for k, (name, given) in enumerate(re.findall(r"^=== ((?:cell|turn) \d+) ===\n(.*?)(?=\n\n=== |\Z)", user, re.S | re.M)):
         part = lambda head: (re.search(r"^" + head + r"(.*)$", given, re.M) or [None, ""])[1].strip()     # noqa: E731
@@ -95,7 +96,7 @@ def plain_steps(user):
             showed = PLAIN_FAILED
         else:
             showed = PLAIN_SHOWED + (part("PRINTED:\n")[:120].rstrip(".") or "nothing") + "."
-        out.append(f"=== {name} ===\nDID: {did}\nSHOWED: {showed}{PLAIN_INVENTED if k == 0 else ''}")
+        out.append(f"=== {name} ===\nDID: {PLAIN_INVENTED.strip() if k == 0 else did}\nSHOWED: {showed}{PLAIN_INVENTED if k == 0 else ''}")
     return "\n".join(out)
 
 

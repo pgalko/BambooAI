@@ -86,7 +86,8 @@ check('steps: a selected result lights its recipe\'s rows and fades the rest; a 
   el(b.steps(TRIAL, c1, { t: 'r', id: 'r1' }, { cells: [2], inputs: ['field_trial.csv'], recipe: TRIAL.recipes.r1 })).querySelectorAll('.cm-row').map(r => r.className).join('|') === 'cm-row step faded|cm-row failed faded|cm-row step marked|cm-row step faded'
   && el(b.steps(TRIAL, c1, { t: 's', id: 2 }, { cells: [2], inputs: null, recipe: null })).querySelectorAll('.cm-row')[2].className === 'cm-row step marked');
 // the steps in plain words (0367, analyst/plain.py): where the chain has them - the route sends them beside the map, the module puts them on the view -
-// a row says what its step did and what it showed in those words; a step without lines, and a chain without any, read as before
+// a row says what its step did and what it showed in those words; in such a chain a step left without what it did says the analyst's sentence under
+// Did (2026-11-29: it stood bare); a chain without any lines reads as before
 const PLAIN = { 'cell 1': { did: 'Opened the trial and counted the plots.', showed: 'There are 720 rows from 120 plots, & <b>three</b> regimes.' },
                 'turn 3': { did: 'Tried to compare the regimes.', showed: 'The code stopped: it asked for a column by a wrong name. Nothing of it was kept.' },
                 'cell 3': { did: 'Drew two figures.', showed: 'The yield of every plot by regime, and the average of each regime.' } };
@@ -103,12 +104,15 @@ check('plain steps: the two columns are headed for what they hold; a step with i
   && !prow[0].textContent.includes(TRIAL.rows[0].purpose) && prow[0].querySelectorAll('.cm-chips .cm-chip').map(c => c.textContent).join() === 'print'
   && !prow[0].querySelector('.cm-showed b') && prow[0].querySelector('.cm-lines').innerHTML.includes('&amp; &lt;b&gt;three&lt;/b&gt;'), prow[0].outerHTML);
 check('plain steps: the right column is what the step recorded, and holds nothing of its lines - its results, its figures, or the note of its role where it recorded none (0367 had what the '
-  + 'step showed there, and the wide column nearly empty); a step without lines, in a chain that has them, keeps the analyst\'s sentence',
+  + 'step showed there, and the wide column nearly empty); a step without lines, in a chain that has them, says the analyst\'s sentence under Did - with a hover that says whose words '
+  + 'they are - and nothing under Showed',
   kinds(prow[0].querySelector('.cm-out')) === 'cm-note' && prow[0].querySelector('.cm-out .cm-note').textContent === 'Printed only: not used later or cited by the report'
   && prow[3].querySelector('.cm-did').textContent === 'Drew two figures.' && prow[3].querySelector('.cm-out').elements.map(e => e.className.split(' ').slice(0, 2).join(' ')).join() === 'cm-res figure,cm-res figure'
   && !stp.querySelector('.cm-out .cm-showed') && !stp.querySelector('.cm-out .cm-did')
-  && prow[2].querySelector('.cm-what').className === 'cm-what' && prow[2].querySelector('.cm-purpose span').textContent === TRIAL.rows[2].purpose && prow[2].querySelector('.cm-purpose').getAttribute('title') === TRIAL.rows[2].purpose
-  && kinds(prow[2].querySelector('.cm-out')) === 'cm-res recorded' && !prow[2].querySelector('.cm-lines'), [prow[0].querySelector('.cm-out').innerHTML, prow[3].querySelector('.cm-out').innerHTML, prow[2].outerHTML.slice(0, 300)]);
+  && prow[2].querySelector('.cm-what').className === 'cm-what plain' && !prow[2].querySelector('.cm-purpose') && prow[2].querySelector('.cm-plain').getAttribute('data-cell') === '2'
+  && prow[2].querySelector('.cm-lines').elements.map(e => e.className + ':' + e.textContent).join('|') === 'l:Did|cm-did own:' + TRIAL.rows[2].purpose
+  && prow[2].querySelector('.cm-did').getAttribute('title') === 'In the analyst\'s own words' && prow[0].querySelector('.cm-did').getAttribute('title') === null
+  && kinds(prow[2].querySelector('.cm-out')) === 'cm-res recorded', [prow[0].querySelector('.cm-out').innerHTML, prow[3].querySelector('.cm-out').innerHTML, prow[2].outerHTML.slice(0, 300)]);
 check('plain steps: the width goes to the words - what a step recorded takes under a third of a row, between 300 and 460 px, in the head as in every row; '
   + 'a chain without lines keeps the 460 px it had, and the grid is at the least as wide as it was, in both',
   [stp.querySelector('.cm-steps-head')].concat(prow.filter(r => !r.classList.contains('band'))).map(r => r.getAttribute('style')).join('|') === Array(5).fill('grid-template-columns: 70px 34px minmax(0, 1fr) clamp(300px, 30%, 460px)').join('|')
@@ -120,22 +124,38 @@ check('plain steps: a failed attempt keeps its mark and its error, and under the
   && prow[1].querySelector('.cm-lines').elements.map(e => e.className + ':' + e.textContent).join('|') === 'l:Did|cm-did:' + PLAIN['turn 3'].did + '|l:Showed|cm-showed:' + PLAIN['turn 3'].showed
   && !prow[1].textContent.includes(TRIAL.rows[1].purpose) && !prow[1].querySelector('.cm-plain'), prow[1].outerHTML);
 const refusedP = el(b.row(TRIALP, { type: 'failed', turn: 3, after_cell: 1, purpose: 'Lists the processes on the box', error: 'x', refused: 'subprocess' }, c1, null, none));
+// what is left of a step's lines when a sentence of them was left out (analyst/plain.py): either line may be ''
+const PART = { 'cell 1': { did: '', showed: 'There are 720 rows.' }, 'turn 3': { did: 'Tried to compare the regimes.', showed: '' } };
+const partS = el(b.steps(Object.assign({}, TRIAL, { plain: PART }), c1, null, none)).querySelectorAll('.cm-row'), lined = r => r.querySelector('.cm-lines').elements.map(e => e.className + ':' + e.textContent).join('|');
+const ownF = el(b.row(Object.assign({}, TRIAL, { plain: PART }), { type: 'failed', turn: 5, after_cell: 1, purpose: 'Group by the wrong name', error: 'KeyError' }, c1, null, none));
+const ownR = el(b.row(Object.assign({}, TRIAL, { plain: PART }), { type: 'failed', turn: 5, after_cell: 1, purpose: 'Lists the processes on the box', error: 'x', refused: 'subprocess' }, c1, null, none));
+check('plain steps: a step whose line of what it did was left out says the analyst\'s sentence under Did, and what it showed under Showed; one whose line of what it showed was left out '
+  + 'says only what it did; a failed attempt and one that was not run, without lines in such a chain, say what they set out to do under Did, the same way',
+  lined(partS[0]) === 'l:Did|cm-did own:' + TRIAL.rows[0].purpose + '|l:Showed|cm-showed:There are 720 rows.' && lined(partS[1]) === 'l:Did|cm-did:Tried to compare the regimes.'
+  && lined(ownF.querySelector('.cm-row')) === 'l:Did|cm-did own:Group by the wrong name' && kinds(ownF.querySelector('.cm-failed-text')) === 'k,err,cm-lines'
+  && lined(ownR.querySelector('.cm-row')) === 'l:Did|cm-did own:Lists the processes on the box' && kinds(ownR.querySelector('.cm-restricted-text')) === 'k,cm-lines',
+  [lined(partS[0]), lined(partS[1]), ownF.innerHTML, ownR.innerHTML]);
 const bandP = el(b.row(TRIALP, { type: 'review', turn: 3, verdict: 'TEST', text: 'no interval yet' }, c1, null, none));
 check('plain steps: an attempt that was not run keeps its own mark and takes its lines the same way; a review after the turn of an attempt is a band, and takes none',
   kinds(refusedP.querySelector('.cm-restricted-text')) === 'k,cm-lines' && refusedP.querySelector('.cm-restricted-text .k').textContent === 'Not run · restricted operation (subprocess)'
   && refusedP.querySelector('.cm-did').textContent === PLAIN['turn 3'].did && refusedP.querySelector('.cm-showed').textContent === PLAIN['turn 3'].showed && !refusedP.textContent.includes('Lists the processes')
   && bandP.querySelector('.cm-row.band') && !bandP.querySelector('.cm-lines'), [refusedP.innerHTML, bandP.innerHTML]);
-check('plain steps: a chain without lines - made before there were any, or whose call failed - reads as it did: the columns say whose words they are, no row has a line of the kind',
+check('plain steps: a chain without lines - made before there were any, or whose call failed - reads as it did: the columns say whose words they are, no row has a line of the kind, and '
+  + 'each says the analyst\'s sentence as it did',
   heads(st1) === 'Step|What the step did, in the analyst\'s words|What came out' && !st1.querySelector('.cm-lines') && !st1.querySelector('.cm-plain') && !st1.querySelector('.cm-what.plain')
-  && heads(el(b.steps(Object.assign({}, TRIAL, { plain: {} }), c1, null, none))) === heads(st1), heads(st1));
-const stepP = el(b.step(TRIALP, c1, 1)), stepN = el(b.step(TRIALP, c1, 2)), sumP = el(b.summary(TRIALP, c1)), sumN = el(b.summary(TRIAL, c1));
-check('plain steps: a step\'s panel has the two lines under "In plain words", above the analyst\'s own words, which stay; a step without lines has no such part; the summary says who wrote the words of the '
-  + 'lines and what holds for a number in them - and says nothing of it for a chain without lines',
+  && heads(el(b.steps(Object.assign({}, TRIAL, { plain: {} }), c1, null, none))) === heads(st1) && st1.querySelector('.cm-purpose span').textContent === TRIAL.rows[0].purpose
+  && !st1.querySelector('.cm-did'), heads(st1));
+const stepP = el(b.step(TRIALP, c1, 1)), stepN = el(b.step(TRIALP, c1, 2)), sumP = el(b.summary(TRIALP, c1)), sumN = el(b.summary(TRIAL, c1)), stepH = el(b.step(Object.assign({}, TRIAL, { plain: PART }), c1, 1));
+check('plain steps: a step\'s panel has the two lines under "In plain words", above the analyst\'s own words, which stay; a step with one line left has that one; a step without lines has no such '
+  + 'part - the analyst\'s sentence its row says under Did is no plain line; the summary says who wrote the words of the lines, what holds for a number in them, and where the analyst\'s '
+  + 'own words stand in - and says nothing of it for a chain without lines',
   stepP.querySelectorAll('.cm-h').map(x => x.textContent).slice(0, 2).join('|') === 'In plain words|Why, in the analyst\'s words'
   && stepP.querySelector('.cm-h').parentElement.querySelectorAll('.cm-p').map(p => p.textContent).join('|') === PLAIN['cell 1'].did + '|' + PLAIN['cell 1'].showed
   && stepP.querySelectorAll('.cm-h')[1].parentElement.querySelector('.cm-p').textContent === TRIAL.steps['1'].why && stepN.querySelector('.cm-h').textContent === 'Why, in the analyst\'s words'
+  && stepH.querySelector('.cm-h').textContent === 'In plain words' && stepH.querySelector('.cm-h').parentElement.querySelectorAll('.cm-p').map(p => p.textContent).join('|') === 'There are 720 rows.'
   && sumP.querySelector('.cm-h').parentElement.querySelectorAll('.cm-p').length === 2 && sumP.querySelector('.cm-h').parentElement.querySelectorAll('.cm-p')[1].textContent.startsWith('The lines under Did and Showed were written by a model')
-  && sumP.textContent.includes('A number in them is one the step printed.') && sumN.querySelector('.cm-h').parentElement.querySelectorAll('.cm-p').length === 1 && !sumN.textContent.includes('written by a model'), stepP.innerHTML.slice(0, 600));
+  && sumP.textContent.includes('A number in them is one the step printed: a sentence with any other number is left out. Where nothing of what a step did was left, Did has the analyst\'s own words.')
+  && sumN.querySelector('.cm-h').parentElement.querySelectorAll('.cm-p').length === 1 && !sumN.textContent.includes('written by a model'), stepP.innerHTML.slice(0, 600));
 // the chips of a replaced, an empty and a cited printout
 const T4c = { titles: T4.titles, built: 'end', number: () => 4, chainId: '4' };
 const replaced = el(b.resultChip(Object.values(T4.results).find(r => r.status === 'corrected'), false, T4c)), empty = el(b.resultChip({ id: 'r9', status: 'not computed', estimate: 'nan', interval: '', short: 'x', label: 'x', cell: 3 }, true, T4c));
@@ -444,6 +464,9 @@ answers = { '/code_map/1001/1': route('1001', '1', TRIAL), '/code_map/1001/2': r
   check('the navigator hands the chain on screen to the map (onChain) at the end of updateNavigationButtons', ui.includes('window.CodeMapUI.onChain(responses[currentResponseIndex] && responses[currentResponseIndex].chain_id)'));
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'css', 'dialogs.css'), 'utf8');
   check('the styles sit under #codeMapModal in dialogs.css, past the rail and the top bar like the Workflow map drawer', css.includes('#codeMapModal { display: none; position: fixed; left: 46px; top: 40px; right: 0; bottom: 0;') && css.includes('#codeMapModal .cm-lane .rot { writing-mode: vertical-rl;'));
+  check('the styles: what a step did reads first - in bold, larger than the rest - and what it showed a shade softer, in every row of the kind; the labels stand level with the words',
+    css.includes('#codeMapModal .cm-did { font-weight: 600; font-size: 14px; line-height: 1.4; }') && css.includes('#codeMapModal .cm-showed { color: var(--text-secondary); }')
+    && !/\.cm-(failed|restricted)-text \.cm-showed/.test(css) && /#codeMapModal \.cm-lines \.l \{ padding-top: 3px;/.test(css));
   // the working window is dimmed under the map (2026-10-21): a heavy scrim in both themes and a blur; the text has room - three lines of a step, two of a chip, three in a box
   const tokens = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'css', 'tokens.css'), 'utf8');
   check('the backdrop dims the working window: --scrim-heavy in both themes, with a blur; a step keeps three lines, a chip two, a diagram box three',

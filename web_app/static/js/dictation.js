@@ -3,7 +3,7 @@
 // (POST /dictate) and put into the box as spoken.
 //
 //   idle        a microphone beside the send button. A click asks the browser for the microphone and starts a take
-//   recording   the button is a red square, with a moving level and the time beside it. A click ends the take and has
+//   recording   the button is a stop button, with a moving level and the time beside it. A click ends the take and has
 //               it written down, and so does the longest take the server allows; Esc throws it away
 //   writing     the take is with the server, and the button turns. Esc throws away the words that come
 //

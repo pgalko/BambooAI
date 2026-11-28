@@ -2263,11 +2263,11 @@ try:
     BAMBOO.kill_signal = False; BAMBOO._stop_event.clear()
     _n60, _charged60, _auth["counted"], _auth["refuse"], _all60 = len(state["calls"]), list(_charged), [], None, len(json.load(open(BAMBOO.log_and_call_manager.run_log_file_path)))
     _r61 = _say60()
-    check("POST /dictate: the recording is the request's body, its content type the format. One request goes to the speech model - a configuration without the seat uses Whisper large v3 "
-          "turbo on OpenRouter - and the words come back without the blanks around them. It is no query: the account is asked whether a query may run, and nothing is counted; no model "
+    check("POST /dictate: the recording is the request's body, its content type the format. One request goes to the speech model - a configuration without the seat uses OpenAI's GPT "
+          "Transcribe on OpenRouter - and the words come back without the blanks around them. It is no query: the account is asked whether a query may run, and nothing is counted; no model "
           "is called, nothing is logged yet and no chain is settled - the take waits",
           _r61.status_code == 200 and _r61.get_json() == {"text": "Does B still lead?"}
-          and _sent60 == [("k60", {"model": "openai/whisper-large-v3-turbo", "input_audio": {"data": _b64.b64encode(b"a recording").decode("ascii"), "format": "webm"}})]
+          and _sent60 == [("k60", {"model": "openai/gpt-transcribe", "input_audio": {"data": _b64.b64encode(b"a recording").decode("ascii"), "format": "webm"}})]
           and _auth["counted"] == [False] and len(state["calls"]) == _n60 and _charged == _charged60 and len(json.load(open(BAMBOO.log_and_call_manager.run_log_file_path))) == _all60
           and [t["text"] for t in BAMBOO._takes] == ["Does B still lead?"], (_r61.status_code, _r61.get_json(), _sent60, _auth["counted"]))
     _speech60["data"] = {"text": "", "usage": {"seconds": 3.0, "cost": 0.000009}}
@@ -2279,8 +2279,8 @@ try:
           "place of the recording, no tokens, the cost the provider reported - and their cost is in that call's. A take in which nothing was heard is logged too: it was paid for. The "
           "call after that carries none",
           _r62.status_code == 200 and _r62.get_json() == {"text": ""} and _sent60[-1][1]["input_audio"]["format"] == "m4a" and _logged("c60") == ["Dictation", "Dictation", "Investigator", "Investigator"]
-          and _log60 == [("openai/whisper-large-v3-turbo", "Does B still lead?", [{"role": "user", "content": "<a recording of 12 seconds, not kept>"}], 0.0000372, 0.0000372, 0),
-                         ("openai/whisper-large-v3-turbo", "", [{"role": "user", "content": "<a recording of 3 seconds, not kept>"}], 0.000009, 0.000009, 0)]
+          and _log60 == [("openai/gpt-transcribe", "Does B still lead?", [{"role": "user", "content": "<a recording of 12 seconds, not kept>"}], 0.0000372, 0.0000372, 0),
+                         ("openai/gpt-transcribe", "", [{"role": "user", "content": "<a recording of 3 seconds, not kept>"}], 0.000009, 0.000009, 0)]
           and abs(_usage60["cost"] - (0.0002 + 0.0000372 + 0.000009)) < 1e-9 and abs(_usage61["cost"] - 0.0002) < 1e-9 and BAMBOO._takes == [] and _charged == _charged60, (_log60, _usage60, _usage61, _logged("c60")))
     _n63 = len(_sent60)
     BAMBOO._takes = [{"text": "t", "seconds": 1.0, "cost": 0.0, "model": "m", "elapsed": 0.1}] * _D.WAITING
@@ -2289,7 +2289,7 @@ try:
     _speech60["data"] = {"text": "One more.", "usage": {}}
     _r64 = _say60()
     BAMBOO._takes = []
-    check("no more than thirty takes wait at a time: the next is refused in plain words and not sent to the provider; with one fewer waiting it is written down",
+    check("no more than ten takes wait at a time: the next is refused in plain words and not sent to the provider; with one fewer waiting it is written down",
           _r63.status_code == 502 and _r63.get_json() == {"message": "Send what you have dictated before you dictate more."} and len(_sent60) == _n63 + 1
           and _r64.status_code == 200 and _r64.get_json() == {"text": "One more."}, (_r63.get_json(), _r64.get_json(), len(_sent60) - _n63))
     _n65, _auth["counted"] = len(_sent60), []

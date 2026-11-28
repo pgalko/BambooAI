@@ -168,21 +168,22 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 .left-panel #submitQuery.query-running .stop-icon, .left-panel #submitQuery.auto-explore-running .stop-icon { display: block; }
 .left-panel #submitQuery.auto-explore-active { background: var(--auto-explore-color); color: #fff; }
 .left-panel #submitQuery:disabled { opacity: .35; }
-/* dictation (dictation.js): the microphone beside the send button; while a take is recorded it is a red square with the level and the time beside
-   it, while the take is written down it turns. The empty box then says what is going on, where its own hint stands */
-.left-panel .dictate-button { position: absolute; right: 38px; bottom: 6px; width: 28px; height: 28px; margin: 0; padding: 0; border: none; border-radius: 7px; background: none; color: var(--text-tertiary); display: grid; place-items: center; cursor: pointer; }
+/* dictation (dictation.js): the microphone beside the send button, as large as it; while a take is recorded it is a stop button with the level and
+   the time beside it, all in the page's neutral colours (2026-11-29: the red was too loud), while the take is written down it turns. The empty box then
+   says what is going on, where its own hint stands */
+.left-panel .dictate-button { position: absolute; right: 38px; bottom: 8px; width: 24px; height: 24px; margin: 0; padding: 0; border: none; border-radius: 6px; background: none; color: var(--text-tertiary); display: grid; place-items: center; cursor: pointer; }
 .left-panel .dictate-button:hover { background: var(--bg-tertiary); color: var(--text-primary); }
 .left-panel .dictate-button svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .left-panel .dictate-button i { display: none; box-sizing: border-box; }
 .left-panel .dictate-recording .dictate-button svg, .left-panel .dictate-writing .dictate-button svg { display: none; }
-.left-panel .dictate-recording .dictate-button, .left-panel .dictate-recording .dictate-button:hover { background: color-mix(in srgb, var(--c-fail) 16%, transparent); box-shadow: 0 0 0 1px var(--c-fail), 0 0 0 5px color-mix(in srgb, var(--c-fail) 14%, transparent); }
-.left-panel .dictate-recording .dictate-button i { display: block; width: 9px; height: 9px; border-radius: 2px; background: var(--c-fail); }
+.left-panel .dictate-recording .dictate-button, .left-panel .dictate-recording .dictate-button:hover { background: var(--bg-tertiary); box-shadow: 0 0 0 1px var(--border-color); }
+.left-panel .dictate-recording .dictate-button i { display: block; width: 8px; height: 8px; border-radius: 2px; background: var(--text-primary); }
 .left-panel .dictate-writing .dictate-button { cursor: default; background: none; }
-.left-panel .dictate-writing .dictate-button i { display: block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-color); border-top-color: var(--accent-color); animation: spin-slow .8s linear infinite; }
-.left-panel .dictate-live { display: none; position: absolute; right: 78px; bottom: 12px; align-items: center; gap: 8px; height: 16px; font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-secondary); }
+.left-panel .dictate-writing .dictate-button i { display: block; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--border-color); border-top-color: var(--accent-color); animation: spin-slow .8s linear infinite; }
+.left-panel .dictate-live { display: none; position: absolute; right: 74px; bottom: 12px; align-items: center; gap: 8px; height: 16px; font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-secondary); }
 .left-panel .dictate-recording .dictate-live { display: flex; }
 .left-panel .dictate-live .bars { display: flex; align-items: center; gap: 2px; height: 16px; }
-.left-panel .dictate-live .bars b { display: block; width: 2px; height: 3px; border-radius: 1px; background: var(--c-fail); }
+.left-panel .dictate-live .bars b { display: block; width: 2px; height: 3px; border-radius: 1px; background: var(--text-secondary); }
 /* a narrow window leaves no room between the mode switches and the button: first the level goes, then the time - the red square stays */
 @media (max-width: 1200px) { .left-panel .dictate-live .bars { display: none; } }
 @media (max-width: 1090px) { .left-panel .dictate-recording .dictate-live { display: none; } }

@@ -3,7 +3,8 @@ most of all, where the idea is not formed yet). What the person says into the qu
 microphone is written down by a speech model and put into the box as spoken.
 
 The Dictation seat names the speech model and its provider; a configuration without the seat - every one written
-before it existed - is read as DEFAULT. Speech is written down by OpenRouter's transcription endpoint: one request
+before it existed - is read as DEFAULT: OpenAI's GPT Transcribe (2026-11-29; Whisper large v3 turbo until then, which
+the first live takes showed writing down words nobody said - a "Thank you" before the question - and missing others). Speech is written down by OpenRouter's transcription endpoint: one request
 with the recording, one reply with the words, the recording's length and what the request cost. A take costs what the
 provider says it charged: the configuration holds no price for a speech model.
 
@@ -17,12 +18,13 @@ import time
 import requests
 
 SEAT = "Dictation"
-DEFAULT = {"provider": "openrouter", "model": "openai/whisper-large-v3-turbo"}
+DEFAULT = {"provider": "openrouter", "model": "openai/gpt-transcribe"}
 KEYS = {"openrouter": "OPENROUTER_API_KEY"}      # the providers that write speech down, and the key of each
 URL = "https://openrouter.ai/api/v1/audio/transcriptions"
 SECONDS = 180                 # the longest take: the page stops a recording there and has what it holds written down
 MAX_BYTES = 10 * 1024 * 1024  # a take of that length is under a megabyte at the bit rate the page asks for; a browser that records richer stays well under this
-WAITING = 30                  # the takes that may wait for the model call they are logged with (bambooai.py)
+WAITING = 10                  # the takes that may wait for the model call they are logged with (bambooai.py): at most half a
+                              # minute of the default model's price, were each of them three minutes long
 TIMEOUT = 90                  # seconds the provider is given to answer
 # what the provider calls the container a browser records in (MediaRecorder: webm in Chrome and Firefox, mp4 in Safari)
 FORMATS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/wav": "wav", "audio/mpeg": "mp3"}

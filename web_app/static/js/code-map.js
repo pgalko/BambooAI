@@ -26,7 +26,9 @@
         colStep: 'Step', colWhat: 'What the step did, in the analyst\'s words', colOut: 'What came out',
         // a chain whose steps are in plain words (2026-11-28): the two columns' heads, the labels of a step's two lines, and who wrote them
         colPlain: 'What the step did, and what it showed', colRecorded: 'What it recorded', did: 'Did', showed: 'Showed',
-        plainNote: 'The lines under Did and Showed were written by a model from each step\'s own record. A number in them is one the step printed. Click a step for the analyst\'s own words.',
+        plainNote: 'The lines under Did and Showed were written by a model from each step\'s own record. A number in them is one the step printed: a sentence with any other number is left out. '
+            + 'Where nothing of what a step did was left, Did has the analyst\'s own words. Click a step for those words.',
+        own: 'In the analyst\'s own words',
         noLanes: 'No data attached: the numbers are made in the code',
         loading: 'Loading the trace…',
         error: 'The code trace could not be built for this chain.',
@@ -301,15 +303,22 @@
                 return '<span class="cm-chip' + cls + '"' + (WORDS.tips[t] ? ' title="' + esc(WORDS.tips[t]) + '"' : '') + '>' + esc(t) + '</span>';
             }).join('');
         },
-        // a row's step in plain words - {did, showed} - where the chain has them: a cell by its number, an attempt that
-        // did not run through by its turn (analyst/plain.py names them so)
-        plainOf(view, r) {
-            return (view.plain || {})[r.type === 'step' ? 'cell ' + r.cell : 'turn ' + r.turn] || null;
+        // a step's lines as the route sent them - {did, showed}, either '' where nothing of it held -: a cell by its number,
+        // an attempt that did not run through by its turn (analyst/plain.py names them so); {} for a step without lines
+        linesOf(view, r) {
+            return (view.plain || {})[r.type === 'step' ? 'cell ' + r.cell : 'turn ' + r.turn] || {};
         },
-        // the two lines, each under its label: what the step did, what it showed
+        // a row's step in plain words, in a chain that has them: what it did - the analyst's own sentence where nothing of
+        // the line held, or the step has none (own; 2026-11-29: its row stood bare) - and what it showed, '' for nothing
+        plainOf(view, r) {
+            const p = build.linesOf(view, r);
+            if (!build.plainly(view) || !(p.did || r.purpose)) return null;
+            return { did: p.did || r.purpose, showed: p.showed || '', own: !p.did };
+        },
+        // the lines, each under its label: what the step did, what it showed - where it showed something
         plainLines(p) {
-            return '<span class="cm-lines"><span class="l">' + WORDS.did + '</span><span class="cm-did">' + esc(p.did) + '</span>' +
-                '<span class="l">' + WORDS.showed + '</span><span class="cm-showed">' + esc(p.showed) + '</span></span>';
+            return '<span class="cm-lines"><span class="l">' + WORDS.did + '</span><span class="cm-did' + (p.own ? ' own" title="' + esc(WORDS.own) : '') + '">' + esc(p.did) + '</span>' +
+                (p.showed ? '<span class="l">' + WORDS.showed + '</span><span class="cm-showed">' + esc(p.showed) + '</span>' : '') + '</span>';
         },
         // under a step's turn: kept, where a branch kept it of the run it went on from - and changed, where the cell printed
         // something else when it was run again (the column holds a word; the hover and the step's panel say it whole)
@@ -564,10 +573,10 @@
             const figLinks = build.figsOf(view, n).map(k => '<button class="cm-take chain" data-act="pick-r" data-id="' + esc(k) + '">' + esc(build.figName(figs[k]) + (figs[k].caption ? ' · ' + cap(figs[k].caption) : '') + ' · ' + WORDS.panel.seeHow) + '</button>').join('');
             const results = (s.results || []).map(rid => { const x = view.results[rid]; if (!x) return ''; return '<button class="cm-take ' + (x.status === 'not computed' ? 'empty' : (x.status === 'corrected' ? 'replaced' : '')) + '" data-act="pick-r" data-id="' + esc(rid) + '">' + esc((x.estimate || '—') + (x.interval ? ' (' + x.interval + ')' : '') + ' · ' + x.short) + '</button>'; }).join('');
             const used = (s.used_by || []);
-            const said = build.plainOf(view, { type: 'step', cell: s.cell });
+            const said = build.linesOf(view, { type: 'step', cell: s.cell }), saidHtml = [said.did, said.showed].filter(Boolean).map(t => '<div class="cm-p">' + esc(t) + '</div>').join('');
             return '<div class="cm-pane step"><div class="cm-kicker"><span>' + (isFig ? WORDS.panel.figuresStep : WORDS.panel.step) + '</span><button class="x" data-act="clear" aria-label="Close the step">×</button></div>' +
                 '<div><div class="cm-big cell">' + esc((isFig ? 'Figures, cell ' : 'Cell ') + s.cell + (s.turn ? ' · turn ' + s.turn : '') + (s.kept ? ' · ' + WORDS.kept + (s.kept === 'differs' ? ' · ' + WORDS.keptAgain : '') : '')) + '</div><span class="cm-status role">' + esc(WORDS.role[s.role] || s.role) + '</span></div>' +
-                (said ? '<div>' + build.h(WORDS.panel.plain) + '<div class="cm-p">' + esc(said.did) + '</div><div class="cm-p">' + esc(said.showed) + '</div></div>' : '') +
+                (saidHtml ? '<div>' + build.h(WORDS.panel.plain) + saidHtml + '</div>' : '') +
                 '<div>' + build.h(WORDS.panel.why) + '<div class="cm-p">' + esc(s.why || s.purpose) + '</div></div>' +
                 (inputs || takes ? '<div>' + build.h(WORDS.panel.uses) + (inputs ? '<div class="cm-chips-row">' + inputs + '</div>' : '') + takes + '</div>' : '') +
                 (builds ? '<div>' + build.h(WORDS.panel.builds) + '<div class="cm-builds">' + builds + '</div></div>' : '') +

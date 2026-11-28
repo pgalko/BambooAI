@@ -11,9 +11,12 @@ words, where the chain has them: two lines a model writes for every step when th
 call on the Rewriter's seat), from the step's own record - what the analyst set out to do, what the code printed, the
 results recorded, an attempt's error, the figures' captions, and the analyst's first sentence after it - and never
 from the map. They are kept with the run beside the map (`Run.plain`), not in it, and the route sends them beside it:
-rule 1 holds for the map as before, and the same chain gives the same map whatever the lines say. A step's lines are
-kept only where every number in them stands in what the model was given of that step; a step without lines shows the
-analyst's sentence, as every step did before, and the step's panel keeps the analyst's own words in any case (§6).
+rule 1 holds for the map as before, and the same chain gives the same map whatever the lines say. A sentence of a
+step's lines is kept only where every number in it stands in what the model was given of that step; one that does not
+is left out alone, and the rest of the lines stay (0371; until then it took both lines away). Where nothing of what a
+step did is left - or the step has no lines - its row says the analyst's sentence under *Did*, so no row of such a
+chain stands bare, and the step's panel keeps the analyst's own words in any case (§6). What a step did reads first:
+in bold and larger, what it showed a shade softer (0371).
 In a row the two lines stand in the wide column, each under its label - *Did*, *Showed* - and the right column is
 what the step recorded; in such a chain that column gives way to the words, to between 300 and 460 px (0368).
 

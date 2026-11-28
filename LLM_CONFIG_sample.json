@@ -74,7 +74,7 @@
     {
       "agent": "Dictation",
       "details": {
-        "model": "openai/whisper-large-v3-turbo",
+        "model": "openai/gpt-transcribe",
         "provider": "openrouter"
       }
     }

@@ -232,8 +232,9 @@ After `REPORT`, BambooAI performs several distinct steps:
   its cells, input data, intermediate values and choices such as seeds or thresholds. Open it from the
   closing card, a report's `[cell n]` citation, or the **Code trace** label on a cell. It documents *how* a result was obtained, not whether
   the method was sound. Its Steps view also says, in plain words, what each step did and what it showed:
-  the `Rewriter` writes those two lines when the analysis ends, from the step's own record, and a line
-  whose numbers the step did not print is dropped. The Analyst's own words stay one click away.
+  the `Rewriter` writes those two lines when the analysis ends, from the step's own record, and a sentence
+  with a number the step did not print is left out. Where nothing of what a step did is left, *Did* gives
+  the Analyst's own words; those are always one click away.
   See [`docs/CODEMAP_DESIGN.md`](docs/CODEMAP_DESIGN.md).
 - **Reach report.** Records activity outside the supplied data: network hosts and transfer sizes, files,
   environment-variable names and spawned programs, with the responsible cells. It also marks refused
@@ -296,9 +297,9 @@ done: your words appear in the query box as you said them, after anything alread
 until you press send, so you can read and correct them first. Esc throws a recording away, and a recording
 stops by itself after three minutes. With the Pathfinder on it works the same way.
 
-The recording goes to the `Dictation` seat's speech model (as shipped, Whisper large v3 turbo on OpenRouter,
+The recording goes to the `Dictation` seat's speech model (as shipped, OpenAI's GPT Transcribe on OpenRouter,
 on the same key as the other seats) and is not kept: the logs hold its length, the words and the cost. At the
-shipped model's price an hour of speech costs about one cent; a take is logged with the next model call. The
+shipped model's price a minute of speech costs about half a cent; a take is logged with the next model call. The
 microphone shows when `OPENROUTER_API_KEY` is set and the app is opened over https or on this computer
 (`127.0.0.1`, `localhost`): a browser gives the microphone to no other address.
 
@@ -423,7 +424,7 @@ defined in the template):
   {"agent": "Promoter",                  "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "medium", "max_tokens": 32000, "temperature": 0}},
   {"agent": "Web Search",                "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "none",   "max_tokens":  8000, "temperature": 0, "search_engine": "perplexity"}},
   {"agent": "Image Generator",           "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "none",   "max_tokens": 28000, "temperature": 0}},
-  {"agent": "Dictation",                 "details": {"model": "openai/whisper-large-v3-turbo",      "provider": "openrouter"}}
+  {"agent": "Dictation",                 "details": {"model": "openai/gpt-transcribe",              "provider": "openrouter"}}
 ],
 "tier_properties": {
   "performance": {"analyst_turns_quick": 4, "analyst_turns_deep": 15, "analyst_turns_adaptive": 50, "analyst_review_every": 8}

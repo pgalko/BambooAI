@@ -7,10 +7,12 @@ step of the trace into two plain lines: what the step did, and what it showed.
 
 A step is given to the model as the record has it (steps()): what the analyst set out to do, the beginning of what
 the code printed, the results it recorded, the error of an attempt that failed, the captions of the figures, and what
-the analyst wrote about the output once it had seen it. Not the code. The reply is read by step (read()), and a
-step's lines are kept only where they hold (holds()): both are there, and every number in them stands in what the
-model was given of that step - at the precision stated, as the report's guard reads a number. A step without lines
-keeps the analyst's own sentence in the trace.
+the analyst wrote about the output once it had seen it. Not the code. The reply is read by step (read()), and of a
+step's lines the sentences are kept that hold (holds()): every number in them stands in what the model was given of
+that step - at the precision stated, as the report's guard reads a number. A sentence that does not hold is left out
+alone, and the rest of the lines stay (2026-11-29: until then one such number took both lines of the step away, and
+its row stood with the analyst's own sentence and no label). A step left without a line of what it did shows the
+analyst's own sentence there, under the same label.
 
 The lines are kept with the run (Run.plain), beside its code trace and not in it: the trace is built mechanically,
 without a model, and the same chain always gives the same trace. A step's name - "cell 3", or "turn 5" for an attempt
@@ -88,27 +90,31 @@ def prompt(run: Run) -> Tuple[str, List[dict]]:
     return f"QUESTION:\n{(run.question or '').strip()}\n\nSTEPS:\n\n{body}", found
 
 
-def _fit(text: str, chars: int) -> str:
-    """A line as it is kept: without the marks a model dresses it in, and its whole sentences while they fit `chars`."""
+def holds(sentence: str, given: str) -> bool:
+    """Whether a sentence of a step's lines is kept: no number in it is one the step's own record lacks. The report's
+    guard does not take a number that stands right before a full stop for one: here the full stops that end sentences
+    are taken out first, on both sides, so the last number of a sentence is read like any other."""
+    stops_out = lambda text: _FULL_STOP_RE.sub(" ", text)                                            # noqa: E731
+    return not rep.numbers_missing(stops_out(sentence), [stops_out(given)])
+
+
+def kept(text: str, given: str, chars: int) -> str:
+    """A line as it is kept: without the marks a model dresses it in, the sentences of it that hold, while they fit
+    `chars`. A sentence that does not hold is left out, and the next is read; one that does not fit ends the line."""
     out = ""
     for s in split_sentences(" ".join(text.replace("`", "").replace("**", "").split())):
+        if not holds(s, given):
+            continue
         if len(out) + len(s) + 1 > chars:
             break
         out = (out + " " + s).strip()
     return out
 
 
-def holds(did: str, showed: str, given: str) -> bool:
-    """Whether a step's two lines are kept: both are there, and no number in them is one the step's own record lacks.
-    The report's guard does not take a number that stands right before a full stop for one: here the full stops that
-    end sentences are taken out first, on both sides, so the last number of a sentence is read like any other."""
-    stops_out = lambda text: _FULL_STOP_RE.sub(" ", text)                                            # noqa: E731
-    return bool(did and showed) and not rep.numbers_missing(stops_out(did + "\n" + showed), [stops_out(given)])
-
-
 def read(reply: str, found: List[dict]) -> dict:
-    """The reply by step: {name: {did, showed}} for each step asked about whose lines hold. A name the reply writes a
-    second time is not read again, and what stands before the first name is nobody's."""
+    """The reply by step: {name: {did, showed}} for each step asked about that keeps something of its lines - either
+    line may be '' where nothing of it held. A name the reply writes a second time is not read again, and what stands
+    before the first name is nobody's."""
     given = {s["name"]: s["given"] for s in found}
     said, name, part = {}, None, None
     for ln in (reply or "").splitlines():
@@ -127,16 +133,18 @@ def read(reply: str, found: List[dict]) -> dict:
             said[name][part].append(ln)
     out = {}
     for name, parts in said.items():
-        did, showed = _fit(" ".join(parts["did"]), DID_CHARS), _fit(" ".join(parts["showed"]), SHOWED_CHARS)
-        if name in given and holds(did, showed, given[name]):
+        if name not in given:
+            continue
+        did, showed = kept(" ".join(parts["did"]), given[name], DID_CHARS), kept(" ".join(parts["showed"]), given[name], SHOWED_CHARS)
+        if did or showed:
             out[name] = {"did": did, "showed": showed}
     return out
 
 
 def write(llm: Callable, run: Run, user: str, found: List[dict]) -> Turn:
-    """The call: `llm(system, user, plain=True)` -> (text, usage). The lines that hold are kept as the run's `plain`,
+    """The call: `llm(system, user, plain=True)` -> (text, usage). What holds of the lines is kept as the run's `plain`,
     and the call is a turn of the record - step "plain", no turn of the analysis - that says how many of the steps
-    have their lines, and what the call cost and took."""
+    keep something of their lines, and what the call cost and took."""
     t0 = time.time()
     text, usage = llm(SYSTEM, user, plain=True)
     run.plain = read(text, found)

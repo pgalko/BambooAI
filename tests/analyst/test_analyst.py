@@ -4519,29 +4519,37 @@ _preply = ("Here are the steps.\nDID: nobody's\nSHOWED: nothing\n=== cell 1 ===\
 _pread = plain_steps.read(_preply, _ps)
 check("plain steps: the reply is read by step - a name on a line of its own in whatever dress, DID and SHOWED in either case with a model's marks off, a line that goes on taken with its part "
       "even where it begins like a name; what stands before the first name is nobody's, a name written a second time is not read again, a step that was not asked about is none, "
-      "and a step with one of its two lines missing has no lines",
+      "a step with one of its two lines missing keeps the other, and one with neither is none",
       _pread == {"cell 1": {"did": "Opened the trial's data and counted the plots.", "showed": "There are 96 plots. Cell 1 said they are under three regimes."},
                  "turn 2": {"did": "Tried to compare the regimes with bootstrap.", "showed": "The code stopped. Nothing of it was kept."},
                  "turn 3": {"did": "Tried again.", "showed": "It was not run."},
-                 "cell 2": {"did": "Compared the regimes.", "showed": "B gives 0.4 t/ha more than A, between 0.18 and 0.66."}}
-      and plain_steps.read("", _ps) == {} and plain_steps.read(None, _ps) == {} and plain_steps.read("=== cell 2 ===\nDID: Compared.", _ps) == {}, _pread)
+                 "cell 2": {"did": "Compared the regimes.", "showed": "B gives 0.4 t/ha more than A, between 0.18 and 0.66."}, "cell 3": {"did": "Drew two figures.", "showed": ""}}
+      and plain_steps.read("", _ps) == {} and plain_steps.read(None, _ps) == {} and plain_steps.read("=== cell 2 ===\nDID: Compared.", _ps) == {"cell 2": {"did": "Compared.", "showed": ""}}
+      and plain_steps.read("=== cell 2 ===\nSHOWED: It led.", _ps) == {"cell 2": {"did": "", "showed": "It led."}} and plain_steps.read("=== cell 2 ===\nDID:\nSHOWED:  ", _ps) == {}, _pread)
 _pone = lambda showed, did="Compared the regimes.": plain_steps.read(f"=== cell 2 ===\nDID: {did}\nSHOWED: {showed}", _ps).get("cell 2")     # noqa: E731
 _plong = ["The lead of B shows on loam and on clay, " + "and again " * 14 + "there.", "On sand nobody can tell, " + "which is " * 16 + "so.", "A third sentence, " + "that goes on " * 12 + "long."]
-check("plain steps: a step's lines hold only where every number in them stands in what the model was given of that step - at the precision stated, as the report's guard reads a number: "
-      "rounded it holds, with a thousands separator it holds, one the step's record lacks takes the step's lines away, whichever line carries it - and so does one that only another step printed",
-      _pone("B gives 0.42 t/ha more.") and _pone("B gives 0.4 t/ha more.") and _pone("B gives 7.77 t/ha more.") is None and _pone("B leads.", did="Compared 7.77 regimes.") is None
-      and _pone("There are 96 plots.") is None and plain_steps.read("=== cell 1 ===\nDID: Counted.\nSHOWED: There are 96 plots.", _ps) != {}
-      and plain_steps.holds("Checked the top value.", "The top is 2,480 units.", "max 2480.0") and not plain_steps.holds("Did.", "", "x") and not plain_steps.holds("", "Showed.", "x")
-      and not plain_steps.holds("Did.", "It was 7.77 units.", "x 0.42"), (_pone("B gives 0.4 t/ha more."), _pone("B gives 7.77 t/ha more.")))
+_ponly = lambda showed, did="Compared the regimes.": (_pone(showed, did) or {}).get("showed")      # noqa: E731
+check("plain steps: a sentence of a step's lines holds only where every number in it stands in what the model was given of that step - at the precision stated, as the report's guard reads "
+      "a number: rounded it holds, with a thousands separator it holds; one the step's record lacks - or that only another step printed - leaves that sentence out, and the rest of the "
+      "lines stay (2026-11-29: it took both lines of the step away); a step left with nothing of either line has none",
+      _ponly("B gives 0.42 t/ha more.") == "B gives 0.42 t/ha more." and _ponly("B gives 0.4 t/ha more.") and _pone("B gives 7.77 t/ha more.") == {"did": "Compared the regimes.", "showed": ""}
+      and _pone("B leads.", did="Compared 7.77 regimes.") == {"did": "", "showed": "B leads."} and _pone("It was 7.77.", did="Compared 7.77 regimes.") is None
+      and _ponly("B gives 0.42 t/ha more. That makes 7.77 in all. B leads on loam.") == "B gives 0.42 t/ha more. B leads on loam."
+      and _ponly("There are 96 plots.") == "" and plain_steps.read("=== cell 1 ===\nDID: Counted.\nSHOWED: There are 96 plots.", _ps)["cell 1"]["showed"] == "There are 96 plots."
+      and plain_steps.holds("The top is 2,480 units.", "max 2480.0") and not plain_steps.holds("It was 7.77 units.", "x 0.42") and plain_steps.holds("It led.", "x"),
+      (_pone("B gives 0.4 t/ha more."), _pone("B gives 7.77 t/ha more."), _ponly("B gives 0.42 t/ha more. That makes 7.77 in all. B leads on loam.")))
 check("plain steps: the last number of a sentence is read like any other - the report's guard takes a number right before a full stop for none - in the lines and in what was given: "
-      "one the record lacks takes the lines away there too, and one the record ends a sentence with is there to be rounded",
-      _pone("The lead of B is 7.77.") is None and _pone("The lead of B is 0.42.") and not plain_steps.holds("Did.", "It was 7.77.", "x 0.42") and plain_steps.holds("Did.", "It was 0.42.", "x 0.42")
-      and plain_steps.holds("Did.", "About 612 units.", "the top was 611.8.") and not plain_steps.holds("Did.", "About 614 units.", "the top was 611.8.")
+      "one the record lacks leaves its sentence out there too, and one the record ends a sentence with is there to be rounded",
+      _ponly("The lead of B is 7.77.") == "" and _ponly("The lead of B is 0.42.") == "The lead of B is 0.42." and not plain_steps.holds("It was 7.77.", "x 0.42") and plain_steps.holds("It was 0.42.", "x 0.42")
+      and plain_steps.holds("About 612 units.", "the top was 611.8.") and not plain_steps.holds("About 614 units.", "the top was 611.8.")
       and report.numbers_missing("It was 7.77.", ["x"]) == [], (_pone("The lead of B is 7.77."), report.numbers_missing("It was 7.77.", ["x"])))
-check("plain steps: a line is kept as the whole sentences of it that fit - what a step did shorter than what it showed - and a line whose first sentence does not fit is none, so its step has no lines",
-      _pone(" ".join(_plong))["showed"] == " ".join(_plong[:2]) and len(" ".join(_plong[:2])) <= plain_steps.SHOWED_CHARS < len(" ".join(_plong))
+check("plain steps: a line is kept as the whole sentences of it that hold and fit - what a step did shorter than what it showed; a sentence left out takes no room, and a sentence that does "
+      "not fit ends the line - one whose first sentence does not fit is '', and its step keeps the other line",
+      _ponly(" ".join(_plong)) == " ".join(_plong[:2]) and len(" ".join(_plong[:2])) <= plain_steps.SHOWED_CHARS < len(" ".join(_plong))
+      and _ponly("It was 7.77. " + " ".join(_plong)) == " ".join(_plong[:2]) and _ponly("It was 7.77 " + "and more " * 60 + "after that. B leads.") == "B leads."
+      and _ponly("B leads. One sentence " + "that never ends " * 40 + "here. It led.") == "B leads."
       and _pone("It led.", did=" ".join(_plong))["did"] == _plong[0] and plain_steps.DID_CHARS < len(" ".join(_plong[:2]))
-      and _pone("One sentence " + "that never ends " * 40 + "here.") is None and (plain_steps.DID_CHARS, plain_steps.SHOWED_CHARS) == (320, 480), _pone(" ".join(_plong)))
+      and _pone("One sentence " + "that never ends " * 40 + "here.") == {"did": "Compared the regimes.", "showed": ""} and (plain_steps.DID_CHARS, plain_steps.SHOWED_CHARS) == (320, 480), _pone(" ".join(_plong)))
 _psys = plain_steps.SYSTEM
 check("plain steps: the instructions - everyday words for a reader who has never studied statistics or programming, nothing computed; only what stands under the step's own name, the print over "
       "the analyst's words where they differ; a number as printed, rounded at most, never converted and never worked out; what a failed step's lines say; the reply's form, a name and two lines "
@@ -4582,18 +4590,19 @@ def _plain_run(reply=_PL_REPLY, script=_PL_SCRIPT, **kw):
 _plr, _pls, _plev, _plstore = _plain_run(plain_steps=True)
 _plcards = [e for e in _plev if e.get("turn") == "plain"]
 _pltypes = [e["type"] for e in _plev]
-check("plain steps in a run: one call, with the hint the app runs on the Rewriter's seat and on no other call, under the instructions, with the message the steps give; the lines that hold are "
-      "kept with the run - the step whose line carries a number its record lacks has none - and the run is answered and replayed as before",
+check("plain steps in a run: one call, with the hint the app runs on the Rewriter's seat and on no other call, under the instructions, with the message the steps give; what holds of "
+      "the lines is kept with the run - the step whose line of what it showed carries a number its record lacks keeps what it did - and the run is answered and replayed as before",
       [bool(h.get("plain")) for h in _pls["hints"]].count(True) == 1 and _pls["hints"][-1] == {"plain": True} and _pls["plain"] == [(plain_steps.SYSTEM, plain_steps.prompt(_plr)[0])]
       and "=== turn 2 ===\nSET OUT TO: This turn compares the two arms.\nFAILED WITH: " in _pls["plain"][0][1] and "PRINTED:\nrows 200\nTHEN READ AS: Cell 1 printed 200 rows." in _pls["plain"][0][1]
-      and _plr.plain == {"cell 1": {"did": "Counted the rows.", "showed": "There are 200 rows."}, "turn 2": {"did": "Tried to compare the two arms.", "showed": "The code stopped. Nothing of it was kept."}}
+      and _plr.plain == {"cell 1": {"did": "Counted the rows.", "showed": "There are 200 rows."}, "turn 2": {"did": "Tried to compare the two arms.", "showed": "The code stopped. Nothing of it was kept."},
+                         "cell 2": {"did": "Compared the two arms.", "showed": ""}}
       and _plr.status == "answered" and _plr.replay_status == "reproduced", (_pls["hints"], _plr.plain, _plr.status, _plr.replay_status))
 check("plain steps in a run: the call is the last thing the run does - after the replay, before the report goes out - with a quiet card of its own in the pane, opened before the call and "
-      "closed after it with how many steps have their lines, what it cost and took; and a turn of the record that is no turn of the analysis (step 'plain'), which says the same",
+      "closed after it with how many steps keep something of their lines, what it cost and took; and a turn of the record that is no turn of the analysis (step 'plain'), which says the same",
       _plcards[0] == {"type": "turn_start", "run": _plr.id, "turn": "plain", "plain": True, "quiet": True} and len(_plcards) == 2
-      and {k: v for k, v in _plcards[1].items() if k != "elapsed"} == {"type": "turn_end", "run": _plr.id, "turn": "plain", "kind": "plain", "thinking": "", "note": "", "code": "", "cost": 0.02, "peek": "2 of 3 steps"}
+      and {k: v for k, v in _plcards[1].items() if k != "elapsed"} == {"type": "turn_end", "run": _plr.id, "turn": "plain", "kind": "plain", "thinking": "", "note": "", "code": "", "cost": 0.02, "peek": "3 of 3 steps"}
       and isinstance(_plcards[1]["elapsed"], float) and _pltypes.index("replay_end") < _plev.index(_plcards[0]) < _plev.index(_plcards[1]) == len(_plev) - 3 and _pltypes[-2:] == ["report", "replay_status"]
-      and [t.kind for t in _plr.turns] == ["cell", "cell", "cell", "report", "plain"] and (_plr.turns[-1].step, _plr.turns[-1].text, _plr.turns[-1].usage["cost"]) == ("plain", "2 of 3 steps", 0.02)
+      and [t.kind for t in _plr.turns] == ["cell", "cell", "cell", "report", "plain"] and (_plr.turns[-1].step, _plr.turns[-1].text, _plr.turns[-1].usage["cost"]) == ("plain", "3 of 3 steps", 0.02)
       and isinstance(_plr.turns[-1].usage["elapsed"], float) and _plr.turns[-1].note == _plr.turns[-2].note, (_plcards, _pltypes, [t.kind for t in _plr.turns]))
 _plrows = [r for r in _plr.code_map["view"]["rows"] if r["type"] in ("step", "failed")]
 check("plain steps in a run: the names are those of the trace's rows - a cell's number, a failed attempt's turn - and the trace itself holds none of the lines: it is built without a model; "
