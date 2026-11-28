@@ -18,7 +18,7 @@ import time
 
 import pandas as pd
 
-from bambooai import log_manager, web_output_manager, utils, executor_client, code_executor, documents, reading, web_search
+from bambooai import log_manager, web_output_manager, utils, executor_client, code_executor, dictation, documents, reading, web_search
 from bambooai.messages.prompts import PromptManager
 from bambooai.models import ModelManager
 from bambooai import synthesis_infographic
@@ -119,6 +119,7 @@ class BambooAI:
         self.notebook = None
         self._framed = set()             # the chains the Pathfinder talked in whose analysis has not run: their calls are not charged yet
         self._skip_saved = threading.Event()      # the person no longer waits for the saved analyses to be read (the Pathfinder's row, Skip)
+        self._takes, self._takes_lock = [], threading.Lock()      # what was dictated and is not logged yet: with the next model call (dictate)
 
         # The kernel: one per thread, kept warm between runs; rehydrated on a branch.
         self._kernel = None
@@ -234,11 +235,14 @@ class BambooAI:
         it is not the seat's (the Pathfinder on the analyst's seat). `chain` is
         the chain the call is logged and counted under when it is not the
         instance's own: a call made beside the analyses (next questions),
-        which leaves the instance's chain alone."""
+        which leaves the instance's chain alone. What was dictated since the
+        last call is logged with this one, and its cost is in the call's
+        (_log_takes)."""
         if self.kill_signal or self._stop_event.is_set():
             raise ExecutionInterrupted("stopped by the user")
         chain = self.chain_id if chain is None else chain
         before = self._chain_cost(chain)
+        self._log_takes(chain)
         content = user if not image else [{"type": "text", "text": user}, {"type": "image_url", "image_url": {"url": "data:image/png;base64," + image}}]
         messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
         text = self.llm_stream(self.prompts, self.log_and_call_manager, self.output_manager, messages,
@@ -264,6 +268,34 @@ class BambooAI:
         ts = self.log_and_call_manager.token_summary
         summary = ts.get(chain) or ts.get(str(chain)) or {}
         return float(summary.get('total_cost', 0.0) or 0.0)
+
+    # ------------------------------------------------------------- dictation
+    def dictate(self, audio, fmt):
+        """What the person said into the query box's microphone, written down (bambooai/dictation.py): one request to
+        the Dictation seat's speech model. `audio`: the recording; `fmt`: its format as the provider names it. Returns
+        the words. The take is logged with the next model call, under that call's chain (_log_takes): until its words
+        are sent a take belongs to no analysis, and a chain of its own would be a query on the hosted edition, with
+        compute charged for it. No more than dictation.WAITING takes wait at a time - the next is refused until a
+        question is sent - so what is dictated and never sent stays small. Raises dictation.Failed with the reason
+        to show."""
+        with self._takes_lock:
+            if len(self._takes) >= dictation.WAITING:
+                raise dictation.Failed("Send what you have dictated before you dictate more.")
+        take = dictation.transcribe(audio, fmt, getattr(self.models, "config", {}) or {}, self.api_keys)
+        with self._takes_lock:
+            self._takes.append(take)
+        return take["text"]
+
+    def _log_takes(self, chain):
+        """The takes dictated since the last model call, logged under `chain` as the Dictation seat's: the length of
+        each recording - the recording itself was never kept - the words, and the cost its provider reported."""
+        with self._takes_lock:
+            takes, self._takes = self._takes, []
+        for take in takes:
+            self.log_and_call_manager.write_to_log(
+                dictation.SEAT, chain, time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()), take["model"],
+                [{"role": "user", "content": f"<a recording of {take['seconds']:.0f} seconds, not kept>"}], take["text"],
+                0, 0, 0, take["elapsed"], 0, audio_fee=take["cost"])
 
     # ---------------------------------------------------------------- kernel
     def _new_kernel(self, frame=True):

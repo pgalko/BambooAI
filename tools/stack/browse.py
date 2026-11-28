@@ -16,10 +16,14 @@ the exit status 1, so the walk doubles as a smoke test.
 """
 import argparse
 import json
+import math
 import os
 import re
+import struct
 import sys
+import tempfile
 import time
+import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "browser")]
@@ -84,6 +88,26 @@ def _wait_ready(page, state, timeout):
     page.wait_for_timeout(300)
 
 
+VOICE = os.path.join(tempfile.gettempdir(), "bamboo_stack_voice.wav")
+
+
+def stand_in_voice():
+    """The sound the browser's stand-in microphone gives (0370, dictation): four seconds of a hum that rises and falls like
+    syllables, with a pause every half second - a steady tone is taken for noise by the browser and comes through flat.
+    Written once, to the temporary folder; returns its path."""
+    if not os.path.exists(VOICE):
+        rate, frames = 48000, []
+        for i in range(rate * 4):
+            t = i / rate
+            loud = 0.5 * (1 + math.sin(2 * math.pi * 3 * t)) * (1 if int(t * 2) % 2 == 0 else 0.15)
+            pitch = 140 + 30 * math.sin(2 * math.pi * 0.7 * t)
+            frames.append(struct.pack("<h", int(max(-1.0, min(1.0, loud * 0.35 * sum(math.sin(2 * math.pi * pitch * k * t) / k for k in range(1, 12)))) * 30000)))
+        with wave.open(VOICE, "wb") as out:
+            out.setnchannels(1); out.setsampwidth(2); out.setframerate(rate)
+            out.writeframes(b"".join(frames))
+    return VOICE
+
+
 SESSION_COOKIE = {"name": "auth0.local.is.authenticated", "value": "true"}     # what the SDK leaves while signed in
 SIGNED_OUT_COOKIE = {"name": "stack.signedout", "value": "1"}                  # the stand-in plays a logged-out browser
 
@@ -91,7 +115,8 @@ SIGNED_OUT_COOKIE = {"name": "stack.signedout", "value": "1"}                  #
 def open_page(pw, app_url, width=1440, height=900, cookies=None):
     """cookies: None = a browser that has signed in before (the SDK's session cookie); [] = a first visit;
     [SIGNED_OUT_COOKIE] = the page that comes back from a logout."""
-    b = pw.chromium.launch()
+    # the microphone is a stand-in the browser makes itself, given without a prompt: dictation records from it (0370)
+    b = pw.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + stand_in_voice()])
     ctx = b.new_context(viewport={"width": width, "height": height})
     jar = [dict(c, url=app_url) for c in ([SESSION_COOKIE] if cookies is None else cookies)]
     if jar:

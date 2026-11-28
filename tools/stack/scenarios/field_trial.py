@@ -42,6 +42,7 @@ BRANCH_TURN = 4
 # a question that needs no data (docs/ROUTINES_DESIGN.md §24): asked in a workflow with nothing loaded, its cell computes from
 # values written into it - the routine made from it has those values as its inputs and runs without data
 ALONE_QUESTION = "Starting from 100 and losing 5% at every step, how much is left after 40 steps?"
+DICTATED = ALONE_QUESTION            # what the speech service's stand-in writes down for a take (webapp_launcher.py): a question the scenario answers
 
 # a document attached to the thread (docs/DOCUMENTS_DESIGN.md, phase A): the analyst reads it in a cell
 DOC_NAME = "field_notes.md"

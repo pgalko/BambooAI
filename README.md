@@ -40,6 +40,7 @@ The underlying principle is simple: AI-generated analysis should be open to the 
   - [Reports and verification](#reports-and-verification)
   - [Follow-ups and plots](#follow-ups-and-plots)
   - [The Pathfinder](#the-pathfinder)
+  - [Dictation](#dictation)
   - [Branching](#branching)
   - [Saved analyses as memory](#saved-analyses-as-memory)
   - [Routines](#routines)
@@ -138,8 +139,8 @@ nothing to install.
    scikit-learn, Matplotlib and Plotly.
 2. Stop the app with Ctrl+C and add your provider key to `~/bambooai/.env`. An
    [OpenRouter](https://openrouter.ai) key covers the default `cost` preset. The `performance` and `max`
-   presets also need an Anthropic key for their Claude seats. Web search runs on OpenRouter as well, so
-   the same key covers it.
+   presets also need an Anthropic key for their Claude seats. Web search and dictation run on OpenRouter as
+   well, so the same key covers them.
    For local inference, see [Ollama](#ollama) or [vLLM](#vllm).
 3. Start `bambooai serve` again, upload a CSV, Parquet, JSON or XLSX file, and ask a question. Choose
    *Quick*, *Deep* or *Adaptive* in the composer.
@@ -288,6 +289,19 @@ analysis found or left open. Change one if you like, then run it.
 The Pathfinder's messages are a model's, so the brief is yours to correct. Its instructions are in
 [`analyst/architect.md`](analyst/architect.md).
 
+### Dictation
+
+Press the microphone beside the send button and say what you want to ask. Press the red square when you are
+done: your words appear in the query box as you said them, after anything already typed. Nothing is sent
+until you press send, so you can read and correct them first. Esc throws a recording away, and a recording
+stops by itself after three minutes. With the Pathfinder on it works the same way.
+
+The recording goes to the `Dictation` seat's speech model (as shipped, Whisper large v3 turbo on OpenRouter,
+on the same key as the other seats) and is not kept: the logs hold its length, the words and the cost. At the
+shipped model's price an hour of speech costs about one cent; a take is logged with the next model call. The
+microphone shows when `OPENROUTER_API_KEY` is set and the app is opened over https or on this computer
+(`127.0.0.1`, `localhost`): a browser gives the microphone to no other address.
+
 ### Branching
 
 You can go back and branch at three levels: the **thread**, and within a **chain** the **Pathfinder**'s conversation
@@ -408,7 +422,8 @@ defined in the template):
   {"agent": "Reviewer",                  "details": {"model": "openai/gpt-6.1-sol",                 "provider": "openrouter",  "reasoning_effort": "high",   "max_tokens": 48000, "temperature": 0}},
   {"agent": "Promoter",                  "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "medium", "max_tokens": 32000, "temperature": 0}},
   {"agent": "Web Search",                "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "none",   "max_tokens":  8000, "temperature": 0, "search_engine": "perplexity"}},
-  {"agent": "Image Generator",           "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "none",   "max_tokens": 28000, "temperature": 0}}
+  {"agent": "Image Generator",           "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "none",   "max_tokens": 28000, "temperature": 0}},
+  {"agent": "Dictation",                 "details": {"model": "openai/whisper-large-v3-turbo",      "provider": "openrouter"}}
 ],
 "tier_properties": {
   "performance": {"analyst_turns_quick": 4, "analyst_turns_deep": 15, "analyst_turns_adaptive": 50, "analyst_review_every": 8}
@@ -432,7 +447,7 @@ Anthropic, Google, Groq, Mistral, xAI, DeepSeek, Ollama and vLLM.
 `Pathfinder`, `Memory Reader` and `Memory Pieces` may be left out. The Pathfinder and the reader of the saved
 analyses then use the `Analyst` seat, and the reader's second model the `Reader` seat. A config written before 2.9
 names the Pathfinder's seat `Architect`, and one written up to 2.9 names `Web Search` as `Google Search Executor`;
-both names are still read.
+both names are still read. `Dictation` may be left out too: a config without it uses the speech model shown above.
 
 | Seat | Function |
 |---|---|
@@ -445,13 +460,16 @@ both names are still read.
 | `Promoter` | Extracts routine inputs; falls back to `Analyst`. |
 | `Web Search` | Answers the Analyst's `SEARCH` with sourced findings; see [Web search](#web-search). |
 | `Image Generator` | SVG infographic for thread synthesis, not every analysis report. |
+| `Dictation` | Writes down what is said into the query box's microphone; see [Dictation](#dictation). |
 
 Seat fields are `model`, `provider`, `reasoning_effort`, `max_tokens` and `temperature`. The effort
 names (`none`, `low`, `medium`, `high`, `xhigh`, or model-specific levels) are mapped to each provider's
 interface. Every configured model must appear in `model_properties`, including pricing per 1,000 tokens
 (cached tokens have separate rates), formatting (`xml` or `text`) and reasoning metadata. The template
 uses the key `templ_formating` as written. Set `multimodal` to `"true"` for models that read images: a
-question about a plot is sent with the plot's picture.
+question about a plot is sent with the plot's picture. `Dictation` is the exception: its seat is a `model` and
+a `provider` (OpenRouter), and it needs no `model_properties` entry, since a recording costs what the provider
+reports for it.
 
 For short code or JSON replies, a lower reasoning effort may leave more of `max_tokens` available for
 the actual answer. In particular, keep `Figures` at a low effort and give `Promoter` enough output

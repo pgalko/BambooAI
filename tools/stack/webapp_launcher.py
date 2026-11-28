@@ -13,6 +13,9 @@ No production file changes. What is replaced, in this process only, before app.p
   * OpenRouter's client: the Web Search seat stays on OpenRouter, as the template has it, and runs for
     real - the seat, the dispatcher, the adapter, the log with the search's fee - over a client that
     answers its one request with the scenario's reply, in OpenRouter's shape (no key, no network).
+  * the speech service: the Dictation seat stays as the template has it too, and a take runs for real - the route,
+    the seat, the log with the take's cost - up to the one request, which is answered here with the scenario's
+    words; what the request held is written to dictation_takes.jsonl in the working directory, for the walk.
   * Supabase: tools/stack/fake_supabase.py, an in-memory store seeded with one free-tier user,
     behind the app's own client code (env SUPABASE_* point at it). Stripe stays unconfigured. The orchestrator is the fake at --orchestrator-port; the executor behind it is real.
 
@@ -22,6 +25,7 @@ The working directory holds LLM_CONFIG_template.json, config/, storage/, logs/, 
 app's cwd-relative layout, as under gunicorn on the box.
 """
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -35,13 +39,14 @@ HARNESS_MODEL = "harness/analyst-sim"
 
 
 def local_template(workdir):
-    """The real template with every seat on the scripted provider (the tier budgets untouched) - but for Web Search,
-    which stays as the template seats it: on OpenRouter, whose client is the one scripted here (0335)."""
+    """The real template with every seat on the scripted provider (the tier budgets untouched) - but for Web Search
+    and Dictation, which stay as the template seats them: on OpenRouter, whose client and whose speech service are
+    the ones scripted here (0335, 0370)."""
     src = json.load(open(os.path.join(ROOT, "web_app", "LLM_CONFIG_template.json"), encoding="utf-8"))
     seat = {"model": HARNESS_MODEL, "provider": "vllm", "reasoning_effort": "medium", "max_tokens": 16000}
     for key in ("free_agent_configs", "cost_agent_configs", "performance_agent_configs", "max_agent_configs"):
         for a in src.get(key, []):
-            if a.get("agent") != "Web Search":
+            if a.get("agent") not in ("Web Search", "Dictation"):
                 a["details"] = dict(seat)
     src.setdefault("model_properties", {})[HARNESS_MODEL] = {
         "capability": "reasoning", "multimodal": "true", "templ_formating": "text",      # reads pictures: the plot the person asks about rides along
@@ -158,6 +163,18 @@ def main():
                 raise RuntimeError(f"the stack's OpenRouter client answers the Web Search seat's request only, not {sorted(request)} with tools {tools}")
             return reply
     openrouter.init = lambda api_keys=None: SearchClient()
+
+    # the speech service, for the Dictation seat: its one request is answered with the scenario's words - as if a take
+    # of 140 seconds - and what the request held is kept for the walk (not the recording: its size)
+    import bambooai.dictation as dictation
+    takes = os.path.join(a.workdir, "dictation_takes.jsonl")
+
+    def speech(key, body):
+        audio = body.get("input_audio") or {}
+        with open(takes, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"key": key, "model": body.get("model"), "format": audio.get("format"), "bytes": len(base64.b64decode(audio.get("data") or "")), "fields": sorted(body)}) + "\n")
+        return 200, {"text": getattr(scenario, "DICTATED", "Nothing was said."), "usage": {"seconds": 140.0, "cost": 0.00042}}
+    dictation.send = speech
 
     import app as webapp                                     # the real web_app/app.py
     from werkzeug.serving import make_server

@@ -70,6 +70,13 @@
         "max_tokens": 28000,
         "temperature": 0
       }
+    },
+    {
+      "agent": "Dictation",
+      "details": {
+        "model": "openai/whisper-large-v3-turbo",
+        "provider": "openrouter"
+      }
     }
   ],
   "search_engines": {

@@ -56,6 +56,7 @@ function handleQuerySubmit(options = {}) {
         return;
     }
     
+    if (typed && window.DictationUI && window.DictationUI.holds()) return;     // what is being dictated is not in the box yet: a typed send waits for it
     if (!query && !synthesis) {
         return;
     }

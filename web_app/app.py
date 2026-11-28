@@ -52,6 +52,7 @@ from code_map_routes import code_map_bp
 from architect_routes import architect_bp
 from explain_routes import explain_bp
 from simplify_routes import simplify_bp
+from dictation_routes import dictation_bp
 
 # Logs
 from logger_config import setup_logging, get_logger
@@ -233,6 +234,7 @@ app.register_blueprint(code_map_bp)
 app.register_blueprint(architect_bp)
 app.register_blueprint(explain_bp)
 app.register_blueprint(simplify_bp)
+app.register_blueprint(dictation_bp)
 
 # Initialize authentication
 init_auth(app)

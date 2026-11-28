@@ -6,6 +6,7 @@ import time
 import json
 import sys
 
+from bambooai import dictation
 from bambooai.models import prompt_cache
 
 from logger_config import get_logger
@@ -185,14 +186,15 @@ class ModelManager:
         """(agent, model) for every seat whose model has no model_properties entry with a price. The cost of a call is
         the token counts times that entry's prices; with no entry every price reads 0.0 and the call is logged at $0
         with nothing said (2026-10-07: a Reviewer on openai/gpt-5.6-sol ran at $0.00 all run - the working
-        LLM_CONFIG.json priced the model under another key)."""
+        LLM_CONFIG.json priced the model under another key). The Dictation seat is none of them: a take costs what
+        its provider says it charged (bambooai/dictation.py)."""
         props = self.config.get("model_properties", {}) or {}
         out = []
         for item in self.config.get("agent_configs", []) or []:
             details = item.get("details") or {}
             model = details.get("model")
             entry = props.get(model) or {}
-            if model and ("prompt_tokens" not in entry or "completion_tokens" not in entry):
+            if model and item.get("agent") != dictation.SEAT and ("prompt_tokens" not in entry or "completion_tokens" not in entry):
                 out.append((item.get("agent"), model))
         return out
 

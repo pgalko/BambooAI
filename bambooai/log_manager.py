@@ -220,9 +220,11 @@ class LogAndCallManager:
 
     def write_to_log(self, agent, chain_id, timestamp, model, messages, content,
                     prompt_tokens, completion_tokens, total_tokens, elapsed_time, tokens_per_second,
-                    cached_tokens=0, cache_write_tokens=0, call_meta=None):
+                    cached_tokens=0, cache_write_tokens=0, call_meta=None, audio_fee=0.0):
         """
         Compute total cost = token_cost + the fee of the web searches the call ran, if any.
+        `audio_fee`: what the provider said a dictation take cost (bambooai/dictation.py) - the whole cost of such an
+        entry, which has no tokens; it is in the cost and in the run log, and the usage table has no column of its own for it.
         The searches are read from a __billing_meta__ sidecar inside messages. Where it names their engine
         (OpenRouter's web search: bambooai/web_search.py) each is charged at that engine's `per_search`; where
         it names none they are Google's grounding, charged per model via
@@ -350,7 +352,8 @@ class LogAndCallManager:
         if images_generated and per_image_fee:
             image_fee = float(per_image_fee) * images_generated
 
-        cost = token_cost + search_fee + image_fee
+        audio_fee = max(0.0, float(audio_fee or 0.0))
+        cost = token_cost + search_fee + image_fee + audio_fee
         
         # Thread-safe: update in-memory summary (RLock allows re-entrant call)
         self.update_token_summary(chain_id, prompt_tokens, completion_tokens, total_tokens, 
@@ -392,6 +395,7 @@ class LogAndCallManager:
             'search_fee': search_fee,
             'images_generated': images_generated,
             'image_fee': image_fee,
+            'audio_fee': audio_fee,
         }
 
         # Thread-safe: atomic read-modify-write on log file

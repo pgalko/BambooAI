@@ -2231,6 +2231,101 @@ try:
           "from simplify_routes import simplify_bp" in _app_ex and "app.register_blueprint(simplify_bp)" in _app_ex and _routes_sp.count("@requires_auth") == _routes_sp.count("@simplify_bp.route(") == 1
           and "query_refusal" not in _routes_sp and "charge_for_completed_query" not in _insp30.getsource(B.BambooAI.simplify) and "_beside" not in _insp30.getsource(B.BambooAI.simplify)
           and _insp30.getsource(B.BambooAI).count("get_model_name(") == 1, None)
+    # ---- dictation (0370): what is said into the query box's microphone, written down by the Dictation seat's speech model. A take is no query and no chain of its own: it is
+    # ---- logged with the next model call, under that call's chain, and its cost is in that call's. The provider's answer is scripted; the configuration here has no Dictation seat
+    import base64 as _b64
+    from bambooai import dictation as _D
+    _cfg60, _ur60 = {"agent_configs": []}, sys.modules.get("usage_routes")
+    sys.modules["usage_routes"] = _tps.SimpleNamespace(_config=lambda: _cfg60)        # the configuration as the app finds it for the signed-in user
+    import dictation_routes as DR
+    _wd = Flask("td"); _wd.secret_key = "t"; _wd.register_blueprint(DR.dictation_bp); _wdc = _wd.test_client()
+    with _wdc.session_transaction() as _sess: _sess["session_id"] = "s1"
+    _app60, _made60, _sent60 = sys.modules["app"], [], []
+    _get60 = _app60.get_bamboo_ai
+    _app60.get_bamboo_ai = lambda sid: (_made60.append(sid), BAMBOO)[1]
+    _speech60 = {"status": 200, "data": {"text": " Does B still lead? ", "usage": {"seconds": 12.4, "cost": 0.0000372}}}
+    def _send60(key, body):
+        _sent60.append((key, body))
+        if isinstance(_speech60["data"], Exception): raise _speech60["data"]
+        return _speech60["status"], _speech60["data"]
+    _send_was60, _D.send, _key60 = _D.send, _send60, os.environ.pop("OPENROUTER_API_KEY", None)
+    _say60 = lambda body=b"a recording", kind="audio/webm;codecs=opus": _wdc.post("/dictate", data=body, content_type=kind)      # noqa: E731
+    _takes60 = lambda chain: [(e["model"], e["content"], e["messages"], e["cost"], e["audio_fee"], e["total_tokens"]) for e in json.load(open(BAMBOO.log_and_call_manager.run_log_file_path))      # noqa: E731
+                              if str(e.get("chain_id")) == str(chain) and e.get("agent") == "Dictation"]
+    _off60 = _wdc.get("/dictate").get_json()
+    _r60 = _say60()
+    os.environ["OPENROUTER_API_KEY"] = "k60"
+    _on60 = _wdc.get("/dictate").get_json()
+    check("GET /dictate: whether the page shows its microphone, and the longest take - on where the Dictation seat's provider has its key, by the configuration alone: no instance is made "
+          "for the answer. Without the key a recording sent all the same is refused with the reason, and nothing goes to the provider",
+          _off60 == {"available": False, "seconds": 180} and _on60 == {"available": True, "seconds": 180} and _made60 == ["s1"]
+          and _r60.status_code == 502 and _r60.get_json() == {"message": "Dictation is off: OPENROUTER_API_KEY is not set."} and _sent60 == [], (_off60, _on60, _made60, _r60.get_json()))
+    BAMBOO.kill_signal = False; BAMBOO._stop_event.clear()
+    _n60, _charged60, _auth["counted"], _auth["refuse"], _all60 = len(state["calls"]), list(_charged), [], None, len(json.load(open(BAMBOO.log_and_call_manager.run_log_file_path)))
+    _r61 = _say60()
+    check("POST /dictate: the recording is the request's body, its content type the format. One request goes to the speech model - a configuration without the seat uses Whisper large v3 "
+          "turbo on OpenRouter - and the words come back without the blanks around them. It is no query: the account is asked whether a query may run, and nothing is counted; no model "
+          "is called, nothing is logged yet and no chain is settled - the take waits",
+          _r61.status_code == 200 and _r61.get_json() == {"text": "Does B still lead?"}
+          and _sent60 == [("k60", {"model": "openai/whisper-large-v3-turbo", "input_audio": {"data": _b64.b64encode(b"a recording").decode("ascii"), "format": "webm"}})]
+          and _auth["counted"] == [False] and len(state["calls"]) == _n60 and _charged == _charged60 and len(json.load(open(BAMBOO.log_and_call_manager.run_log_file_path))) == _all60
+          and [t["text"] for t in BAMBOO._takes] == ["Does B still lead?"], (_r61.status_code, _r61.get_json(), _sent60, _auth["counted"]))
+    _speech60["data"] = {"text": "", "usage": {"seconds": 3.0, "cost": 0.000009}}
+    _r62 = _say60(kind="audio/mp4")
+    _text60, _usage60 = BAMBOO._llm("s", "Rewrite the technical report: the first call after the takes", chain="c60")
+    _text61, _usage61 = BAMBOO._llm("s", "Rewrite the technical report: the call after that", chain="c60")
+    _log60 = _takes60("c60")
+    check("the takes are logged with the next model call, under that call's chain and before it: the Dictation seat's entries - the model, the words, a note of the recording's length in "
+          "place of the recording, no tokens, the cost the provider reported - and their cost is in that call's. A take in which nothing was heard is logged too: it was paid for. The "
+          "call after that carries none",
+          _r62.status_code == 200 and _r62.get_json() == {"text": ""} and _sent60[-1][1]["input_audio"]["format"] == "m4a" and _logged("c60") == ["Dictation", "Dictation", "Investigator", "Investigator"]
+          and _log60 == [("openai/whisper-large-v3-turbo", "Does B still lead?", [{"role": "user", "content": "<a recording of 12 seconds, not kept>"}], 0.0000372, 0.0000372, 0),
+                         ("openai/whisper-large-v3-turbo", "", [{"role": "user", "content": "<a recording of 3 seconds, not kept>"}], 0.000009, 0.000009, 0)]
+          and abs(_usage60["cost"] - (0.0002 + 0.0000372 + 0.000009)) < 1e-9 and abs(_usage61["cost"] - 0.0002) < 1e-9 and BAMBOO._takes == [] and _charged == _charged60, (_log60, _usage60, _usage61, _logged("c60")))
+    _n63 = len(_sent60)
+    BAMBOO._takes = [{"text": "t", "seconds": 1.0, "cost": 0.0, "model": "m", "elapsed": 0.1}] * _D.WAITING
+    _r63 = _say60()
+    BAMBOO._takes = BAMBOO._takes[:-1]
+    _speech60["data"] = {"text": "One more.", "usage": {}}
+    _r64 = _say60()
+    BAMBOO._takes = []
+    check("no more than thirty takes wait at a time: the next is refused in plain words and not sent to the provider; with one fewer waiting it is written down",
+          _r63.status_code == 502 and _r63.get_json() == {"message": "Send what you have dictated before you dictate more."} and len(_sent60) == _n63 + 1
+          and _r64.status_code == 200 and _r64.get_json() == {"text": "One more."}, (_r63.get_json(), _r64.get_json(), len(_sent60) - _n63))
+    _n65, _auth["counted"] = len(_sent60), []
+    _auth["refuse"] = ({"error": "authorization_failed", "message": "You need $0.010 per query but your balance is $0.00. Please add funds to continue."}, 403)
+    _r65 = _say60()
+    _auth["refuse"] = None
+    _max60, _D.MAX_BYTES = _D.MAX_BYTES, 5
+    _r66 = [_say60(kind="application/json"), _say60(body=b""), _say60()]
+    _D.MAX_BYTES = _max60
+    check("where a query may not run - the balance - a take is refused with the same answer, which the page shows; a body that is no recording a browser makes, an empty one and one over "
+          "the limit are refused outright. None of them reaches the provider or the account's count",
+          _r65.status_code == 403 and _r65.get_json()["message"].startswith("You need $0.010") and _auth["counted"] == [False]
+          and [(r.status_code, r.get_json()["message"]) for r in _r66] == [(400, "This is not a recording the browser made."), (400, "The recording is empty."), (413, "The recording is too large.")]
+          and len(_sent60) == _n65 and BAMBOO._takes == [], (_r65.get_json(), [(r.status_code, r.get_json()) for r in _r66], _auth["counted"]))
+    _speech60["status"] = 402
+    _r67 = _say60()
+    _speech60["status"], _speech60["data"] = 200, RuntimeError("an error nobody foresaw")
+    _r68 = _say60()
+    _speech60["data"] = {"text": "Back again.", "usage": {"seconds": 2.0, "cost": 0.000006}}
+    _r69 = _say60()
+    check("a take the provider refuses ends on the reason in plain words; a failure of the server on words that say so, with nothing of the error in them. Neither is a take that waits; "
+          "the next one is written down",
+          (_r67.status_code, _r67.get_json()) == (502, {"message": "The OpenRouter account is out of credit."})
+          and (_r68.status_code, _r68.get_json()) == (500, {"message": "What you said was not written down: the server failed."})
+          and (_r69.status_code, _r69.get_json()) == (200, {"text": "Back again."}) and [t["text"] for t in BAMBOO._takes] == ["Back again."], (_r67.get_json(), _r68.get_json(), _r69.get_json(), BAMBOO._takes))
+    BAMBOO._takes = []
+    _D.send, _app60.get_bamboo_ai = _send_was60, _get60
+    if _key60 is None: os.environ.pop("OPENROUTER_API_KEY", None)
+    else: os.environ["OPENROUTER_API_KEY"] = _key60
+    if _ur60 is None: sys.modules.pop("usage_routes", None)
+    else: sys.modules["usage_routes"] = _ur60
+    _routes_d = open(os.path.join(ROOT, "web_app", "dictation_routes.py"), encoding="utf-8").read()
+    check("the app serves the two routes, each behind the sign-in; a take asks whether a query may run without counting one, and the instance gives it no chain of its own and settles none",
+          "from dictation_routes import dictation_bp" in _app_ex and "app.register_blueprint(dictation_bp)" in _app_ex and _routes_d.count("@requires_auth") == _routes_d.count("@dictation_bp.route(") == 2
+          and _routes_d.count("query_refusal(count=False)") == 1 and "next_chain_id" not in _insp30.getsource(B.BambooAI.dictate) + _insp30.getsource(B.BambooAI._log_takes)
+          and "charge_for_completed_query" not in _insp30.getsource(B.BambooAI.dictate) + _insp30.getsource(B.BambooAI._log_takes), None)
     # ---- a plot asked about (0363): the plot's picture comes with the request and goes with the call, on a seat whose model reads pictures - the Pathfinder's, else the
     # ---- analyst's; where neither does, or no picture came, the call is the Pathfinder's without it and the exchange says so. Here the Pathfinder has a seat and a model of its own
     _models40, _reads40 = {"Pathfinder": "fake/small"}, {"fake/model": "false", "fake/small": "false"}

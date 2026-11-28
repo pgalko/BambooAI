@@ -381,6 +381,11 @@ function continueAppInitialization() {
         window.SimplifyUI.initialize();
     }
 
+    // Dictation (dictation.js): the query box's microphone, where what is said can be written down
+    if (typeof window.DictationUI !== 'undefined' && typeof window.DictationUI.initialize === 'function') {
+        window.DictationUI.initialize();
+    }
+
     // Next questions (docs/ARCHITECT_DESIGN.md §2.7): the button on a finished analysis' closing card, the cards under it
     if (typeof window.NextQuestionsUI !== 'undefined' && typeof window.NextQuestionsUI.initialize === 'function') {
         window.NextQuestionsUI.initialize();
