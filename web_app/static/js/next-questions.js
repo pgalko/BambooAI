@@ -249,6 +249,7 @@
         if (running()) { say(WORDS.busyRun); return Promise.resolve(false); }
         if (window.ExplainUI && window.ExplainUI.holds()) return Promise.resolve(false);      // an explanation is being written: the two would share the instance's stream
         if (window.SimplifyUI && window.SimplifyUI.holds()) return Promise.resolve(false);    // ... or a report's plain version
+        if (window.SynthesisUI && window.SynthesisUI.holds()) return Promise.resolve(false);  // ... or the thread's synthesis
         asking = { entry, level };
         const live = () => (responses[currentResponseIndex] === entry ? panelOf(byId('streamOutput')) : null);
         if (live()) { draw(live(), level); inView(live()); }

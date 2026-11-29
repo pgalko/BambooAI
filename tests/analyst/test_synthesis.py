@@ -1,0 +1,303 @@
+"""The synthesis of a thread (analyst/synthesis.py; docs/SYNTHESIS_DESIGN.md): its chains put together into one
+document. A chain as the synthesis reads it - its report's parts, its numbers, its plots -; the chains the page lists,
+checked; the person's marks held to the chains; the three calls - the marks suggested, the outline, the writing a
+section at a time, then the opening and the limitations - each with what its model reads and what comes of its reply,
+a number that is none of those kept asked for again and then marked; the document as it is kept, with its plots. No
+network and no model: the replies are scripted. The routes and the instance are in test_app_path.py, the cleanup in
+test_documents_app.py, the page in test_synthesis.js and tests/e2e/test_stack.py. An invented field trial."""
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path[:0] = [HERE, ROOT]
+
+from analyst import architect                                    # noqa: E402
+from analyst import synthesis as S                               # noqa: E402
+from analyst.notebook import Notebook, Run, Turn                 # noqa: E402
+
+passed, failed = [], []
+
+
+def check(name, cond, detail=""):
+    (passed if cond else failed).append(name)
+    print(("  ok   " if cond else "  FAIL ") + name + ("" if cond else f"  <- {detail}"))
+
+
+def why_not(fn):
+    """The reason a call gives for failing, and the calls it counted; None where it does not fail."""
+    try:
+        fn()
+    except architect.Failed as exc:
+        return str(exc), exc.calls
+    return None
+
+
+def result(text, typed=False, corrects=None):
+    return {"text": text, "typed": typed, "test": None, "corrects": corrects, "line": 1}
+
+
+def cell(no, *results):
+    return Turn(kind="cell", code=f"# cell {no}", cell_no=no, results=list(results))
+
+
+REPORT1 = ("# Regime B gives more grain than A on the same soil\n\n"
+           "On the same soil, regime B gives 0.55 t/ha more grain than regime A, with a range from 0.36 to 0.74.\n\n"
+           "## What was done\n\nThe plots were averaged first.\n\n"
+           "## Limitations\n\nSix seasons on one site.\n\n## Next steps\n\nRepeat on a second site.\n\n"
+           "## Figures\n\n- [fig 1] Yield by regime and soil type\n- [fig 2] The gap resampled 2,000 times\n")
+TAIL = "\n\n---\nWhat the session adds under a report."
+RUN1 = Run(id="r1", parent=None, question="Does regime B raise yield over regime A\n once soil type is taken into account?", title="Regime B gives more grain than A on the same soil",
+           report=REPORT1 + TAIL, report_end=len(REPORT1), replay_status="reproduced", status="answered",
+           turns=[Turn(kind="search"),
+                  cell(1, result("B - A within soil: +0.57 (95% CI +0.38 to +0.76) t/ha, B above A"), result("Plots compared: +120 plots")),
+                  cell(2, result("Share of plots on loam: +0.4 - typed: from the field notes", typed=True)),
+                  cell(3, result("(corrects cell 1) B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha", corrects=1),
+                       result("(test 2) B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha")),
+                  Turn(kind="cell", code="# failed", error="KeyError")])
+RUN2 = Run(id="r2", parent="r1", question="And how does regime C compare with A on the same footing?", title="Regime C is level with regime A",
+           report="# Regime C is level with regime A\n\nThe gap is 0.04 t/ha; its range takes in zero.\n", replay_status="differed", status="answered",
+           turns=[cell(1, result("C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha"))])
+RUN3 = Run(id="r3", parent="r2", question="Walk through ten small checks, one per turn.", status="stopped", turns=[cell(1)])
+RUN4 = Run(id="r4", parent="r1", question="A brief not yet run", status="framing")
+RUN5 = Run(id="r5", parent="r1", question="What do the field notes say?", title="The notes say the wet season came early", status="asked",
+           report="The analysis stopped to ask which season is meant.")
+RUN6 = Run(id="r6", parent="r1", question="Is it still running?", status="running")
+NB = Notebook("t1", runs={r.id: r for r in (RUN1, RUN2, RUN3, RUN4, RUN5, RUN6)})
+
+
+# ------------------------------------------------------------------------------- the instructions
+names = sorted(S.PROMPTS)
+check("the instructions: one file, four parts - the marks suggested, the outline, a section, the opening with the limitations - each saying what the model receives and what it replies, "
+      "and that it computes nothing",
+      names == ["closing", "outline", "section", "suggest"] and all("## What you receive" in S.PROMPTS[n] and "## Your reply" in S.PROMPTS[n] for n in names)
+      and all(re.search(r"You do not (?:analyse|compute)|Compute none", S.PROMPTS[n]) for n in names)
+      and S.PROMPTS["suggest"].startswith("You mark the chains of a data exploration") and S.PROMPTS["outline"].startswith("You plan a synthesis")
+      and S.PROMPTS["section"].startswith("You write one section of a synthesis") and S.PROMPTS["closing"].startswith("You write the opening and the limitations"),
+      names)
+check("... a section and the closing may write a number only as one of the numbers given, and cite the chain a statement comes from as [chain N]; the marks are key, supporting or out",
+      all("Every number you write is one of NUMBERS, as written there." in S.PROMPTS[n] and "[chain 4]" in S.PROMPTS[n] for n in ("section", "closing"))
+      and all("`" + m + "`" in S.PROMPTS["suggest"] for m in S.MARKS), None)
+_DOMAIN = re.compile(r"\b(athletes?|altitude|sea.level|heart.rate|HR|HRmax|hr_max|pace|runners?|race|marathon|venues?|surfaces?|terrain|km|laps?|weekly load|gap years|site name|F1|Formula|drivers?)\b", re.I)
+_said = {f"synthesis.md {n}": t for n, t in S.PROMPTS.items()}
+_said.update({f"synthesis.py {k}": v for k, v in vars(S).items() if k.isupper() and isinstance(v, str)})
+check("standing rule: nothing the model reads carries the tested tasks' vocabulary - the four parts, and the words the module adds to a prompt",
+      not {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _said.items() if _DOMAIN.search(t)}, None)
+
+# ------------------------------------------------------------------------------- a chain, as the synthesis reads it
+check("a report's first part: the paragraph under its title - not the lines the session adds under the report, nor its Figures part; a report with no title is its own first part",
+      S.short(RUN1) == "On the same soil, regime B gives 0.55 t/ha more grain than regime A, with a range from 0.36 to 0.74." and S.short(RUN5) == RUN5.report
+      and S.short(RUN3) == "" and S.short(Run(id="x", parent=None, question="q", report="## Figures\n\n- [fig 1] a")) == "", S.short(RUN1))
+check("its limitations and next steps, as one text; its plots' captions, in the order its Figures part gives them",
+      S.limits(RUN1) == "Six seasons on one site.\n\nRepeat on a second site." and S.limits(RUN2) == ""
+      and S.captions(RUN1) == ["Yield by regime and soil type", "The gap resampled 2,000 times"] and S.captions(RUN2) == [], (S.limits(RUN1), S.captions(RUN1)))
+n1 = S.numbers(RUN1, 4)
+check("its numbers: the RESULT records of its cells in order, each with its id - the run and its place among them - and its id for the model - the chain's number and that place -; "
+      "a line typed into the call and a line a later cell corrected are left out; the tags the kernel puts before a line are not part of its text",
+      [(x["id"], x["at"]) for x in n1] == [("r1:2", "4.2"), ("r1:4", "4.4"), ("r1:5", "4.5")]
+      and [x["text"] for x in n1] == ["Plots compared: +120 plots", "B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha", "B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha"], n1)
+check("... and its parts, as the page shows them and the document's table lists them: what it measures, the estimate, the range and what the range is, the unit; a line without a range has none",
+      {k: n1[1][k] for k in ("what", "value", "low", "high", "interval", "unit")} == {"what": "B - A within soil", "value": "+0.55", "low": "+0.36", "high": "+0.74", "interval": "95% CI", "unit": "t/ha"}
+      and (n1[0]["value"], n1[0]["low"], n1[0]["high"], n1[0]["unit"]) == ("+120", None, None, "plots"), n1)
+
+LIST = [{"n": 1, "id": "r1", "plots": 2}, {"n": 2, "id": "r2", "plots": 1}, {"n": 3, "id": "r3", "plots": 0}, {"n": 4, "id": "r4", "plots": 0},
+        {"n": 5, "id": "r5", "plots": 0}, {"n": 6, "id": "r6", "plots": 0}, {"n": 7, "id": "gone", "plots": 0}]
+check("the chains as the page lists them, checked: each its number on the map, the run its box stands for and how many plots the page holds; an entry that is not one is left out - "
+      "a number that is no count, an id that could reach a path, a count of plots out of bounds is none",
+      S.listed(LIST + [{"n": True, "id": "r1"}, {"n": 0, "id": "r1"}, {"n": "2", "id": "r2"}, {"n": 8, "id": "../x"}, "r1", None]) == LIST
+      and S.listed([{"n": 1, "id": 5, "plots": 51}, {"n": 2, "id": "r2", "plots": True}]) == [{"n": 1, "id": "5", "plots": 0}, {"n": 2, "id": "r2", "plots": 0}]
+      and S.listed("r1") == S.listed(None) == [], S.listed(LIST))
+MAT = S.material(NB, S.listed(LIST))
+c1 = MAT[0]
+check("the material: the chains that ended - answered, stopped, or ended on a question -, in the page's order; a brief not yet run, a chain still running and one not on record are none of it",
+      [c["id"] for c in MAT] == ["r1", "r2", "r3", "r5"] and [c["status"] for c in MAT] == ["answered", "answered", "stopped", "asked"], [c["id"] for c in MAT])
+check("... a chain as every call reads it: its number, its question on one line, what it found - its report's title -, how its replay went, its report's first part and its limits, "
+      "its numbers, and its plots - as many as its report names or the page holds, the larger, one its report gives no caption for without one",
+      (c1["n"], c1["question"], c1["found"], c1["replay"], c1["short"], c1["limits"]) == (1, "Does regime B raise yield over regime A once soil type is taken into account?",
+                                                                                       RUN1.title, "reproduced", S.short(RUN1), "Six seasons on one site. Repeat on a second site.")
+      and c1["numbers"] == S.numbers(RUN1, 1) and c1["plots"] == [{"id": "r1:1", "at": "1.1", "caption": "Yield by regime and soil type"}, {"id": "r1:2", "at": "1.2", "caption": "The gap resampled 2,000 times"}]
+      and MAT[1]["plots"] == [{"id": "r2:1", "at": "2.1", "caption": ""}] and MAT[2]["plots"] == [], (c1, MAT[1]["plots"]))
+
+# ------------------------------------------------------------------------------- the person's marks
+dirty = {"chains": {"r1": "key", "r2": "supporting", "r3": "maybe", "zz": "key", 5: "out"}, "numbers": ["r1:4", "r1:4", "r1:3", "r2:1", "zz:1", 7], "plots": {"r1:1": "key", "r1:9": "key", "r2:1": "bold"},
+         "off": ["r2", "r2", "nope"]}
+held = S.clean(dirty, MAT)
+check("the marks as the page sends them, held to the chains: a mark that is none of the three and an id that is no chain's, number's or plot's are dropped; what is named twice is named once",
+      held == {"chains": {"r1": "key", "r2": "supporting"}, "numbers": ["r1:4", "r2:1"], "plots": {"r1:1": "key"}, "off": ["r2"]}
+      and S.clean(None, MAT) == S.clean("x", MAT) == {"chains": {}, "numbers": [], "plots": {}, "off": []}, held)
+check("what goes in: the chains marked key or supporting that are not on a line taken out whole; the marks' print changes with them and with nothing else",
+      S.kept(held, MAT) == {"r1": "key"} and S.kept(dict(held, off=[]), MAT) == {"r1": "key", "r2": "supporting"}
+      and S.fingerprint(held) == S.fingerprint(json.loads(json.dumps(held))) != S.fingerprint(dict(held, off=[])) and re.fullmatch(r"[0-9a-f]{12}", S.fingerprint(held)), S.kept(held, MAT))
+
+
+# ------------------------------------------------------------------------------- the marks suggested
+class Model:
+    """A scripted model: replies in order, each with its usage; it keeps what it was asked."""
+    def __init__(self, *replies):
+        self.replies, self.seen = list(replies), []
+
+    def __call__(self, system, user, **kw):
+        self.seen.append((system, user, kw))
+        r = self.replies.pop(0)
+        return r if isinstance(r, tuple) else (r, {"cost": 0.002})
+
+
+LONG_WHY = "It makes the comparison the thread asked for, and every later chain builds on it, " * 3      # longer than a reason is kept
+SUGGESTED = json.dumps({"chains": {"1": {"mark": "key", "why": LONG_WHY},
+                                   "2": {"mark": "supporting", "why": "It checks the second regime."}, "3": "out", "9": {"mark": "key"}},
+                        "numbers": ["1.4", "2.1", "1.4", "7.7", "1.5"], "plots": {"1.1": "key", "1.2": "supporting", "2.1": "bold", "4.4": "key"}})
+m = Model("Here they are:\n```json\n" + SUGGESTED + "\n```")
+got = S.suggest(m, MAT, "Does regime B raise yield?")
+system, user, kw = m.seen[0]
+check("suggest: one call - the instructions' first part, at a lowered effort - that reads the first question and every chain by its number: what it found, its report's first part, how "
+      "it ended, its numbers and its plots by their ids for the model",
+      len(m.seen) == 1 and system == S.PROMPTS["suggest"] and kw.get("effort") == S.EFFORT and user.startswith("QUESTION:\nDoes regime B raise yield?\n\nCHAINS:\n\n=== chain 1 ===\nQUESTION: Does regime B")
+      and "FOUND: Regime B gives more grain than A on the same soil\nIN SHORT: On the same soil" in user and "ENDED: answered; the replay reproduced its numbers\nNUMBERS:\n- 1.2: Plots compared: +120 plots\n- 1.4: B - A within soil" in user
+      and "PLOTS:\n- 1.1: Yield by regime and soil type\n- 1.2: The gap resampled 2,000 times" in user and "=== chain 2 ===" in user and "ENDED: answered; the replay gave other numbers than its report" in user
+      and "- 2.1: (no caption)" in user and "=== chain 3 ===\nQUESTION: Walk through ten small checks, one per turn.\nFOUND: (no title)\nIN SHORT: (no report)\nENDED: stopped before its report\nNUMBERS:\n(none)\nPLOTS:\n(none)" in user
+      and "ENDED: ended on a question to the person" in user, user[:900])
+check("... its reply read back to the ids: every chain marked - one the reply does not mark, or marks with no mark of the three, is left out; why, in a line at most; the numbers and plots it "
+      "names that are a chain's, a plot with a mark of the three; nothing is on a line taken out",
+      got["picks"] == {"chains": {"r1": "key", "r2": "supporting", "r3": "out", "r5": "out"}, "numbers": ["r1:4", "r2:1", "r1:5"], "plots": {"r1:1": "key", "r1:2": "supporting"}, "off": []}
+      and got["why"] == {"r1": S._cut(LONG_WHY, S.WHY_CHARS), "r2": "It checks the second regime."} and len(LONG_WHY) > S.WHY_CHARS >= len(got["why"]["r1"]) - 4
+      and got["why"]["r1"].endswith(" ...")
+      and got["cost"] == 0.002, got)
+m2 = Model("Not now.", ('{"chains": {}}', {"cost": 0.001, "truncated": True}))
+m3 = Model(("", {"cost": 0.003, "declined": "policy"}))
+check("... a reply that marks no chain is asked for once more, told what was wrong, and a second such ends on the reason in words, the calls counted; a declined reply ends at once; no chain "
+      "that ended is nothing to suggest, and no call is made",
+      why_not(lambda: S.suggest(m2, MAT, "q")) == ("The suggestion could not be made: the model's reply could not be read (it was cut off at the token limit).", 2)
+      and m2.seen[1][1].endswith("\n\n" + S.AGAIN.format(problem="it holds no JSON object"))
+      and why_not(lambda: S.suggest(m3, MAT, "q")) == ("The model declined to reply (policy).", 1)
+      and why_not(lambda: S.suggest(Model(), [], "q")) == (S.NO_CHAINS, 0), (m2.seen[-1][1][-200:],))
+
+# ------------------------------------------------------------------------------- the outline
+PICKS = {"chains": {"r1": "key", "r2": "supporting", "r3": "out", "r5": "out"}, "numbers": ["r1:4", "r1:5", "r2:1"], "plots": {"r1:1": "key", "r1:2": "supporting", "r2:1": "supporting"}, "off": []}
+OUTLINED = {"title": "Regime B ahead of A; C level with A", "sections": [
+    {"heading": "B is ahead of A on the same soil", "purpose": "The main comparison.", "chains": [1, 3, "x"], "numbers": ["1.4", "2.1", "9.9"], "plots": ["1.1", "1.4"]},
+    {"heading": "Where it is widest", "purpose": "By soil.", "chains": ["1"], "numbers": ["1.4", "1.5"], "plots": ["1.1", "2.1"]},
+    {"heading": "Only the stopped chain", "purpose": "Goes.", "chains": [3], "numbers": ["1.5"], "plots": []},
+    {"heading": "", "purpose": 5, "chains": [2], "numbers": [], "plots": []}, "not a section"]}
+m4 = Model("```json\n" + json.dumps(OUTLINED) + "\n```")
+planned = S.plan(m4, MAT, PICKS, "Does regime B raise yield?")
+system4, user4, kw4 = m4.seen[0]
+check("plan: one call that reads the chains that go in, each with its mark, and of each only the numbers and plots chosen - a plot with its mark -, how it ended left out",
+      len(m4.seen) == 1 and system4 == S.PROMPTS["outline"] and kw4.get("effort") == S.EFFORT and "=== chain 1 (key) ===" in user4 and "=== chain 2 (supporting) ===" in user4
+      and "chain 3" not in user4 and "chain 5" not in user4 and "ENDED:" not in user4 and "- 1.2: Plots compared" not in user4
+      and "NUMBERS:\n- 1.4: B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha\n- 1.5: B - A on clay" in user4
+      and "PLOTS:\n- 1.1: Yield by regime and soil type [key]\n- 1.2: The gap resampled 2,000 times [supporting]" in user4 and "- 2.1: (no caption) [supporting]" in user4, user4[-900:])
+check("... the outline held to the marks: a chain, number or plot that does not go in is dropped; a number or a plot stands in the first section that names it; a section without a chain "
+      "that goes in is dropped; a heading that is empty is Untitled; a number and a plot that have the same id are each kept where they are named",
+      planned["outline"] == {"title": "Regime B ahead of A; C level with A", "sections": [
+          {"heading": "B is ahead of A on the same soil", "purpose": "The main comparison.", "chains": ["r1"], "numbers": ["r1:4", "r2:1"], "plots": ["r1:1"]},
+          {"heading": "Where it is widest", "purpose": "By soil.", "chains": ["r1"], "numbers": ["r1:5"], "plots": ["r2:1"]},
+          {"heading": "Untitled", "purpose": "", "chains": ["r2"], "numbers": [], "plots": []}]}, planned)
+check("... the page's outline, changed by the person, is held the same way, by ids; a section of a chain taken out of the marks since goes, and the outline has eight sections at most",
+      S.held({"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2", "r3"], "numbers": ["r2:1", "r1:2"], "plots": ["r2:1", "r1:1"]},
+                                         {"heading": "g", "purpose": "", "chains": ["r5"], "numbers": [], "plots": []}]}, MAT, PICKS)
+      == {"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2"], "numbers": ["r2:1"], "plots": ["r2:1", "r1:1"]}]}
+      and len(S.held({"sections": [{"heading": str(k), "chains": ["r1"]} for k in range(12)]}, MAT, PICKS)["sections"]) == S.SECTIONS
+      and S.held("x", MAT, PICKS) == {"title": "", "sections": []}, None)
+m5 = Model('{"title": "T", "sections": [{"heading": "h", "chains": [3]}]}', '{"sections": []}')
+check("... a reply with no section that names a chain chosen is asked for again, then ends on the reason; nothing marked key or supporting is nothing to plan, and no call is made",
+      why_not(lambda: S.plan(m5, MAT, PICKS, "q")) == ("The outline could not be made: the model's reply could not be read (it has no section that names a chain chosen).", 2)
+      and why_not(lambda: S.plan(Model(), MAT, dict(PICKS, chains={"r1": "out"}), "q")) == (S.NOTHING_KEPT, 0)
+      and why_not(lambda: S.plan(Model(), MAT, dict(PICKS, off=["r1", "r2"]), "q")) == (S.NOTHING_KEPT, 0), None)
+
+# ------------------------------------------------------------------------------- the writing
+OUTLINE = {"title": "Regime B ahead of A; C level with A", "sections": [
+    {"heading": "B is ahead of A", "purpose": "The main comparison.", "chains": ["r1"], "numbers": ["r1:4"], "plots": ["r1:1", "r1:2"]},
+    {"heading": "C is level with A", "purpose": "The second regime.", "chains": ["r2", "r1"], "numbers": ["r2:1"], "plots": []}]}
+SEC1 = "## B is ahead of A\n\nOn the same soil B gives more: B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha [chain 1] (Figure 1). A gap of 0.61 would have been larger."
+SEC1B = "On the same soil B gives more: +0.55 t/ha, from +0.36 to +0.74 [chain 1] (Figure 1)."
+SEC2 = "C is level with A: +0.04 t/ha, with a range from -0.15 to +0.23 [chain 2]. The lead of 0.97 stands [chain 1]."
+CLOSING = "OPENING:\nB is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2].\n\nLIMITATIONS:\n- Six seasons on one site [chain 1].\n* The replay of chain 2 gave other numbers.\n• Not every soil was sampled alike.\n\nnot a point"
+m6 = Model(SEC1, SEC1B, SEC2, SEC2, CLOSING)
+steps = []
+doc = S.write(m6, MAT, PICKS, OUTLINE, lambda done, of: steps.append((done, of)))
+sec_users = [u for s, u, k in m6.seen if s == S.PROMPTS["section"]]
+check("write: a section at a time - each its own call on the section's instructions at a lowered effort - and then one for the opening and the limitations; the page is told after each",
+      [s for s, u, k in m6.seen] == [S.PROMPTS["section"]] * 4 + [S.PROMPTS["closing"]] and all(k.get("effort") == S.EFFORT for s, u, k in m6.seen) and steps == [(1, 3), (2, 3), (3, 3)], steps)
+check("... a section reads the title and every heading, this one marked; its heading and purpose; its chains, each with its mark, what it found and its report's first part; the numbers "
+      "chosen, its own first, each with its chain; and the figures that stand after it, numbered",
+      sec_users[0].startswith("TITLE: Regime B ahead of A; C level with A\n\nSECTIONS:\n1. B is ahead of A   <- this one\n2. C is level with A\n\nTHIS SECTION:\nB is ahead of A\nThe main comparison.\n\nCHAINS:\n\n=== chain 1 (key) ===\nQUESTION: Does regime B")
+      and "\n\nNUMBERS:\n- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\nOther numbers chosen:\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\n\nFIGURES:\n- Figure 1: Yield by regime and soil type (chain 1)" in sec_users[0]
+      and "=== chain 2 (supporting) ===" in sec_users[2] and "=== chain 1 (key) ===" in sec_users[2] and sec_users[2].endswith("FIGURES:\n(none)")
+      and "1. B is ahead of A\n2. C is level with A   <- this one" in sec_users[2], sec_users[0][:1500])
+check("... a number in a section's text that is none of those kept - a citation and a figure's number are no numbers - is sent back once, the numbers named; the second text is kept, and "
+      "where it still has one, that number is marked for the page",
+      sec_users[1].endswith("\n\n" + S.UNKEPT.format(numbers="0.61")) and doc["sections"][0]["text"] == SEC1B and doc["sections"][1]["text"] == SEC2
+      and sec_users[3].endswith(S.UNKEPT.format(numbers="0.97")) and doc["flags"] == {"1": ["0.97"]}, (doc["flags"], sec_users[1][-200:]))
+check("... a key plot stands after the first section that names it, numbered in order; the other plots kept are the appendix, A1 on; the key numbers' table follows the sections, then the "
+      "rest kept",
+      [s["figures"] for s in doc["sections"]] == [["r1:1"], []] and doc["appendix"] == ["r1:2", "r2:1"]
+      and doc["plots"] == {"r1:1": {"n": 1, "caption": "Yield by regime and soil type", "label": "1"}, "r1:2": {"n": 1, "caption": "The gap resampled 2,000 times", "label": "A1"},
+                           "r2:1": {"n": 2, "caption": "", "label": "A2"}}
+      and doc["numbers"] == ["r1:4", "r2:1", "r1:5"] and doc["facts"]["r2:1"] == {"n": 2, "text": "C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha", "what": "C - A within soil", "value": "+0.04",
+                                                                                   "low": "-0.15", "high": "+0.23", "interval": "95% CI", "unit": "t/ha"}, doc)
+closing_user = m6.seen[4][1]
+check("... the closing reads the title, every section's heading and text, the limits the chains' reports give, and the numbers kept; its reply is the opening and the points of its "
+      "limitations - a line that is no point is not one",
+      closing_user.startswith("TITLE: Regime B ahead of A; C level with A\n\nSECTIONS:\n\n## B is ahead of A\n" + SEC1B + "\n\n## C is level with A\n" + SEC2)
+      and "\n\nLIMITS:\n\n=== chain 1 ===\nSix seasons on one site. Repeat on a second site.\n\nNUMBERS:\n- B - A within soil" in closing_user
+      and doc["opening"] == "B is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2]."
+      and doc["limitations"] == ["Six seasons on one site [chain 1].", "The replay of chain 2 gave other numbers.", "Not every soil was sampled alike."], closing_user[-600:])
+check("... the document holds what the page draws it from: the title, the chains by their numbers for its citations, the chains it is written from by their marks, how many chains the "
+      "thread had, when, and what its calls cost",
+      doc["title"] == OUTLINE["title"] and doc["cites"] == {"1": "r1", "2": "r2", "3": "r3", "5": "r5"} and doc["kept"] == {"key": ["r1"], "supporting": ["r2"]} and doc["chains"] == 4
+      and abs(doc["when"] - __import__("time").time()) < 60 and doc["cost"] == 0.01, {k: doc[k] for k in ("cites", "kept", "chains", "cost")})
+m7 = Model("# Only a heading", "", "Fine [chain 1].", "OPENING:\nNothing.", "OPENING:\n\nLIMITATIONS:\n")
+check("... a section with no text, and an opening without its limitations, is asked for again and then ends on the reason in words; an outline with no section, or nothing kept, is "
+      "nothing to write",
+      why_not(lambda: S.write(m7, MAT, PICKS, dict(OUTLINE, sections=OUTLINE["sections"][:1]))) == ("The section could not be made: the model's reply could not be read (it is empty).", 2)
+      and why_not(lambda: S.write(m7, MAT, PICKS, dict(OUTLINE, sections=OUTLINE["sections"][:1]))) == ("The opening could not be made: the model's reply could not be read (its opening or its limitations are empty).", 2)
+      and m7.seen[4][1].endswith(S.AGAIN_TEXT.format(problem="it has no OPENING: and LIMITATIONS: parts"))
+      and why_not(lambda: S.write(Model(), MAT, PICKS, {"title": "T", "sections": []})) == (S.NO_SECTION, 0)
+      and why_not(lambda: S.write(Model(), MAT, dict(PICKS, chains={}), OUTLINE)) == (S.NOTHING_KEPT, 0), [u[-120:] for s, u, k in m7.seen])
+check("the numbers of a text that are none of those kept: a citation of chains and a figure's number aside; a number written as a kept line writes it is kept",
+      S.unkept("B leads by +0.55 [chain 12] [chains 3, 14] (Figure 2) (Figures A1 and A2), not 0.61.", ["B - A: +0.55 (95% CI +0.36 to +0.74) t/ha"]) == ["0.61"]
+      and S.unkept("From +0.36 to +0.74.", ["B - A: +0.55 (95% CI +0.36 to +0.74) t/ha"]) == [], S.unkept("B leads by +0.55 [chain 12] (Figure 2), not 0.61.", ["+0.55"]))
+
+# ------------------------------------------------------------------------------- as it is kept
+work = tempfile.mkdtemp(prefix="synthesis_")
+store = S.SynthesisStore(os.path.join(work, "user"))           # a user's storage inside the folder of the test: an id that climbs out lands in it
+store.write("17", {"picks": PICKS, "document": doc})
+store.keep_figures("17", {"r1:1": {"json": "{}"}})
+store.write("18", {"picks": PICKS})
+check("the store: a thread's record and its plots, each a file of its own under syntheses/; a thread with none reads as empty; the library is told when a synthesis was written and its "
+      "title, and of a thread with marks only, nothing",
+      store.read("17") == json.loads(json.dumps({"picks": PICKS, "document": doc})) and store.figures("17") == {"r1:1": {"json": "{}"}} and store.read("99") == store.figures("99") == {}
+      and store.written("17") == {"when": doc["when"], "title": doc["title"]} and store.written("18") is None and store.written("99") is None
+      and sorted(os.listdir(os.path.join(work, "user", "syntheses"))) == ["17.figures.json", "17.json", "18.json"] and store.threads() == ["17", "18"], sorted(os.listdir(os.path.join(work, "user", "syntheses"))))
+store.write("../../x", {"a": 1})
+check("... a thread's id is kept to its letters, digits and dashes - nothing outside the folder is written -; a record that is not one reads as empty; removing takes the plots too and "
+      "says whether there was a synthesis",
+      os.path.exists(os.path.join(work, "user", "syntheses", "x.json")) and not os.path.exists(os.path.join(work, "x.json"))
+      and (open(os.path.join(work, "user", "syntheses", "18.json"), "w").write("[1, 2]") and store.read("18") == {})
+      and store.remove("17") is True and store.remove("17") is False and store.read("17") == store.figures("17") == {} and store.threads() == ["18", "x"], store.threads())
+FIG = {"json": '{"data": []}'}
+PNG = {"png": "data:image/png;base64,iVBORw0KGgo="}
+sent = {"r1:1": FIG, "r1:2": PNG, "r2:1": {"png": "http://elsewhere/x.png"}, "r9:9": FIG, "r1:3": "x"}
+check("the plots kept with the document: those the page sent that the document shows - a figure as the page holds it, or a picture of its own -; another kind is not kept, nor more than "
+      "the limit in all",
+      S.figures_of(sent, doc) == {"r1:1": FIG, "r1:2": PNG} and S.figures_of(None, doc) == {}
+      and len(S.figures_of({"r1:1": {"json": "x" * (S.FIGURES_CHARS - 5)}, "r1:2": {"json": "y" * 10}}, doc)) == 1, S.figures_of(sent, doc))
+
+# ------------------------------------------------------------------------------- the seat and the usage
+template = json.load(open(os.path.join(ROOT, "web_app", "LLM_CONFIG_template.json"), encoding="utf-8"))
+sample = json.load(open(os.path.join(ROOT, "LLM_CONFIG_sample.json"), encoding="utf-8"))
+groups = {g: [s["agent"] for s in seats] for g, seats in template.items() if g.endswith("_agent_configs")}
+details = lambda seats, name: next(s["details"] for s in seats if s["agent"] == name)          # noqa: E731
+check("the seat: in each of the template's four levels and in the sample, once, after the Rewriter's and with its model; usage names its calls' chain a thread's synthesis",
+      len(groups) == 4 and all(names.count("Synthesis") == 1 and names[names.index("Rewriter") + 1] == "Synthesis" for names in groups.values())
+      and all(details(template[g], "Synthesis") == details(template[g], "Rewriter") for g in groups)
+      and details(sample["agent_configs"], "Synthesis") == details(sample["agent_configs"], "Rewriter")
+      and '"Synthesis": ("synthesis", "A thread\'s synthesis")' in open(os.path.join(ROOT, "web_app", "usage_routes.py"), encoding="utf-8").read(), groups)
+
+shutil.rmtree(work, ignore_errors=True)
+print(f"\n{len(passed)} passed, {len(failed)} failed")
+sys.exit(1 if failed else 0)

@@ -207,6 +207,121 @@ def walk_simplify(page, wa, edition, user):
           again == [200, True, "Rewriter"] and len(usage_rows(wa, edition, user)) == len(rows0) + 1, again)
 
 
+def synthesis_on_screen(page):
+    """The synthesis dialog as the person sees it (0373): the step on screen and what the head says; in Pick the lines and the chains - each its number, its question, its mark and why -, the
+    tallies; in the outline the title and the sections - each its name and what it uses -, and the side; the document's title, what it says of itself, its headings, the chains it cites,
+    its figures - each its caption and whether it is drawn -, the rows of its numbers' table; what is being done, or what went wrong. None while it is shut."""
+    return page.evaluate("""() => { const m = document.getElementById('synthesisModal'); if (!m || getComputedStyle(m).display === 'none') return null;
+        const t = e => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''), all = s => [...m.querySelectorAll(s)];
+        return { step: m.querySelector('.sy-dlg').dataset.step, sub: t(m.querySelector('.sy-head .sub')), lines: all('.sy-bh b').map(t),
+                 rows: all('.sy-chain').map(c => [t(c.querySelector('.no')), t(c.querySelector('.q')), t(c.querySelector('.sy-seg .on')), t(c.querySelector('.why'))]),
+                 tally: all('.sy-tally span').map(s => t(s.querySelector('b')) + ' ' + t(s.lastChild)), title: (m.querySelector('.sy-title') || {}).value || '', side: t(m.querySelector('.sy-side')),
+                 sections: all('.sy-sec:not(.fixed)').map(s => [t(s.querySelector('[data-edit="heading"]')), [...s.querySelectorAll('.items > [data-drag]')].map(i => i.dataset.drag)]),
+                 doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
+                                                     figures: all('.sy-doc figure').map(f => [t(f.querySelector('figcaption')), !!f.querySelector('.pl .js-plotly-plot, .pl img, .pl svg')]),
+                                                     numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-out button, .sy-docbar button').map(t) } : null,
+                 working: t(m.querySelector('.sy-working')), error: t(m.querySelector('.sy-error')), steps: !!m.querySelector('.sy-steps') }; }""")
+
+
+def walk_synthesis(page, mod, wa, edition, user):
+    """The synthesis of the thread on screen, its four chains ended (0373, docs/SYNTHESIS_DESIGN.md). The Workflow map has the thread's own box, dashed until one is written; Start opens Pick
+    with the marks a call suggested; Next makes the outline; a section renamed, Write writes it a section at a time and the document is shown - the thread saved whole with it. Back on the
+    map the box is written, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved workflows the thread's card has a Synthesis button that opens
+    the document to read. Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Returns the thread; the map is left open on the chain that was on screen."""
+    tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
+    rows0, month0 = len(usage_rows(wa, edition, user)), month_queries(page)
+    open_maps(page, "workflow")
+    page.wait_for_selector("#workflowMapModal .wf-thread", timeout=15000)
+    m0 = conversation_map(page)
+    page.click("#workflowMapModal .wf-thread")
+    m1 = conversation_map(page)
+    check("the Workflow map has the thread's own box (0373): at the top, joined to no chain, dashed - Synthesis, not written yet -; a click picks it, and the panel says what a synthesis is, "
+          "its button Start. The map's foot and its two buttons are gone",
+          m0["synthesis"] == ["Synthesis", "not written yet", True] and len(m0["boxes"]) == 4 and page.evaluate("() => !document.querySelector('.map-drawer-foot, #trajectoryButton')")
+          and (m1["foot_head"], m1["foot_go"]) == ("Synthesis", "Start") and "nothing is computed or drawn again" in m1["says"], (m0["synthesis"], m1["foot_head"], m1["foot_go"], m1["says"]))
+    page.click("#nodeTaskContent .wf-go")
+    page.wait_for_function("() => { const m = document.getElementById('synthesisModal'); return m && m.querySelector('.sy-chain') && !m.querySelector('.sy-working'); }", timeout=60000)
+    pick = synthesis_on_screen(page)
+    ids = page.evaluate("() => responses.filter(r => r.chain_id != null).map(r => String(r.chain_id))")
+    runs = [thread_run(wa, user, tid, c) for c in ids]
+    marks = ["key"] + ["supporting" if r.get("status") == "answered" else "out" for r in runs[1:]]
+    word = {"key": "Key", "supporting": "Supporting", "out": "Leave out"}
+    check("Start: the dialog opens on Pick, the marks suggested by one call - the first chain that answered with numbers key, the other chains that answered supporting, each with why -, the "
+          "thread one line, the tallies saying what goes in",
+          pick["step"] == "pick" and pick["lines"] == ["Main line"] and runs[0].get("status") == "answered"
+          and pick["rows"] == [[f"chain {k + 1}", " ".join(r["question"].split()), word[m], "Suggested: " + mod.SYNTHESIS_WHY[m]] for k, (r, m) in enumerate(zip(runs, marks))]
+          and pick["tally"][:3] == [f"{marks.count('key')} key chains", f"{marks.count('supporting')} supporting", f"{marks.count('out')} left out"], (pick, [r.get("status") for r in runs]))
+    page.click("#synthesisModal [data-act='next']")
+    page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'outline' && !document.querySelector('#synthesisModal .sy-working')", timeout=60000)
+    outline = synthesis_on_screen(page)
+    page.click("#synthesisModal .sy-sec[data-sec='0'] [data-edit='heading']")
+    page.keyboard.press("Control+A")
+    page.keyboard.type("What the trial found")
+    page.keyboard.press("Enter")
+    renamed = page.evaluate("() => SynthesisUI.state.outline.sections[0].heading")
+    check("Next: the outline the call proposed - its title, one section for the key chain with the supporting chains in it, its chips -; a section renamed in place, and kept; the side says "
+          "what the writing takes" + (" - one query, on the hosted edition" if edition == "hosted" else " - and, on the self-hosted edition, no word of a query"),
+          outline["title"] == mod.SYNTHESIS_TITLE and len(outline["sections"]) == 1 and outline["sections"][0][0] == "What chain 1 found"
+          and outline["sections"][0][1].count("ch") == marks.count("key") + marks.count("supporting") and renamed == "What the trial found"
+          and ("About a minute. Counts as one query." in outline["side"]) == (edition == "hosted") and "About a minute." in outline["side"], (outline, renamed))
+    page.click("#synthesisModal [data-act='write']")
+    page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'doc'", timeout=120000)
+    page.wait_for_function("() => [...document.querySelectorAll('#synthesisModal .sy-doc figure')].every(f => f.querySelector('.pl .js-plotly-plot, .pl img, .pl svg'))", timeout=30000)
+    doc = synthesis_on_screen(page)["doc"]
+    page.wait_for_function("() => responses.filter(r => r.chain_id != null).every(r => r.bookmark_type)", timeout=90000)      # the save behind the writing: the page marks the chains when the server has them
+    fav_dir = os.path.join(wa, "storage", user, "favourites", tid)
+    favs = [json.load(open(f)) for f in glob.glob(os.path.join(fav_dir, "*.json"))]
+    kept = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".json")))
+    shown = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".figures.json")))
+    new = usage_rows(wa, edition, user)[rows0:]
+    check("Write: the document - its title, what it is made of, the opening citing its chains, the key numbers' table, the section as renamed with its figure drawn, the limitations, the "
+          "appendix where a supporting plot went -, kept with the thread, and the plots it shows with it. The thread is saved whole with it - every chain stored alongside, quietly - and "
+          "the page marks them so",
+          doc["h1"] == mod.SYNTHESIS_TITLE and doc["by"].startswith(f"Synthesis of {4 - marks.count('out')} of the thread's 4 chains: 1 key, {marks.count('supporting')} supporting")
+          and doc["h2"][:2] == ["Key numbers", "1. What the trial found"] and "Limitations and open questions" in doc["h2"] and "1" in doc["cites"] and doc["numbers"] >= 1
+          and doc["figures"] and all(f[1] for f in doc["figures"]) and doc["figures"][0][0].startswith("Figure 1.") and doc["ways"] == ["Change", "PDF"]
+          and kept["document"]["title"] == mod.SYNTHESIS_TITLE and kept["document"]["sections"][0]["heading"] == "What the trial found" and set(shown) == set(kept["document"]["plots"])
+          and len(favs) == 4 and all(d.get("bookmark_type") == "trajectory" for d in favs)
+          and page.evaluate("() => responses.filter(r => r.chain_id != null).map(r => r.bookmark_type)") == ["trajectory"] * 4, (doc, sorted(shown), [d.get("bookmark_type") for d in favs]))
+    check("... every call of the synthesis - the marks, the outline, the section, the opening - on the Synthesis seat, under one chain of its own, which is no chain of the thread; the "
+          "writing was the one query of the month's" + (" (the self-hosted edition counts none)" if edition != "hosted" else ""),
+          [r["agent"] for r in new] == ["Synthesis"] * 4 and len({str(r["chain_id"]) for r in new}) == 1 and not thread_run(wa, user, tid, new[0]["chain_id"])
+          and month_queries(page) == month0 + (1 if edition == "hosted" else 0), ([(r["agent"], r["chain_id"]) for r in new], month0))
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => (document.querySelector('#workflowMapModal .wf-thread .wf-node-chain') || {}).textContent !== 'not written yet'", timeout=15000)
+    page.hover("#workflowMapModal .wf-thread")
+    lit = page.evaluate("""() => { const d = document.getElementById('workflowMapModal'), boxes = [...d.querySelectorAll('.wf-node')];
+        return { key: boxes.filter(b => b.classList.contains('wf-node--key')).length, sup: boxes.filter(b => b.classList.contains('wf-node--sup')).length,
+                 dim: boxes.filter(b => parseFloat(getComputedStyle(b).opacity) < 1).length }; }""")
+    m2 = conversation_map(page)
+    page.click("#workflowMapModal .wf-thread")            # picked: the panel holds it while the pointer goes to its button
+    check("back on the map the box is written - how many chains, and the day -, no longer dashed; the pointer on it lights the chains it is written from, the key one and the supporting "
+          "ones apart, the others dimmed; its panel names them, and its button opens the document",
+          m2["synthesis"][0] == "Synthesis" and m2["synthesis"][1].startswith(f"{4 - marks.count('out')} chains · ") and m2["synthesis"][2] is False
+          and (lit["key"], lit["sup"], lit["dim"]) == (1, marks.count("supporting"), marks.count("out")) and (m2["foot_head"], m2["foot_go"]) == ("Synthesis", "Open")
+          and ["Key", "chain 1"] in m2["rows"], (m2["synthesis"], lit, m2["foot_go"], m2["rows"]))
+    page.click("#nodeTaskContent .wf-go")
+    page.wait_for_selector("#synthesisModal .sy-doc .sy-cite", timeout=10000)
+    page.click("#synthesisModal .sy-doc .sy-cite[data-n='1']")
+    page.wait_for_function("(c) => String(currentData.chain_id) === c", arg=ids[0], timeout=20000)
+    cited = page.evaluate("() => [getComputedStyle(document.getElementById('synthesisModal')).display, getComputedStyle(document.getElementById('workflowMapModal')).display, String(currentData.chain_id)]")
+    page.evaluate("(c) => navigateToChainId(c)", on)
+    page.wait_for_function("(c) => String(currentData.chain_id) === c", arg=on, timeout=20000)
+    check("a chain cited in the document, clicked: the dialog and the drawer shut, and that chain is on screen", cited[:2] == ["none", "none"], cited)
+    page.evaluate("WorkflowModal.open()")
+    page.wait_for_selector(f"#workflowManagerModal .workflow-card[data-thread-id='{tid}'] .workflow-card-synthesis", timeout=20000)
+    page.click(f"#workflowManagerModal .workflow-card[data-thread-id='{tid}'] .workflow-card-synthesis")
+    page.wait_for_function("() => { const m = document.getElementById('synthesisModal'); return m && getComputedStyle(m).display !== 'none' && m.querySelector('.sy-doc'); }", timeout=20000)
+    read = synthesis_on_screen(page)
+    page.keyboard.press("Escape")
+    page.evaluate("WorkflowModal.close()")
+    check("Saved workflows: the thread's card has a Synthesis button beside Routine; it opens the document to read - no steps, its two ways out: Open the workflow and PDF",
+          read["step"] == "doc" and not read["steps"] and read["doc"]["ways"] == ["Open the workflow", "PDF"] and read["doc"]["h1"] == mod.SYNTHESIS_TITLE
+          and read["sub"] == "saved workflow · 4 chains", read)
+    open_maps(page, "workflow")
+    return tid
+
+
 def brief_on_screen(page):
     """The Brief tab as the coach sees it: the step on screen of how many on its way and the name of the button to the map beside the arrows, the parts that hold something - a part with nothing in it has no line - and what can be changed; each line the brief
     rests on with its mark, the fact beside it and whether the fact is in red; each other explanation with what it would show, its box - ticked, unticked or none - and who brought it in; the one
@@ -260,7 +375,7 @@ def conversation_map(page):
     it is on, by its name, and what that level says, under the pointer, is on its map; the switch (0327) - each level with its number, * the one in use, - one that cannot be shown, the
     chain on screen named between them - and why a level cannot be shown; each box - what it says and what stands under that -, which box is the open one, which are lit and not faint;
     what the drawer's panel says (0333) - the box's name, its tags, its button, what was said, paragraph by paragraph, and its rows; how many of the Workflow map's own marks it has, and
-    whether the thread's buttons are in view. And the head: the buttons by their names, whether the switch's parts and the buttons stand in that order on the head's middle line, how many of the buttons stand on the
+    the thread's own box (0373): its name, what it says under that, and whether it is dashed - none where the map has none. And the head: the buttons by their names, whether the switch's parts and the buttons stand in that order on the head's middle line, how many of the buttons stand on the
     map, and whether the foot is filled."""
     return page.evaluate("""() => { const d = document.getElementById('workflowMapModal'), bar = document.getElementById('mapLevels'), boxes = [...d.querySelectorAll('.wf-node')];
         const nth = keep => boxes.map((x, i) => keep(x) ? i + 1 : 0).filter(Boolean), used = bar.querySelector('.map-level[aria-pressed="true"]');
@@ -274,7 +389,8 @@ def conversation_map(page):
                  foot_head: (d.querySelector('#nodeTaskContent .wf-title') || {}).textContent || '', foot_tags: [...d.querySelectorAll('#nodeTaskContent .wf-tag')].map(t => t.textContent),
                  foot_go: (d.querySelector('#nodeTaskContent .wf-go') || {}).textContent || null, says: [...d.querySelectorAll('#nodeTaskContent .wf-said p')].map(p => p.textContent).join('\\n\\n'),
                  rows: [...d.querySelectorAll('#nodePlotPreview .wf-info-row')].map(r => [...r.children].map(c => c.textContent)),
-                 thread: d.querySelectorAll('.wf-node-made, .wf-edge-label').length, buttons: getComputedStyle(d.querySelector('.map-drawer-foot')).display !== 'none',
+                 thread: d.querySelectorAll('.wf-node-made, .wf-edge-label').length,
+                 synthesis: (b => b ? [b.querySelector('.wf-node-label').textContent, b.querySelector('.wf-node-chain').textContent, getComputedStyle(b).borderTopStyle === 'dashed'] : null)(d.querySelector('.wf-thread')),
                  head: (() => { const box = e => e.getBoundingClientRect(), h = box(d.querySelector('.map-drawer-head'));
                      const tools = [...d.querySelectorAll('.map-drawer-tools button')], parts = [...bar.querySelectorAll('.map-level, .map-chain')].concat(tools);
                      return { names: tools.map(b => b.getAttribute('aria-label')),
@@ -1466,7 +1582,7 @@ def walk_tutor(page, mod, wa, edition, user):
     shut_map()
     quiet_m = [len(usage_rows(wa, edition, user)) == rows_m, thread_run(wa, user, tid, cid) == rec_m]
     check("the conversation's map (0316; 0327): the maps drawer, its Pathfinding level pressed, holds the conversation's map - the level lit, saying how many steps and where they branch - "
-          "with the thread's buttons out of it; the Analysis level is greyed, the brief not being run. A box to a step, joined to the step it follows: on it what the coach said - the question as it was asked on the first - and under it what the step changed. The "
+          "with no box of the thread's own on it; the Analysis level is greyed, the brief not being run. A box to a step, joined to the step it follows: on it what the coach said - the question as it was asked on the first - and under it what the step changed. The "
           "step on screen is the open box and the way to it is lit; the step that was left is faint. The panel on the right of the map (0333) says from the first what the step on screen is, as the pointer over "
           "its box has it (0332). Under the pointer a box lights its own way, and the panel says which step it is as the arrows would count it, its tags - on screen, the parts it changed -, "
           "what was said there, what it follows and what follows it, and the Pathfinder's reply, whole (0330), with a button that goes there; the pointer gone, "
@@ -1481,7 +1597,7 @@ def walk_tutor(page, mod, wa, edition, user):
           and re.fullmatch(r"Chain \d+ has no turns to go back to", m0["off"]["analysis"]) and m0["head"] == map_head()
           and m0["boxes"] == [[cut(mod.TUTOR_QUESTION), "your question"], [cut(mod.TUTOR_CHOICES[0]), "question"], [cut(mod.ARCHITECT_OWN + own), "question"], [cut(mod.ARCHITECT_YES[0]), ""],
                               [cut(mod.ARCHITECT_UNREAD), ""]]
-          and (m0["on"], m0["lit"], m0["thread"], m0["buttons"]) == ([5], [1, 2, 4, 5], 0, False)
+          and (m0["on"], m0["lit"], m0["thread"], m0["synthesis"]) == ([5], [1, 2, 4, 5], 0, None)
           and m_over["lit"] == [1, 2, 3, 5] and (m_over["foot_head"], m_over["foot_tags"], m_over["foot_go"], m_over["says"]) == ("Step 3", ["question"], "Go to step 3", mod.ARCHITECT_OWN + own)
           and m_over["rows"] == [["Follows", "step 2"], ["Followed by", "none"], ["Pathfinder", mod.ARCHITECT_BACK]]
           and [m_picked[k] for k in ("open", "on", "foot_head", "foot_go")] == [True, [5], "Step 3", "Go to step 3"]
@@ -2172,17 +2288,17 @@ def walk_draft(page, st, mod, wa, edition, user):
           (arrows, chains3, same_look, look_brief, look_last, look_first))
     check("the maps in one place (0327): nothing above the analysis or beside the Brief tab's arrows opens a map - the left bar's button, named Maps, is the way in. It opens one drawer, "
           "on the map it was left on, the level in use with the focus. The switch names the chain on screen between the thread's level and that chain's two: Workflow says how many "
-          "chains and branches, and has the thread's buttons under its map; Pathfinding holds the steps that made the brief, a box to each; Analysis the turns of the analysis and its "
+          "chains and branches - one analysis, so no box for a synthesis yet (0373); Pathfinding holds the steps that made the brief, a box to each; Analysis the turns of the analysis and its "
           "branches; the panel says from the first what the box in use is (0332). A click on a chain's box leaves the drawer open. The right and left arrow keys go round the levels, "
           "the focus with them; Ctrl+M shuts the drawer and opens it again where it was",
           ways_in == {"above": 0, "brief": ["step", "step"], "rail": ["Maps (⌘M)", "Maps"]}
-          and (w_map["title"], w_map["sub"], w_map["buttons"], len(w_map["boxes"])) == ("Workflow", "1 chain · 2 branches", True, 1) and w_map["head"] == map_head() and w_map["off"] == {}
+          and (w_map["title"], w_map["sub"], w_map["synthesis"], len(w_map["boxes"])) == ("Workflow", "1 chain · 2 branches", None, 1) and w_map["head"] == map_head() and w_map["off"] == {}
           and re.fullmatch(r"Workflow1\* / Chain 1 / Pathfinding\d+ \| Analysis\d+", w_map["switch"]) and w_clicked == [True, w_map["switch"]]
           and (w_again["open"], w_again["title"], w_again["focus"]) == (True, "Workflow", "workflow")
-          and p_map["title"] == "Pathfinding" and re.fullmatch(r"\d+ steps?( · \d+ branch(es)?)?", p_map["sub"]) and p_map["sub"].startswith(f"{len(p_map['boxes'])} step") and p_map["buttons"] is False
+          and p_map["title"] == "Pathfinding" and re.fullmatch(r"\d+ steps?( · \d+ branch(es)?)?", p_map["sub"]) and p_map["sub"].startswith(f"{len(p_map['boxes'])} step") and p_map["synthesis"] is None
           and f"Pathfinding{len(p_map['boxes'])}* |" in p_map["switch"] and bool(re.fullmatch(r"Step \d+", p_map["foot_head"])) and p_map["foot_tags"][:1] == ["on screen"] and p_map["foot_go"] is None and p_map["says"] and p_map["head"] == map_head()
           and keys == [["Analysis", "analysis"], ["Workflow", "workflow"], ["Analysis", "analysis"]]
-          and (a_map["title"], a_map["sub"], a_map["buttons"]) == ("Analysis", f"{len(a_map['boxes'])} turns · 2 branches", False) and a_map["switch"].endswith(f"| Analysis{len(a_map['boxes'])}*")
+          and (a_map["title"], a_map["sub"], a_map["synthesis"]) == ("Analysis", f"{len(a_map['boxes'])} turns · 2 branches", None) and a_map["switch"].endswith(f"| Analysis{len(a_map['boxes'])}*")
           and shut_m is False and (back_m["open"], back_m["title"], back_m["focus"]) == (True, "Analysis", "analysis"),
           (ways_in, w_map["switch"], w_map["sub"], w_clicked, w_again["title"], w_again["focus"], p_map["switch"], p_map["sub"], keys, a_map["switch"], a_map["sub"], shut_m, back_m["title"], back_m["focus"]))
 
@@ -2885,18 +3001,8 @@ def main():
                 page.click("#nextResponse")
                 page.wait_for_timeout(400)
 
-            # Save trajectory in the Workflow map (2.8): the whole thread at once - no dialog - and the map stays open
-            open_maps(page, "workflow")
-            page.wait_for_selector("#trajectoryButton:not([disabled])", timeout=10000)
-            page.click("#trajectoryButton")
-            page.wait_for_function("() => /Saved the whole thread/.test(document.getElementById('summaryPopup').textContent)", timeout=30000)
-            traj = page.evaluate("""() => { const said = document.getElementById('summaryPopup'), at = said.getBoundingClientRect(), top = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
-                return { map: getComputedStyle(document.getElementById('workflowMapModal')).display !== 'none', dialog: !!document.getElementById('rankModal'), said_over: !!top && said.contains(top),
-                         marks: responses.map(r => r.bookmark_type || null), thread: String(currentData.thread_id) }; }""")
-            traj_docs = [json.load(open(f)) for f in glob.glob(os.path.join(workdir, "webapp", "storage", USER, "favourites", traj["thread"], "*.json"))]
-            check("Save trajectory saves the whole thread in one click (2.8): every chain stored alongside, none picked, no rating; the page says so - over the drawer's dim (0329) - and the map stays open",
-                  traj["map"] and traj["said_over"] and not traj["dialog"] and traj["marks"] == ["trajectory"] * 4 and len(traj_docs) == 4
-                  and all(d.get("bookmark_type") == "trajectory" and "rank" not in d for d in traj_docs), (traj, [d.get("bookmark_type") for d in traj_docs]))
+            # the synthesis of the thread (0373, docs/SYNTHESIS_DESIGN.md): its four chains put together into one document; written, the thread is saved whole - the map stays open
+            traj = {"thread": walk_synthesis(page, mod, os.path.join(workdir, "webapp"), edition, USER)}
             # what was saved is memory (2.8, docs/ARCHITECT_DESIGN.md §3.5): the view follows behind the save, from the thread's record
             record = json.load(open(os.path.join(store_dir, "threads", traj["thread"] + ".json")))["runs"]
             reported = sorted(c for c, r in record.items() if (r.get("report") or "").strip())
@@ -3525,10 +3631,10 @@ def main():
             map1 = open_turn_map(page)
             check("the Analysis map (0320; in the maps drawer, 0327): nothing above a finished analysis opens a map - the row of its ids holds the ids alone, on one line under the strip, and "
                   "says the analysis can be gone on from. The maps drawer, its Analysis level pressed, holds the map of the analysis's turns - the level lit, saying how many turns, the "
-                  "thread's own buttons out of it; a box to a turn, with its number and its cell under what it did; the last turn is the open box. Its head: the switch, then zoom, "
+                  "thread's own box not on it; a box to a turn, with its number and its cell under what it did; the last turn is the open box. Its head: the switch, then zoom, "
                   "full screen and the close on one line - none of them on the map; the panel on the map's right says from the first what the last turn is, and what it said (0332, 0333)",
                   head == {"scrolled": True, "buttons": 0, "goes_on": "1", "under": True, "line": True}
-                  and map1["title"] == "Analysis" and map1["sub"] == f"{len(map1['boxes'])} turns" and len(map1["boxes"]) >= 2 and map1["buttons"] is False
+                  and map1["title"] == "Analysis" and map1["sub"] == f"{len(map1['boxes'])} turns" and len(map1["boxes"]) >= 2 and map1["synthesis"] is None
                   and re.fullmatch(r"Workflow9 / Chain 9 / Pathfinding- \| Analysis" + str(len(map1["boxes"])) + r"\*", map1["switch"]) and map1["off"] == {"pathfinding": "Chain 9 was asked without the Pathfinder"}
                   and map1["head"] == map_head() and (map1["foot_head"], map1["foot_tags"], map1["foot_go"]) == (f"Turn {len(map1['boxes'])}", ["on screen", "report"], None) and map1["says"]
                   and re.fullmatch(r"Turn 1 · In \[\d+\]", map1["boxes"][0][1]) and map1["boxes"][-1][1] == f"Turn {len(map1['boxes'])} · report" and map1["on"] == [len(map1["boxes"])]
@@ -3621,10 +3727,14 @@ def main():
                   (back_b, pane_b, entry_b2, run_b.get("branch"), run_b.get("status"), run_b.get("replay_status"), [c.get("stdout", "")[-60:] for c in cells_b[-1:]]))
 
             # the Workflow map and the arrows count analyses
-            thread_drawer = open_maps(page, "workflow")
+            open_maps(page, "workflow")
+            page.wait_for_selector("#workflowMapModal .wf-thread", timeout=15000)
+            thread_drawer = conversation_map(page)
+            written_b = (lambda d: len(d["kept"]["key"]) + len(d["kept"]["supporting"]))(json.load(open(os.path.join(store_dir, "syntheses", tid_b + ".json")))["document"])
             thread_map = page.evaluate("""() => { const d = document.getElementById('workflowMapModal'), boxes = [...d.querySelectorAll('.wf-node')];
                 return { boxes: boxes.length, branches: boxes.map(x => (x.querySelector('.wf-node-branches') || {}).textContent || '').filter(Boolean),
-                         on: boxes.filter(x => x.classList.contains('wf-node--active')).map(x => x.querySelector('.wf-node-chain').textContent), level: d.getAttribute('data-level') }; }""")
+                         on: boxes.filter(x => x.classList.contains('wf-node--active')).map(x => x.querySelector('.wf-node-chain').textContent),
+                         at: boxes.findIndex(x => x.classList.contains('wf-node--active')) + 1, level: d.getAttribute('data-level') }; }""")
             rail_at = page.evaluate("() => { const r = document.getElementById('railMapButton').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
             page.mouse.click(rail_at[0], rail_at[1])       # where the left bar's button stands, under the drawer's dim (0329)
             page.click("#nextResponse")
@@ -3635,13 +3745,14 @@ def main():
             came_back = [left_pane(page)["position"], entry_b()["chain"]]
             check("the Workflow map and the arrows count analyses, not branches (0320): eleven chains in the thread, nine boxes - the two analyses that went on another way each saying "
                   "so -, the open box that of the analysis on screen, showing the branch; the arrows step to the next analysis and back to the branch that was on screen. The drawer's "
-                  "Workflow level is lit and says how many chains and branches; the thread's buttons are in view, the head is the drawer's one head, and its panel says from the first "
+                  "Workflow level is lit and says how many chains and branches; the thread's own box is on it - its synthesis, written at four chains: how many chains it is written from, solid -, the head is the drawer's one head, and its panel says from the first "
                   "what the chain on screen is - its place, its id and its question (0332, 0333); a click where the left bar's button stands - the page is dimmed under the drawer (0329) - shuts the drawer",
                   thread_map["boxes"] == 9 and entry_b2["n"] == n_b + 2 == 11 and thread_drawer["sub"] == "9 chains · 2 branches" and thread_map["branches"] == ["1 branch", "1 branch"]
                   and thread_drawer["head"] == map_head() and thread_drawer["title"] == "Workflow" and thread_drawer["says"]
                   and bool(re.fullmatch(r"Chain \d", thread_drawer["foot_head"])) and thread_drawer["foot_tags"][:1] == ["on screen"] and thread_drawer["foot_go"] is None
                   and ["Id", str(entry_b2["chain"])] in thread_drawer["rows"]
-                  and thread_map["on"] == [f"Chain: {entry_b2['chain']}"] and thread_drawer["buttons"] is True and thread_map["level"] == "workflow"
+                  and thread_map["on"] == [f"chain {thread_map['at']}"] and tid_b == traj["thread"] and thread_drawer["synthesis"][0] == "Synthesis"
+                  and thread_drawer["synthesis"][1].startswith(f"{written_b} chains · ") and thread_drawer["synthesis"][2] is False and thread_map["level"] == "workflow"
                   and page.evaluate("() => getComputedStyle(document.getElementById('workflowMapModal')).display") == "none"
                   and stepped != at_first and came_back == [at_first, entry_b2["chain"]], (thread_map, at_first, stepped, came_back))
 

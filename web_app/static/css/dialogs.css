@@ -496,6 +496,7 @@
 #workflowManagerModal .workflow-card-routine .n { min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; background: var(--c-model); color: var(--bg-primary); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
 #workflowManagerModal .workflow-card-routine.has { color: var(--c-model); border-color: var(--chip-model-border); }
 #workflowManagerModal .workflow-card-routine.has:hover { background: var(--accent-bg-hover); }
+#workflowManagerModal .workflow-card-footer .workflow-card-synthesis { color: var(--c-kernel); border-color: var(--chip-kernel-border); }      /* the thread's synthesis (synthesis.js): only where it has one, in the colour of the chains it cites */
 /* the composer locked under a run's view: a run is a record, nothing to ask (docs/ROUTINES_DESIGN.md S4) */
 body.composer-locked .left-panel .textarea-container { opacity: .55; }
 body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
@@ -1301,3 +1302,137 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #codeMapModal .cm-take:not(:disabled):hover { text-decoration: underline; }
 #codeMapModal .cm-chain { color: var(--c-lookup); text-decoration: underline; text-underline-offset: 2px; }
 #codeMapModal .cm-chain-earlier { color: var(--text-tertiary); }
+
+/* ---- the synthesis of a thread (synthesis.js; docs/SYNTHESIS_DESIGN.md): Pick, Outline and the document, over the page past the
+   rail and the top bar as the code trace is. A chain's number, a chip that names a chain and a chain's citation carry the
+   kernel's colour, as the map's box of the synthesis does; Key is lit in the model's. ---- */
+#synthesisModal { display: none; position: fixed; left: 46px; top: 40px; right: 0; bottom: 0; background: var(--scrim-heavy); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); z-index: 1002; padding: 14px 24px 24px; box-sizing: border-box; align-items: stretch; justify-content: center; }
+#synthesisModal .sy-dlg { display: flex; flex-direction: column; width: 100%; height: 100%; border: 1px solid var(--border-color); border-radius: var(--r-3); background: var(--bg-primary); color: var(--text-primary); font-family: var(--font-ui); font-size: var(--fs-body); overflow: hidden; box-shadow: var(--shadow-dialog); }
+#synthesisModal .sy-head { display: flex; align-items: center; gap: 22px; padding: 12px 18px; border-bottom: 1px solid var(--border-color); }
+#synthesisModal .sy-head .title { font-size: var(--fs-title); font-weight: 600; }
+#synthesisModal .sy-head .sub { margin-left: 10px; font-size: var(--fs-small); color: var(--text-tertiary); }
+#synthesisModal .sy-head .sp, #synthesisModal .sy-docbar .sp { flex: 1; }
+#synthesisModal .sy-head .x { width: 26px; height: 26px; border: none; border-radius: var(--r-2); background: none; color: var(--text-tertiary); font-size: 18px; line-height: 1; cursor: pointer; }
+#synthesisModal .sy-head .x:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+#synthesisModal .sy-out { display: flex; gap: 8px; }
+#synthesisModal .sy-steps { display: flex; gap: 4px; }
+#synthesisModal .sy-steps > span { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: var(--r-2); font-size: var(--fs-meta); color: var(--text-tertiary); }
+#synthesisModal .sy-steps > span i { display: inline-grid; place-items: center; width: 17px; height: 17px; border: 1px solid var(--border-tertiary); border-radius: 50%; font-style: normal; font-size: 10.5px; }
+#synthesisModal .sy-steps > span.on { background: var(--bg-tertiary); color: var(--text-primary); }
+#synthesisModal .sy-steps > span.on i { border-color: var(--c-model); color: var(--c-model); }
+#synthesisModal .sy-steps > span.off { opacity: .45; }
+#synthesisModal .sy-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
+#synthesisModal .sy-list, #synthesisModal .sy-outline, #synthesisModal .sy-docwrap, #synthesisModal .sy-side, #synthesisModal .sy-toc { min-height: 0; overflow: auto; }
+#synthesisModal .sy-side { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; border-left: 1px solid var(--border-color); }
+#synthesisModal .sy-side .help { margin: -2px 0 6px; font-size: var(--fs-small); line-height: 1.5; color: var(--text-quaternary); }
+#synthesisModal .sy-side .help.c { margin-top: 0; text-align: center; }
+#synthesisModal .sy-wide { width: 100%; justify-content: center; }
+#synthesisModal .sy-tally { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 14px; }
+#synthesisModal .sy-tally span { font-size: var(--fs-small); color: var(--text-tertiary); }
+#synthesisModal .sy-tally b { display: block; font-size: 18px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+#synthesisModal .sy-working, #synthesisModal .sy-error, #synthesisModal .sy-confirm { font-size: var(--fs-meta); line-height: 1.5; }
+#synthesisModal .sy-working { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+#synthesisModal .sy-working i { width: 12px; height: 12px; border: 2px solid var(--border-color); border-top-color: var(--c-model); border-radius: 50%; animation: ui-spin .8s linear infinite; }
+#synthesisModal .sy-error { color: var(--c-fail); }
+#synthesisModal .sy-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--r-2); color: var(--text-secondary); }
+#synthesisModal .sy-confirm span { display: flex; gap: 8px; }
+/* Pick: a line of the thread, its tick and its tally; a chain's row - its number, its question and what it found, the reason
+   suggested, its numbers and plots counted, how it ended - and its mark; a chain opened: its numbers in or out, its plots marked */
+#synthesisModal .sy-list { padding: 6px 22px 22px; }
+#synthesisModal .sy-bh { display: flex; align-items: baseline; gap: 8px; padding: 14px 4px 7px; border-bottom: 1px solid var(--border-color); font-size: var(--fs-meta); color: var(--text-tertiary); }
+#synthesisModal .sy-bh b { color: var(--text-primary); font-weight: 600; }
+#synthesisModal .sy-bh input { position: relative; top: 2px; accent-color: var(--c-model); }
+#synthesisModal .sy-bh.off b { color: var(--text-tertiary); }
+#synthesisModal .sy-bh .not { margin-left: auto; color: var(--text-quaternary); }
+#synthesisModal .tw { width: 14px; color: var(--text-quaternary); font-size: 10px; cursor: pointer; }
+#synthesisModal .sy-chain { border-bottom: 1px solid var(--border-color); }
+#synthesisModal .sy-chain.open { background: var(--row-select-bg); }
+#synthesisModal .sy-row { display: grid; grid-template-columns: 14px 62px minmax(0, 1fr) 150px auto; align-items: start; gap: 12px; padding: 10px 4px; }
+#synthesisModal .sy-row .tw { padding-top: 2px; }
+#synthesisModal .sy-row .no { padding-top: 1px; font-family: var(--font-mono); font-size: var(--fs-meta); font-weight: 600; color: var(--c-kernel); }
+#synthesisModal .sy-row .txt { min-width: 0; cursor: pointer; }
+#synthesisModal .sy-row .q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-primary); }
+#synthesisModal .sy-row .c { margin-top: 2px; font-size: var(--fs-meta); line-height: 1.45; color: var(--text-secondary); }
+#synthesisModal .sy-row .why { margin-top: 3px; font-size: var(--fs-small); font-style: italic; color: var(--text-quaternary); }
+#synthesisModal .sy-row .meta { display: flex; flex-direction: column; gap: 3px; padding-top: 2px; font-size: var(--fs-small); color: var(--text-tertiary); }
+#synthesisModal .sy-row .v.reproduced { color: var(--c-model); }
+#synthesisModal .sy-row .v.differed { color: var(--warning-color); }
+#synthesisModal .sy-row .v.stopped, #synthesisModal .sy-row .v.failed, #synthesisModal .sy-row .v.asked { color: var(--text-quaternary); }
+#synthesisModal .sy-chain.out .q, #synthesisModal .sy-chain.out .c, #synthesisModal .sy-chain.out .no { opacity: .5; }
+#synthesisModal .sy-seg > span { padding: 4px 10px; font-size: var(--fs-small); }
+#synthesisModal .sy-seg.sm > span { padding: 3px 7px; font-size: 10.5px; }
+#synthesisModal .sy-seg > span.on.key { background: var(--accent-bg-hover); color: var(--c-model); }
+#synthesisModal .sy-seg > span.on.supporting { background: var(--bg-tertiary); color: var(--text-primary); }
+#synthesisModal .sy-seg > span.on.out { background: var(--bg-tertiary); color: var(--text-tertiary); }
+#synthesisModal .sy-open { padding: 0 4px 14px 100px; }
+#synthesisModal .sy-lbl { margin: 4px 0 6px; font-size: var(--fs-small); color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
+#synthesisModal .sy-nums { display: flex; flex-direction: column; gap: 5px; max-width: 640px; margin-bottom: 12px; }
+#synthesisModal .sy-num { display: flex; align-items: baseline; gap: 8px; padding: 4px 9px; border: 1px solid var(--chip-model-border); border-radius: var(--r-2); font-size: var(--fs-small); color: var(--text-secondary); cursor: pointer; }
+#synthesisModal .sy-num input { position: relative; top: 2px; margin: 0; accent-color: var(--c-model); }
+#synthesisModal .sy-num .est { font-family: var(--font-mono); font-size: var(--fs-meta); font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+#synthesisModal .iv { font-family: var(--font-mono); font-weight: 400; color: var(--text-tertiary); }
+#synthesisModal .sy-num.off { border-color: var(--border-color); }
+#synthesisModal .sy-num.off .est, #synthesisModal .sy-num.off .t { color: var(--text-quaternary); }
+#synthesisModal .sy-plots { display: flex; flex-wrap: wrap; gap: 14px; }
+#synthesisModal .sy-plot { width: 186px; }
+#synthesisModal .sy-plot .th { height: 96px; padding: 8px; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-secondary); overflow: hidden; }
+#synthesisModal .sy-plot .th img, #synthesisModal .pt-th img, #synthesisModal .sy-fig img { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; }
+#synthesisModal .sy-plot .cap { min-height: 30px; margin: 5px 0 6px; font-size: var(--fs-small); line-height: 1.4; color: var(--text-secondary); }
+#synthesisModal .sy-plot.off .th { opacity: .45; }
+#synthesisModal .sy-nofig { display: grid; place-items: center; height: 100%; font-size: var(--fs-small); color: var(--text-quaternary); text-align: center; }
+/* Outline: the title, the parts every synthesis has (dashed), the sections - a name and a purpose to change in place, what each
+   uses as chips -, what stands in no section yet */
+#synthesisModal .sy-outline { display: flex; flex-direction: column; gap: 9px; padding: 18px 26px 26px; }
+#synthesisModal .sy-title { height: 36px; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+#synthesisModal .sy-sec { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--border-color); border-radius: var(--r-3); background: var(--bg-secondary); }
+#synthesisModal .sy-sec .grip { padding-top: 1px; color: var(--text-quaternary); letter-spacing: -2px; cursor: grab; }
+#synthesisModal .sy-sec .b { flex: 1; min-width: 0; }
+#synthesisModal .sy-sec .x { color: var(--text-quaternary); cursor: pointer; }
+#synthesisModal .sy-sec .h { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+#synthesisModal .sy-sec .h .n { margin-right: 8px; font-weight: 500; color: var(--text-tertiary); }
+#synthesisModal .sy-sec .p { margin-top: 2px; font-size: var(--fs-meta); color: var(--text-tertiary); }
+#synthesisModal [contenteditable="true"] { outline: none; border-radius: 3px; cursor: text; }
+#synthesisModal [contenteditable="true"]:focus { box-shadow: 0 0 0 1px var(--border-tertiary); }
+#synthesisModal .sy-sec .items, #synthesisModal .sy-tray .items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 24px; margin-top: 9px; }
+#synthesisModal .sy-sec.fixed { padding: 8px 12px 8px 34px; border-style: dashed; background: none; }
+#synthesisModal .sy-sec.fixed .h { font-weight: 500; color: var(--text-secondary); }
+#synthesisModal .sy-ch, #synthesisModal .sy-n, #synthesisModal .sy-pt { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px solid var(--border-color); border-radius: 11px; font-size: var(--fs-small); color: var(--text-secondary); cursor: grab; }
+#synthesisModal .sy-ch { font-family: var(--font-mono); }
+#synthesisModal .sy-ch.key { border-color: var(--chip-kernel-border); color: var(--c-kernel); }
+#synthesisModal .sy-ch.sup { border-style: dashed; color: var(--text-tertiary); }
+#synthesisModal .sy-n { border-color: var(--chip-model-border); }
+#synthesisModal .sy-n b { font-family: var(--font-mono); font-weight: 600; color: var(--text-primary); }
+#synthesisModal .sy-pt { height: auto; padding: 3px 8px 3px 3px; border-radius: var(--r-2); background: var(--bg-primary); }
+#synthesisModal .pt-th { display: block; width: 84px; height: 50px; overflow: hidden; }
+#synthesisModal .sy-ch i, #synthesisModal .sy-n i, #synthesisModal .sy-pt i { font-family: var(--font-ui); font-style: normal; color: var(--text-quaternary); cursor: pointer; }
+#synthesisModal .sy-hint { font-size: var(--fs-small); color: var(--text-quaternary); }
+#synthesisModal .sy-add { align-self: flex-start; }
+#synthesisModal .sy-tray { padding: 8px 12px; border: 1px dashed var(--border-color); border-radius: var(--r-3); }
+/* the document: its contents on the left; the bar - what was added since, Change, PDF -; the text, its chains cited as chips,
+   a number not among those kept underlined; the key numbers' table; the figures; the appendix's in a row */
+#synthesisModal .sy-body.doc { grid-template-columns: 220px minmax(0, 1fr); }
+#synthesisModal .sy-toc { display: flex; flex-direction: column; gap: 2px; padding: 18px; border-right: 1px solid var(--border-color); }
+#synthesisModal .sy-toc a { padding: 4px 6px; border-radius: 5px; font-size: var(--fs-meta); color: var(--text-secondary); cursor: pointer; }
+#synthesisModal .sy-toc a:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+#synthesisModal .sy-docwrap { padding: 14px 40px 40px; }
+#synthesisModal .sy-docbar { display: flex; align-items: center; gap: 8px; max-width: 820px; margin: 0 auto 6px; }
+#synthesisModal .sy-docbar .new { display: inline-flex; align-items: center; gap: 7px; font-size: var(--fs-small); color: var(--text-tertiary); }
+#synthesisModal .sy-docbar .new i { width: 6px; height: 6px; border-radius: 50%; background: var(--warning-color); }
+#synthesisModal .sy-doc { max-width: 820px; margin: 0 auto; font-size: 14.5px; line-height: 1.65; }
+#synthesisModal .sy-doc h1 { margin: 10px 0 4px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+#synthesisModal .sy-doc h2 { margin: 26px 0 8px; font-size: 16px; font-weight: 600; }
+#synthesisModal .sy-doc p { margin: 0 0 10px; }
+#synthesisModal .sy-doc ul { margin: 0 0 10px; padding-left: 20px; }
+#synthesisModal .sy-doc .sy-by { margin-bottom: 16px; font-size: var(--fs-meta); color: var(--text-tertiary); }
+#synthesisModal .sy-cite { display: inline-block; margin: 0 1px; padding: 0 5px; border: 1px solid var(--chip-kernel-border); border-radius: 8px; font-family: var(--font-mono); font-size: 10.5px; line-height: 15px; color: var(--c-kernel); vertical-align: 1px; cursor: pointer; }
+#synthesisModal .sy-cite:hover { background: var(--bg-tertiary); }
+#synthesisModal .sy-flag { text-decoration: underline dotted var(--warning-color); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+#synthesisModal .sy-numbers { margin: 4px 0 6px; font-size: var(--fs-meta); }
+#synthesisModal .sy-numbers td { color: var(--text-secondary); }
+#synthesisModal .sy-numbers td:first-child { white-space: nowrap; font-family: var(--font-mono); font-weight: 600; color: var(--text-primary); }
+#synthesisModal .sy-fig { margin: 12px 0 6px; }
+#synthesisModal .sy-fig .pl { min-height: 230px; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-secondary); }
+#synthesisModal .sy-fig.small .pl { min-height: 120px; padding: 8px; }
+#synthesisModal .sy-fig figcaption { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.45; color: var(--text-secondary); }
+#synthesisModal .sy-app { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+#synthesisModal .sy-app .sy-fig { margin: 0; }

@@ -10,10 +10,11 @@
 // cannot be shown - '' where it can -, draw()}. Pathfinding and Analysis are of the chain on screen, which the switch
 // names; with none on screen - a new thread, a routine's run - the switch is Workflow alone. A level that cannot be
 // shown is greyed and says why under the pointer. The drawer follows what is on screen: drawn again when another
-// chain comes on screen or the one there changes, and on Workflow from then on where its level cannot be shown. It
-// lies over the left pane, so it shuts when an analysis starts (query-processing.js), as it does when a step or a turn
-// is clicked. The page under it is dimmed, as under a dialog, and a click there shuts it (shell.css,
-// workflow-management.js).
+// chain comes on screen or the one there changes, and on Workflow from then on where its level cannot be shown. What
+// one map alone shows - the thread's synthesis, on Workflow (synthesis.js) - draws the drawer again only where that
+// map is in use: follow(level). It lies over the left pane, so it shuts when an analysis starts
+// (query-processing.js), as it does when a step or a turn is clicked. The page under it is dimmed, as under a dialog,
+// and a click there shuts it (shell.css, workflow-management.js).
 //
 // window.MapsUI = { initialize, toggle, shut, follow }
 
@@ -65,7 +66,7 @@
         opener = null;
     }
     function toggle() { if (isOpen()) shut(); else open(); }
-    function follow() { if (isOpen()) draw(); }
+    function follow(level) { if (isOpen() && (!level || level === at)) draw(); }
 
     // the switch clicked: to that level, where it can be shown
     function onClick(e) {

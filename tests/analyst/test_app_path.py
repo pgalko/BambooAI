@@ -36,6 +36,8 @@ class FakeModels:
             raise state["cold"].pop(0)                  # the provider fails: the model layer logs a call that came back, so nothing is logged or counted
         if messages[0]["content"].startswith("You explain") and state.get("explain") and isinstance(state["explain"][0], Exception):
             raise state["explain"].pop(0)               # ... and so for an explanation
+        if messages[0]["content"].startswith(("You mark the chains", "You plan a synthesis", "You write one section", "You write the opening")) and state.get("synthesis") and isinstance(state["synthesis"][0], Exception):
+            raise state["synthesis"].pop(0)             # ... and for a step of a synthesis
         if user.startswith("Rewrite the technical report") and state.get("rewrite") and isinstance(state["rewrite"][0], Exception):
             raise state["rewrite"].pop(0)               # ... and for a report's plain version
         if messages[0]["content"].startswith("You put the steps of a finished data analysis into plain words") and isinstance(state.get("plain"), Exception):
@@ -58,6 +60,11 @@ class FakeModels:
             from bambooai.models import prompt_cache
             prompt_cache.reset()
             return state["explain"].pop(0)
+        if messages[0]["content"].startswith(("You mark the chains", "You plan a synthesis", "You write one section", "You write the opening")):
+            state.setdefault("synthesis_seen", []).append((agent, kw, chain_id, messages[0]["content"], user))
+            from bambooai.models import prompt_cache
+            prompt_cache.reset()
+            return state["synthesis"].pop(0)
         if messages[0]["content"].startswith(("You look things up in a person's saved analyses", "You read saved analyses for another model")):
             state.setdefault("memory_seen", []).append((agent, kw.get("label"), chain_id, messages[0]["content"], user))
             state.setdefault("memory_effort", []).append(kw.get("reasoning_effort"))
@@ -1879,8 +1886,8 @@ try:
           and _frun2.framing["versions"][1]["brief"] == {"decision": "which arm to keep", "fixed": {"comparison": "B against A"}, "question": "And on the other half?"} and _frun2.framing["data"] is True
           and [(t["who"], t["text"], t.get("choices"), t.get("v"), t.get("call")) for t in _frun2.framing["turns"]] == [("architect", "What will you do differently depending on the answer?", ["Keep B", "Keep A"], 2, 1)]
           and _frun2.framing["calls"] == 1 and _frun2.status == "framing" and _file5["framing"] == _frun2.framing
-          and BAMBOO.chain_id == _chain_was and BAMBOO.kill_signal is False and not BAMBOO._stop_event.is_set() and BAMBOO._framed == {int(_c2)} and _auth["counted"] == [False]
-          and BAMBOO.store.ledger()[str(_c2)]["status"] == "framing", (_frun2.framing, BAMBOO._framed, _auth["counted"]))
+          and BAMBOO.chain_id == _chain_was and BAMBOO.kill_signal is False and not BAMBOO._stop_event.is_set() and BAMBOO._unsettled == {int(_c2)} and _auth["counted"] == [False]
+          and BAMBOO.store.ledger()[str(_c2)]["status"] == "framing", (_frun2.framing, BAMBOO._unsettled, _auth["counted"]))
     state["architect"] = ["I would ask about the decision.", '{"brief": {"decision": "Keep B"}, "say": "What do you expect to see?"}']
     _st6, _ln6 = _say({"thread_id": "1077", "chain_id": _c2, "text": "  Keep B  "})
     check("/architect/say, an answer: the coach's words join the conversation the Pathfinder reads; a reply that cannot be read is asked for once more; the reply kept is a version made from the answer, and its "
@@ -1985,7 +1992,7 @@ try:
           "no analysis has no EARLIER part; a reply that writes nothing makes no version",
           _st10 == 200 and BAMBOO.notebook.thread_id == str(_op3["thread_id"]) and str(BAMBOO.log_and_call_manager.thread_id) == str(_op3["thread_id"]) and BAMBOO._kernel is None
           and "EARLIER" not in _user10 and "QUESTION:\nSomething else, elsewhere\n\nBRIEF (version 1):" in _user10 and len(_ln10[-1]["architect"]["framing"]["versions"]) == 1
-          and [t["who"] for t in _ln10[-1]["architect"]["framing"]["turns"]] == ["architect"] and BAMBOO._framed == {int(_c2), int(_c6), int(_op3["chain_id"])}, (_st10, BAMBOO.notebook.thread_id, _user10[:200], BAMBOO._framed))
+          and [t["who"] for t in _ln10[-1]["architect"]["framing"]["turns"]] == ["architect"] and BAMBOO._unsettled == {int(_c2), int(_c6), int(_op3["chain_id"])}, (_st10, BAMBOO.notebook.thread_id, _user10[:200], BAMBOO._unsettled))
     # the analysis of a brief the Pathfinder talked in: one chain on the log, charged once; a brief never run is charged when the instance goes
     import time as _time
     _opened, _before = _frun2.created, _time.time()
@@ -1998,7 +2005,7 @@ try:
     check("the analysis of a brief the Pathfinder talked in: the same chain - on the log the Pathfinder's five calls, then the analyst's own under its seat, so its first turn is its seat's first call; the chain is "
           "charged once, when the analysis ends, and is no longer waiting to be; the run's clock starts with the analysis, not with the brief",
           _ran2.status == "answered" and _ran2.brief["decision"] == "Keep B" and _ran2.brief["version"] == 3 and _log11[:5] == ["Pathfinder"] * 5 and "Pathfinder" not in _log11[5:] and _log11[5] == "Investigator"
-          and _charged == [int(_c2)] and BAMBOO._framed == {int(_c6), int(_op3["chain_id"])} and _ran2.created >= _before > _opened and len(_ran2.framing["turns"]) == 3, (_ran2.status, _log11, _charged, BAMBOO._framed))
+          and _charged == [int(_c2)] and BAMBOO._unsettled == {int(_c6), int(_op3["chain_id"])} and _ran2.created >= _before > _opened and len(_ran2.framing["turns"]) == 3, (_ran2.status, _log11, _charged, BAMBOO._unsettled))
     # ---- next questions (0300, §2.7, §2.15): a set for a finished analysis is one call of the Pathfinder's, under a chain of its own
     from analyst import next_questions as _nq
     def _next(payload):
@@ -2370,10 +2377,110 @@ try:
           and "image=None" in _insp30.getsource(B.BambooAI.pd_agent_converse).split('"""')[0] and "seat=seat" in _insp30.getsource(B.BambooAI.explain), [x.get("blind") for x in _g45 if x["tab"] == "plot"])
     FakeModels.get_model_name, FakeModels.get_model_properties = _name40, _props40
     FakeModels.config["agent_configs"] = [a_ for a_ in FakeModels.config["agent_configs"] if a_["agent"] != "Pathfinder"]
+    # ---- the synthesis of a thread (0373, docs/SYNTHESIS_DESIGN.md): its three steps through the routes and the instance. Every call is on the Synthesis seat - here the
+    # ---- analyst's -, logged as the Synthesis's under one chain of the synthesis's own; the marks and the outline are no query of their own, the writing is one, and the chain is charged then
+    import synthesis_routes as YR
+    from analyst import synthesis as _sy
+    _wy = Flask("ty"); _wy.secret_key = "t"; _wy.register_blueprint(YR.synthesis_bp); _wyc = _wy.test_client()
+    with _wyc.session_transaction() as _sess: _sess["session_id"] = "s1"
+    def _syn(route, payload):
+        r = _wyc.post(route, json=payload)
+        return r.status_code, [json.loads(ln) for ln in r.get_data(as_text=True).splitlines() if ln.strip()]
+    BAMBOO._on_thread("1077")
+    _list70 = [{"n": k + 1, "id": r.id, "plots": 1 - k} for k, r in enumerate([r for r in sorted(BAMBOO.notebook.runs.values(), key=lambda r: r.created) if r.status == "answered"][:2])]      # the first chain with a plot the page holds
+    _store70 = _sy.SynthesisStore(os.path.join(work, "storage", "u1"))
+    _get70 = _wyc.get("/synthesis/1077").get_json()
+    state["synthesis_seen"], state["synthesis"] = [], ['{"chains": {"1": {"mark": "key", "why": "The comparison asked for."}, "2": {"mark": "supporting", "why": "A check of it."}}, "numbers": [], "plots": {"1.1": "key"}}']
+    BAMBOO.kill_signal = True; BAMBOO._stop_event.set()                       # a run stopped earlier left the signal set
+    _n70, _chain70, _charged70, _runs70, _auth["counted"] = len(state["calls"]), BAMBOO.chain_id, list(_charged), len(BAMBOO.notebook.runs), []
+    _st70, _ln70 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70})
+    _seat70, _kw70, _on70, _sys70, _user70 = state["synthesis_seen"][-1]
+    _picks70 = (_ln70[-1].get("synthesis") or {}).get("picks")
+    check("/synthesis/pick, the first time: the marks are suggested - one call, the suggestion's instructions at a lowered effort on the analyst's seat, logged as the Synthesis's under a chain of "
+          "its own that is no run of the thread -, and the stream ends on the chains as the synthesis reads them, the marks and why. It is authorised as a query is, and not counted; nothing is "
+          "charged yet: the synthesis's chain waits for the writing. The marks and the reasons are kept with the thread",
+          _get70 == {"synthesis": {}} and _st70 == 200 and len(state["calls"]) == _n70 + 1 and _seat70 == "Investigator" and _kw70.get("label") == "Synthesis" and _kw70.get("reasoning_effort") == _sy.EFFORT
+          and _sys70 == _sy.PROMPTS["suggest"] and [c["id"] for c in _ln70[-1]["synthesis"]["chains"]] == [c["id"] for c in _list70]
+          and _picks70 == {"chains": {_list70[0]["id"]: "key", _list70[1]["id"]: "supporting"}, "numbers": [], "plots": {_list70[0]["id"] + ":1": "key"}, "off": []}
+          and _ln70[-1]["synthesis"]["why"] == {_list70[0]["id"]: "The comparison asked for.", _list70[1]["id"]: "A check of it."}
+          and str(_on70) not in BAMBOO.notebook.runs and _on70 != _chain70 and len(BAMBOO.notebook.runs) == _runs70 and _logged(_on70) == ["Synthesis"] and _charged == _charged70 and _auth["counted"] == [False]
+          and _on70 in BAMBOO._unsettled and BAMBOO._synthesising == {"1077": _on70} and _store70.read("1077") == {"picks": _picks70, "why": _ln70[-1]["synthesis"]["why"]}
+          and BAMBOO.chain_id == _chain70 and BAMBOO.kill_signal is False and not BAMBOO._stop_event.is_set(), (_st70, _ln70[-1:], _seat70, _kw70, _on70, _auth["counted"]))
+    _auth["counted"] = []
+    _st71, _ln71 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70})
+    state["synthesis"] = ['{"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [1, 2], "numbers": [], "plots": ["1.1"]}]}']
+    _st72, _ln72 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70})
+    _counted72, _calls72 = list(_auth["counted"]), len(state["calls"])
+    _st73, _ln73 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70})
+    _outline70 = (_ln72[-1].get("synthesis") or {}).get("outline")
+    check("... asked again, the marks come back as kept, with no call and nothing asked of the account; /synthesis/outline makes the outline - one call under the same chain, authorised and not "
+          "counted - and keeps it with the marks it was made for; asked again with the same marks, it comes back as kept",
+          _st71 == 200 and _ln71[-1]["synthesis"]["picks"] == _picks70 and _ln71[-1]["synthesis"]["why"] == _ln70[-1]["synthesis"]["why"] and _calls72 == _n70 + 2 and _counted72 == [False]
+          and _st72 == 200 and _outline70 == {"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [c["id"] for c in _list70], "numbers": [], "plots": [_list70[0]["id"] + ":1"]}]}
+          and state["synthesis_seen"][-1][2] == _on70 and state["synthesis_seen"][-1][3] == _sy.PROMPTS["outline"] and _logged(_on70) == ["Synthesis"] * 2
+          and _store70.read("1077")["outline"] == _outline70 and _store70.read("1077")["made_for"] == _sy.fingerprint(_picks70)
+          and _st73 == 200 and _ln73[-1]["synthesis"]["outline"] == _outline70 and len(state["calls"]) == _calls72 and _charged == _charged70, (_ln71[-1:], _ln72[-1:], _counted72, _ln73[-1:]))
+    _renamed = {"title": "B is above A, and the check agrees", "sections": [dict(_outline70["sections"][0], heading="B leads")]}
+    state["synthesis"] = ["B is above A [chain 1] (Figure 1), and the check agrees [chain 2].", "OPENING:\nB is above A [chain 1].\n\nLIMITATIONS:\n- One trial only [chain 1]."]
+    _auth["counted"] = []
+    _fig70 = {"json": '{"data": [], "layout": {}}'}
+    _st74, _ln74 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed, "figures": {_list70[0]["id"] + ":1": _fig70, "x:1": {"json": "{}"}}})
+    _doc74 = ((_ln74[-1].get("synthesis") or {}).get("document")) or {}
+    check("/synthesis/write: a section at a time and then the opening, each one call under the same chain; the stream tells the page how far it is, then ends on the record with the document "
+          "written from the outline as the person left it, its plot after its section; the plots it shows are kept with it, and only those. The writing is the synthesis's query: counted, "
+          "and its chain charged now - the calls of the marks and the outline with it -, once; the instance holds no chain for the thread any more",
+          _st74 == 200 and [ln for ln in _ln74 if ln.get("type") == "synthesis_progress"] == [{"type": "synthesis_progress", "done": 1, "of": 2}, {"type": "synthesis_progress", "done": 2, "of": 2}]
+          and _doc74.get("title") == "B is above A, and the check agrees" and [s["heading"] for s in _doc74.get("sections", [])] == ["B leads"] and _doc74.get("opening") == "B is above A [chain 1]."
+          and _doc74.get("limitations") == ["One trial only [chain 1]."] and _doc74.get("kept") == {"key": [_list70[0]["id"]], "supporting": [_list70[1]["id"]]}
+          and [s["figures"] for s in _doc74.get("sections", [])] == [[_list70[0]["id"] + ":1"]]
+          and [x[3] for x in state["synthesis_seen"][-2:]] == [_sy.PROMPTS["section"], _sy.PROMPTS["closing"]] and all(x[2] == _on70 for x in state["synthesis_seen"])
+          and _logged(_on70) == ["Synthesis"] * 4 and _auth["counted"] == [True] and _charged == _charged70 + [_on70] and _on70 not in BAMBOO._unsettled and BAMBOO._synthesising == {}
+          and _wyc.get("/synthesis/1077").get_json() == {"synthesis": _ln74[-1]["synthesis"]} and _wyc.get("/synthesis/1077/figures").get_json() == {"figures": {_list70[0]["id"] + ":1": _fig70}}, (_ln74[-2:], _auth["counted"], _charged[len(_charged70):]))
+    state["synthesis"] = ["Again [chain 1].", "OPENING:\nAgain [chain 1].\n\nLIMITATIONS:\n- Still one trial [chain 1]."]
+    _st75, _ln75 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed})
+    _on75 = state["synthesis_seen"][-1][2]
+    check("... written again, it replaces the one written: a query of its own, its calls under a new chain, charged at its end",
+          _st75 == 200 and _ln75[-1]["synthesis"]["document"]["opening"] == "Again [chain 1]." and _on75 != _on70 and _logged(_on75) == ["Synthesis"] * 2 and _charged == _charged70 + [_on70, _on75]
+          and _store70.read("1077")["document"]["opening"] == "Again [chain 1].", (_on75, _charged[len(_charged70):]))
+    _n76, _charged76, _auth["counted"] = len(state["calls"]), list(_charged), []
+    _r76 = [_wyc.post(u, json=p) for u, p in (("/synthesis/pick", {"chains": _list70}), ("/synthesis/outline", {"thread_id": "1077"}), ("/synthesis/write", {"thread_id": "1077", "chains": [{"n": "1", "id": "../x"}]}))]
+    _auth["refuse"] = ({"error": "authorization_failed", "message": "You need $0.010 per query but your balance is $0.00. Please add funds to continue."}, 403)
+    _r77 = [_wyc.post("/synthesis/write", json={"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed}),
+            _wyc.post("/synthesis/pick", json={"thread_id": "1077", "chains": _list70, "again": True})]
+    _auth["refuse"] = None
+    check("a request without its thread, or without chains it can read, is refused outright; a refusal of the account's is passed on - for the writing, and for marks asked for again - with "
+          "no call and no charge",
+          [r.status_code for r in _r76] == [400] * 3 and {r.get_json()["error"] for r in _r76} == {"The thread and its chains are needed."}
+          and [r.status_code for r in _r77] == [403, 403] and _r77[0].get_json()["message"].startswith("You need $0.010") and _auth["counted"] == [True, False]
+          and len(state["calls"]) == _n76 and _charged == _charged76, ([r.get_json() for r in _r76], _auth["counted"]))
+    state["synthesis"] = ["Not JSON.", "Still not."]
+    _st78, _ln78 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70, "again": True})
+    _on78 = state["synthesis_seen"][-1][2]
+    state["synthesis"] = [RuntimeError("the provider is away")]
+    _st79, _ln79 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "again": True})
+    state["synthesis"] = [RuntimeError("the provider is away")]
+    _st80, _ln80 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed})
+    check("a step that brings nothing ends on the reason in words: marks asked for again whose replies cannot be read - the two calls logged under a new chain, which waits -; a "
+          "provider that fails, for the outline and for the writing; the writing that failed settles its chain all the same - charged -, and the next synthesis starts a chain of its own. What was kept stays",
+          _ln78[-1] == {"synthesis": {"error": "The suggestion could not be made: the model's reply could not be read (it holds no JSON object)."}} and _logged(_on78) == ["Synthesis"] * 2
+          and _on78 not in (_on70, _on75) and _ln79[-1] == {"synthesis": {"error": "The outline could not be made: the provider is away"}}
+          and _ln80[-1] == {"synthesis": {"error": "The synthesis was not written: the provider is away"}} and _charged[-1] == _on78 and BAMBOO._synthesising == {}
+          and _store70.read("1077")["document"]["opening"] == "Again [chain 1].", (_ln78[-1], _ln79[-1], _ln80[-1], BAMBOO._synthesising))
+    state["synthesis"] = ['{"chains": {"1": {"mark": "key"}}, "numbers": [], "plots": {}}']
+    _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70, "again": True})
+    _left70 = BAMBOO._synthesising.get("1077")
+    _routes_y = open(os.path.join(ROOT, "web_app", "synthesis_routes.py"), encoding="utf-8").read()
+    _clean_y = open(os.path.join(ROOT, "web_app", "cleanup.py"), encoding="utf-8").read()
+    check("the app serves the five routes, each behind the sign-in; a saved thread's card is told of its synthesis, and a thread deleted - or its last chain - takes it along; the writing is the "
+          "one query; the seat is the Synthesis's where the configuration has it, else the plain version's",
+          "from synthesis_routes import synthesis_bp" in _app_ex and "app.register_blueprint(synthesis_bp)" in _app_ex and _routes_y.count("@requires_auth") == _routes_y.count("@synthesis_bp.route(") == 5
+          and "'synthesis': syntheses.written(thread_id)" in _app_ex and _app_ex.count("SynthesisStore(user_path('storage')).remove(thread_id)") == 2 and "_remove_syntheses(user_id, favorite_thread_ids)" in _clean_y
+          and _routes_y.count("query_refusal(count=False)") == 2 and _routes_y.count("query_refusal()") == 1
+          and "'Synthesis' if 'Synthesis' in self._seats() else self._rewrite_seat()" in _insp30.getsource(B.BambooAI._synthesis_seat), None)
     _charged28 = list(_charged)
     BAMBOO.cleanup()
-    check("a brief the Pathfinder talked in and no analysis followed: its calls are charged when the instance is torn down, once",
-          _charged28[0] == int(_c2) and sorted(_charged[len(_charged28):]) == sorted([int(_c6), int(_op3["chain_id"])]) and BAMBOO._framed == set(), (_charged, BAMBOO._framed))
+    check("a brief the Pathfinder talked in and no analysis followed, and a synthesis not written: their calls are charged when the instance is torn down, once",
+          _charged28[0] == int(_c2) and sorted(_charged[len(_charged28):]) == sorted([int(_c6), int(_op3["chain_id"]), _left70]) and BAMBOO._unsettled == set(), (_charged, BAMBOO._unsettled))
     # ---- the saved analyses in an exchange (0303, docs/ARCHITECT_DESIGN.md §3.7; 0308, §2.18): read where the Pathfinder's reply asks, the pane told as it goes; what was found
     # is kept beside the brief, and the brief builds on an analysis when the person chooses it - the reply after names it by number
     from analyst.notebook import Notebook as _NB3, NotebookStore as _NBS3
@@ -2784,7 +2891,7 @@ try:
           and {k: v for k, v in _fc["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "reader", "missing": [], "v": _vc, "call": 1} and _fc["turns"][-1]["cost"] > 0
           and (_fc["steps"][-1]["k"], _fc["steps"][-1]["from"], _fc["steps"][-1]["turns"], _fc["step"]) == (_sc + 1, _sc, 1, _sc + 1)
           and _fc["read"] == [_vc] and _fc["calls"] == _calls_c and len(_fc["versions"]) == _vc and _on_file() == _fc and _logged(_cc)[-1] == "Question check" and _crun.status == "framing"
-          and BAMBOO.chain_id == _chain_c and BAMBOO.kill_signal is False and not BAMBOO._stop_event.is_set() and int(_cc) in BAMBOO._framed
+          and BAMBOO.chain_id == _chain_c and BAMBOO.kill_signal is False and not BAMBOO._stop_event.is_set() and int(_cc) in BAMBOO._unsettled
           and _stc2 == 200 and _lnc2[-1] == {"architect": {"framing": _fc, "clean": True}} and len(state["calls"]) == _nc + 1 and _auth["counted"] == [False, False],
           (_lnc[-1], _seat_c, _kw_c, _user_c[-700:], _fc["turns"][-1], _auth["counted"]))
     _vq = _asks("Chart the hours of each arm, as on 14 May.")

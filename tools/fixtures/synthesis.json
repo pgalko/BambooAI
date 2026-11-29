@@ -1,0 +1,473 @@
+{
+ "/synthesis/3/figures": {
+  "figures": {
+   "9001:1": {
+    "json": "{\"data\": [{\"type\": \"bar\", \"x\": [\"A loam\", \"B loam\", \"A clay\", \"B clay\", \"A sand\", \"B sand\"], \"y\": [5.1, 5.6, 4.6, 5.4, 4.2, 4.5], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"Yield by regime and soil type\"}}}"
+   },
+   "9001:2": {
+    "json": "{\"data\": [{\"type\": \"bar\", \"x\": [0.3, 0.4, 0.5, 0.6, 0.7, 0.8], \"y\": [40, 210, 640, 700, 330, 80], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"The gap resampled 2,000 times\"}}}"
+   },
+   "9002:1": {
+    "json": "{\"data\": [{\"type\": \"bar\", \"x\": [\"A loam\", \"C loam\", \"A clay\", \"C clay\", \"A sand\", \"C sand\"], \"y\": [5.1, 5.2, 4.6, 4.6, 4.2, 4.3], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"Yield of regime C and regime A by soil type\"}}}"
+   },
+   "9003:1": {
+    "json": "{\"data\": [{\"type\": \"scatter\", \"x\": [1, 2, 3, 4, 5, 6], \"y\": [0.6, 0.7, 0.5, 0.0, 0.8, 0.6], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"The gap season by season\"}}}"
+   },
+   "9006:1": {
+    "json": "{\"data\": [{\"type\": \"bar\", \"x\": [\"loam\", \"clay\", \"sand\"], \"y\": [0.52, 0.81, 0.31], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"The gap by soil type\"}}}"
+   }
+  }
+ },
+ "/synthesis/3": {
+  "synthesis": {
+   "picks": {
+    "chains": {
+     "9001": "key",
+     "9002": "key",
+     "9003": "supporting",
+     "9004": "out",
+     "9005": "out",
+     "9006": "supporting"
+    },
+    "numbers": [
+     "9001:1",
+     "9002:1",
+     "9003:1",
+     "9006:1"
+    ],
+    "plots": {
+     "9001:1": "key",
+     "9001:2": "supporting",
+     "9002:1": "key",
+     "9003:1": "supporting",
+     "9006:1": "supporting"
+    },
+    "off": []
+   },
+   "why": {
+    "9001": "It makes the comparison the thread asked for.",
+    "9002": "It answers the second question on the same footing.",
+    "9003": "It checks the lead season by season.",
+    "9004": "A count the other chains already give.",
+    "9005": "It stopped before a report.",
+    "9006": "It shows where the gap comes from."
+   },
+   "outline": {
+    "title": "Regime B gives more grain than A on the same soil; regime C does not",
+    "sections": [
+     {
+      "heading": "Regime B is ahead of A on the same soil",
+      "purpose": "The main comparison, and how sure it is.",
+      "chains": [
+       "9001",
+       "9003",
+       "9006"
+      ],
+      "numbers": [
+       "9001:1",
+       "9003:1",
+       "9006:1"
+      ],
+      "plots": [
+       "9001:1"
+      ]
+     },
+     {
+      "heading": "Regime C is level with A",
+      "purpose": "The second question, on the same footing.",
+      "chains": [
+       "9002"
+      ],
+      "numbers": [
+       "9002:1"
+      ],
+      "plots": [
+       "9002:1"
+      ]
+     }
+    ]
+   },
+   "made_for": "a1b2c3d4e5f6",
+   "document": {
+    "title": "Regime B gives more grain than A on the same soil; regime C does not",
+    "opening": "On the same soil, regime B gives more grain than regime A: +0.57 t/ha, with a range from +0.38 to +0.76 [chain 1]. The lead holds in five of the six seasons [chain 3] and is widest on clay [chain 6]. Regime C gives no more than A: the gap is +0.04 t/ha, and its range takes in zero [chain 2].",
+    "limitations": [
+     "Six seasons on one site: what holds here may not hold on another farm [chain 1].",
+     "Rainfall was not held fixed; the wet season is where the regimes come level [chain 3].",
+     "The replay of the soil-by-soil chain gave other numbers than its report: read its figures with care [chain 6]."
+    ],
+    "sections": [
+     {
+      "heading": "Regime B is ahead of A on the same soil",
+      "figures": [
+       "9001:1"
+      ],
+      "text": "Compared on the same soil, regime B gives +0.57 t/ha more grain than regime A, with a range from +0.38 to +0.76 [chain 1]. The range stays above zero: the lead is not a matter of chance in this trial (Figure 1).\n\nThe lead is there in five of the six seasons [chain 3]; in the wet season the two regimes are level. Taken soil by soil, it is widest on clay, +0.81 t/ha [chain 6], and smallest on sand."
+     },
+     {
+      "heading": "Regime C is level with A",
+      "figures": [
+       "9002:1"
+      ],
+      "text": "On the same footing, regime C and regime A give the same grain: the gap is +0.04 t/ha, and its range, from -0.15 to +0.23, takes in zero [chain 2] (Figure 2). Nothing in the trial says that switching from A to C would raise yield; a gap of 0.45 t/ha would have shown."
+     }
+    ],
+    "numbers": [
+     "9001:1",
+     "9003:1",
+     "9006:1",
+     "9002:1"
+    ],
+    "appendix": [
+     "9001:2",
+     "9003:1",
+     "9006:1"
+    ],
+    "flags": {
+     "1": [
+      "0.45"
+     ]
+    },
+    "facts": {
+     "9001:1": {
+      "n": 1,
+      "text": "B - A within soil, t/ha: +0.57 (95% CI +0.38 to +0.76)",
+      "what": "B - A within soil",
+      "value": "+0.57",
+      "low": "+0.38",
+      "high": "+0.76",
+      "interval": "95% CI",
+      "unit": "t/ha"
+     },
+     "9003:1": {
+      "n": 3,
+      "text": "Seasons with B above A, seasons: +5",
+      "what": "Seasons with B above A",
+      "value": "+5",
+      "low": null,
+      "high": null,
+      "interval": "",
+      "unit": "seasons"
+     },
+     "9006:1": {
+      "n": 6,
+      "text": "B - A on clay, t/ha: +0.81 (95% CI +0.49 to +1.13)",
+      "what": "B - A on clay",
+      "value": "+0.81",
+      "low": "+0.49",
+      "high": "+1.13",
+      "interval": "95% CI",
+      "unit": "t/ha"
+     },
+     "9002:1": {
+      "n": 2,
+      "text": "C - A within soil, t/ha: +0.04 (95% CI -0.15 to +0.23)",
+      "what": "C - A within soil",
+      "value": "+0.04",
+      "low": "-0.15",
+      "high": "+0.23",
+      "interval": "95% CI",
+      "unit": "t/ha"
+     }
+    },
+    "plots": {
+     "9001:1": {
+      "n": 1,
+      "caption": "Yield by regime and soil type",
+      "label": "1"
+     },
+     "9002:1": {
+      "n": 2,
+      "caption": "Yield of regime C and regime A by soil type",
+      "label": "2"
+     },
+     "9001:2": {
+      "n": 1,
+      "caption": "The gap resampled 2,000 times",
+      "label": "A1"
+     },
+     "9003:1": {
+      "n": 3,
+      "caption": "The gap season by season",
+      "label": "A2"
+     },
+     "9006:1": {
+      "n": 6,
+      "caption": "The gap by soil type",
+      "label": "A3"
+     }
+    },
+    "cites": {
+     "1": "9001",
+     "2": "9002",
+     "3": "9003",
+     "4": "9004",
+     "5": "9005",
+     "6": "9006"
+    },
+    "kept": {
+     "key": [
+      "9001",
+      "9002"
+     ],
+     "supporting": [
+      "9003",
+      "9006"
+     ]
+    },
+    "chains": 6,
+    "when": 1795950000,
+    "cost": 0.0412
+   }
+  }
+ },
+ "/synthesis/pick": {
+  "synthesis": {
+   "chains": [
+    {
+     "n": 1,
+     "id": "9001",
+     "question": "Does regime B raise yield over regime A once soil type is taken into account?",
+     "found": "Regime B gives more grain than A on the same soil",
+     "status": "answered",
+     "replay": "reproduced",
+     "short": "On the same soil, regime B gives 0.57 t/ha more grain than regime A, with a range from 0.38 to 0.76.",
+     "limits": "Six seasons on one site; rainfall was not held fixed.",
+     "numbers": [
+      {
+       "id": "9001:1",
+       "at": "1.1",
+       "text": "B - A within soil, t/ha: +0.57 (95% CI +0.38 to +0.76)",
+       "what": "B - A within soil",
+       "value": "+0.57",
+       "low": "+0.38",
+       "high": "+0.76",
+       "interval": "95% CI",
+       "unit": "t/ha"
+      },
+      {
+       "id": "9001:2",
+       "at": "1.2",
+       "text": "Plots compared, plots: +120",
+       "what": "Plots compared",
+       "value": "+120",
+       "low": null,
+       "high": null,
+       "interval": "",
+       "unit": "plots"
+      }
+     ],
+     "plots": [
+      {
+       "id": "9001:1",
+       "at": "1.1",
+       "caption": "Yield by regime and soil type"
+      },
+      {
+       "id": "9001:2",
+       "at": "1.2",
+       "caption": "The gap resampled 2,000 times"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "id": "9002",
+     "question": "And how does regime C compare with A on the same footing?",
+     "found": "Regime C is level with regime A",
+     "status": "answered",
+     "replay": "reproduced",
+     "short": "Within soil type, regime C and regime A give the same grain: the gap is 0.04 t/ha, and the range takes in zero.",
+     "limits": "",
+     "numbers": [
+      {
+       "id": "9002:1",
+       "at": "2.1",
+       "text": "C - A within soil, t/ha: +0.04 (95% CI -0.15 to +0.23)",
+       "what": "C - A within soil",
+       "value": "+0.04",
+       "low": "-0.15",
+       "high": "+0.23",
+       "interval": "95% CI",
+       "unit": "t/ha"
+      }
+     ],
+     "plots": [
+      {
+       "id": "9002:1",
+       "at": "2.1",
+       "caption": "Yield of regime C and regime A by soil type"
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "id": "9003",
+     "question": "Does the lead of regime B hold in each season?",
+     "found": "The lead holds in five of six seasons",
+     "status": "answered",
+     "replay": "reproduced",
+     "short": "Regime B is ahead in five of the six seasons; in the wet season the two are level.",
+     "limits": "",
+     "numbers": [
+      {
+       "id": "9003:1",
+       "at": "3.1",
+       "text": "Seasons with B above A, seasons: +5",
+       "what": "Seasons with B above A",
+       "value": "+5",
+       "low": null,
+       "high": null,
+       "interval": "",
+       "unit": "seasons"
+      }
+     ],
+     "plots": [
+      {
+       "id": "9003:1",
+       "at": "3.1",
+       "caption": "The gap season by season"
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "id": "9004",
+     "question": "How many plots stand behind the comparison?",
+     "found": "Forty plots for each regime",
+     "status": "answered",
+     "replay": "reproduced",
+     "short": "Each regime has forty plots, spread over the three soil types.",
+     "limits": "",
+     "numbers": [
+      {
+       "id": "9004:1",
+       "at": "4.1",
+       "text": "Plots per regime, plots: +40",
+       "what": "Plots per regime",
+       "value": "+40",
+       "low": null,
+       "high": null,
+       "interval": "",
+       "unit": "plots"
+      }
+     ],
+     "plots": []
+    },
+    {
+     "n": 5,
+     "id": "9005",
+     "question": "Walk through ten small checks of the data, one per turn.",
+     "found": "",
+     "status": "stopped",
+     "replay": "",
+     "short": "",
+     "limits": "",
+     "numbers": [],
+     "plots": []
+    },
+    {
+     "n": 6,
+     "id": "9006",
+     "question": "Keep the soil types apart.",
+     "found": "On clay the gap is widest",
+     "status": "answered",
+     "replay": "differed",
+     "short": "Taken soil by soil, the gap is widest on clay and smallest on sand.",
+     "limits": "",
+     "numbers": [
+      {
+       "id": "9006:1",
+       "at": "6.1",
+       "text": "B - A on clay, t/ha: +0.81 (95% CI +0.49 to +1.13)",
+       "what": "B - A on clay",
+       "value": "+0.81",
+       "low": "+0.49",
+       "high": "+1.13",
+       "interval": "95% CI",
+       "unit": "t/ha"
+      }
+     ],
+     "plots": [
+      {
+       "id": "9006:1",
+       "at": "6.1",
+       "caption": "The gap by soil type"
+      }
+     ]
+    }
+   ],
+   "picks": {
+    "chains": {
+     "9001": "key",
+     "9002": "key",
+     "9003": "supporting",
+     "9004": "out",
+     "9005": "out",
+     "9006": "supporting"
+    },
+    "numbers": [
+     "9001:1",
+     "9002:1",
+     "9003:1",
+     "9006:1"
+    ],
+    "plots": {
+     "9001:1": "key",
+     "9001:2": "supporting",
+     "9002:1": "key",
+     "9003:1": "supporting",
+     "9006:1": "supporting"
+    },
+    "off": []
+   },
+   "why": {
+    "9001": "It makes the comparison the thread asked for.",
+    "9002": "It answers the second question on the same footing.",
+    "9003": "It checks the lead season by season.",
+    "9004": "A count the other chains already give.",
+    "9005": "It stopped before a report.",
+    "9006": "It shows where the gap comes from."
+   }
+  }
+ },
+ "/synthesis/outline": {
+  "synthesis": {
+   "outline": {
+    "title": "Regime B gives more grain than A on the same soil; regime C does not",
+    "sections": [
+     {
+      "heading": "Regime B is ahead of A on the same soil",
+      "purpose": "The main comparison, and how sure it is.",
+      "chains": [
+       "9001",
+       "9003",
+       "9006"
+      ],
+      "numbers": [
+       "9001:1",
+       "9003:1",
+       "9006:1"
+      ],
+      "plots": [
+       "9001:1"
+      ]
+     },
+     {
+      "heading": "Regime C is level with A",
+      "purpose": "The second question, on the same footing.",
+      "chains": [
+       "9002"
+      ],
+      "numbers": [
+       "9002:1"
+      ],
+      "plots": [
+       "9002:1"
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

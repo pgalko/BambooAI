@@ -113,7 +113,8 @@ class BambooAI:
         # Storage: the notebook tree, one file per thread, under the user's storage.
         self.store = NotebookStore(self._user_storage())
         self.notebook = None
-        self._framed = set()             # the chains the Pathfinder talked in whose analysis has not run: their calls are not charged yet
+        self._unsettled = set()          # the chains whose calls are not charged yet: a brief the Pathfinder talked in whose analysis has not run, a synthesis not written
+        self._synthesising = {}          # of each thread whose synthesis is being made: the chain its calls are logged under, until it is written
         self._skip_saved = threading.Event()      # the person no longer waits for the saved analyses to be read (the Pathfinder's row, Skip)
         self._takes, self._takes_lock = [], threading.Lock()      # what was dictated and is not logged yet: with the next model call (dictate)
 
@@ -131,10 +132,14 @@ class BambooAI:
                 self._search = self._web_search
 
     # ------------------------------------------------------------------ seats
+    def _seats(self):
+        """The seats the configuration names."""
+        return {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+
     def _seat(self):
         """The analyst seat: 'Analyst' when the config has it, else the
         'Investigator' seat every existing config carries."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return 'Analyst' if 'Analyst' in agents else 'Investigator'
 
     def _model(self, seat, unknown=''):
@@ -167,28 +172,33 @@ class BambooAI:
     def _review_seat(self):
         """The seat a self-review turn runs on (2026-09-10): 'Reviewer' when the config carries one -
         a stronger model at the run's decision points - else the analyst seat itself."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return 'Reviewer' if 'Reviewer' in agents else self._seat()
 
     def _rewrite_seat(self):
         """The seat the plain-language rewrite runs on (2026-09-11), and the call that puts a run's steps into plain
         words (2026-11-28): 'Rewriter' when the config carries one - a fast, cheap model at low effort for a prose task
         whose numbers a guard checks - else the analyst seat."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return 'Rewriter' if 'Rewriter' in agents else self._seat()
 
     def _figures_seat(self):
         """The seat the figures request runs on (2026-10-11): 'Figures' when the config carries one - a one-shot code
         reply where long reasoning only costs (an effort-word model at xhigh spent its whole allowance thinking and
         sent nothing; the adapter has no budget to hold it) - else the analyst seat."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return 'Figures' if 'Figures' in agents else self._seat()
+
+    def _synthesis_seat(self):
+        """The seat a thread's synthesis is written on (analyst/synthesis.py): 'Synthesis' when the config carries one,
+        else the Rewriter's - prose over a given record, as the plain version is."""
+        return 'Synthesis' if 'Synthesis' in self._seats() else self._rewrite_seat()
 
     def _architect_seat(self):
         """The seat the Pathfinder runs on (docs/ARCHITECT_DESIGN.md, decision 28): 'Pathfinder' when the config carries
         one; 'Architect' - its name until 2.9 - where a config written before carries that; else the analyst seat.
         Whichever it is, its calls are logged as the Pathfinder's (_llm's `label`)."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         for seat in ('Pathfinder', 'Architect'):
             if seat in agents:
                 return seat
@@ -199,7 +209,7 @@ class BambooAI:
         'Memory Reader' when the config carries one, else the analyst's seat; its second model on 'Memory Pieces',
         else the 'Reader' seat - the fast model that reads the documents - else the analyst's. Either way the calls
         are logged under those two names (_llm's `label`)."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return ('Memory Reader' if 'Memory Reader' in agents else self._seat(),
                 'Memory Pieces' if 'Memory Pieces' in agents else 'Reader' if 'Reader' in agents else self._seat())
 
@@ -207,7 +217,7 @@ class BambooAI:
         """The seat Save as routine's one model call runs on (2026-10-10): 'Promoter' when the config carries one -
         its own model, effort and token allowance, since the reply is a JSON object of edits that a seat tuned for
         long reasoning can cut short - else the analyst seat."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return 'Promoter' if 'Promoter' in agents else self._seat()
 
     def _llm(self, system: str, user: str, review: bool = False, rewrite: bool = False, figures: bool = False, plain: bool = False, seat: str = None,
@@ -469,13 +479,13 @@ class BambooAI:
     def _reader_seat(self):
         """The seat a READ's reader call runs on (docs/DOCUMENTS_DESIGN.md): 'Reader' when the config
         carries one - a cheaper model for selection and faithful quotation - else the analyst seat."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return 'Reader' if 'Reader' in agents else self._seat()
 
     def _coder_seat(self):
         """The seat the coding pass runs on (docs/CONTEXT_DESIGN.md §6): 'Coder' when the config carries one, else
         the Reader's seat."""
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
+        agents = self._seats()
         return 'Coder' if 'Coder' in agents else self._reader_seat()
 
     def code_context(self, notes_path, progress=None, billing_chain_id=None, key_mark=None):
@@ -1367,16 +1377,14 @@ class BambooAI:
         the reason to show."""
         from analyst import architect, brief as briefs, draft, memory
         from analyst.notebook import has_data
-        self.kill_signal = False                     # a run stopped earlier leaves the signal set, and a call would not start
-        self._stop_event.clear()
+        self._ready(thread_id)
         self._skip_saved.clear()
-        self._on_thread(thread_id)
         run = self.notebook.runs.get(str(run_id))
         if run is None or run.status != "framing":
             return None
         seat = self._architect_seat()
         keep, self.chain_id = self.chain_id, (int(run_id) if str(run_id).isdigit() else run_id)      # the cost is counted by chain
-        self._framed.add(self.chain_id)
+        self._unsettled.add(self.chain_id)
         try:
             framing = architect.exchange(lambda system, user, **kw: self._llm(system, user, seat=seat, label="Pathfinder", **kw),
                                          self.notebook, run, text, data=self._data_description(), look=self._architect_look,
@@ -1408,16 +1416,14 @@ class BambooAI:
         A read that could not be made holds nothing up: the analysis can start."""
         from analyst import architect, brief as briefs, cold, draft, memory
         from analyst.notebook import has_data
-        self.kill_signal = False                     # a run stopped earlier leaves the signal set, and a call would not start
-        self._stop_event.clear()
+        self._ready(thread_id)
         self._skip_saved.clear()
-        self._on_thread(thread_id)
         run = self.notebook.runs.get(str(run_id))
         if run is None or run.status != "framing":
             return None
         seat, out = self._architect_seat(), {"clean": True}
         keep, self.chain_id = self.chain_id, (int(run_id) if str(run_id).isdigit() else run_id)      # the cost is counted by chain
-        self._framed.add(self.chain_id)
+        self._unsettled.add(self.chain_id)
         try:
             framing, out["clean"] = cold.ready(lambda system, user, **kw: self._llm(system, user, seat=seat, label="Pathfinder", **kw),
                                                lambda system, user, **kw: self._llm(system, user, seat=seat, label="Question check", **kw),
@@ -1588,9 +1594,7 @@ class BambooAI:
         and charged when it ends, as Save as routine's proposal is. `ask(llm, run)` makes the call and returns what is
         kept with the run. Returns (the run, that with the call's chain), or (None, None) when the run is not a
         finished analysis on the record; what `ask` raises is raised, the calls it made charged all the same."""
-        self.kill_signal = False                     # a run stopped earlier leaves the signal set, and a call would not start
-        self._stop_event.clear()
-        self._on_thread(thread_id)
+        self._ready(thread_id)
         run = self.notebook.runs.get(str(run_id))
         if run is None or run.status != "answered":
             return None, None
@@ -1598,12 +1602,17 @@ class BambooAI:
         try:
             made = ask(lambda system, user, **kw: self._llm(system, user, seat=seat, label=label, chain=chain, **kw), run)
         finally:
-            if chain in self.log_and_call_manager.token_summary:      # a chain no call was logged under has nothing to charge
-                try:
-                    self.log_and_call_manager.charge_for_completed_query(chain)
-                except Exception:                              # noqa: BLE001
-                    logger.warning("A call made beside an analysis (%s) was not charged", label, exc_info=True)
+            self._charge(chain, f"A call made beside an analysis ({label})")
         return run, {**made, "chain": chain}
+
+    def _charge(self, chain, what):
+        """The calls logged under `chain` charged now - once a chain (log_manager); a chain no call was logged under has
+        nothing to charge. `what`: the call, as the log names it where the charge fails."""
+        if chain in self.log_and_call_manager.token_summary:
+            try:
+                self.log_and_call_manager.charge_for_completed_query(chain)
+            except Exception:                                  # noqa: BLE001
+                logger.warning("%s was not charged", what, exc_info=True)
 
     def next_questions(self, thread_id, run_id, level):
         """One set of next questions for a finished analysis, at a level (analyst/next_questions.py): one call of the
@@ -1636,6 +1645,28 @@ class BambooAI:
         self.store.save(self.notebook)
         return run.explained
 
+    def synthesis(self, thread_id, work, settle=False):
+        """A step of a thread's synthesis (analyst/synthesis.py, web_app/synthesis_routes.py): `work(llm, nb, progress)`
+        reads the thread's record and makes the step's calls, on the Synthesis seat, logged as the Synthesis's under the
+        chain of the thread's synthesis - its own, no analysis' -, kept until the synthesis is written. `settle`: the step
+        is the writing, and the chain is charged then, the calls of the earlier steps with it: on the hosted edition a
+        synthesis is one query. One left unwritten is charged when the instance goes (cleanup). What `work` raises is
+        raised, the calls it made charged all the same. `progress(done, of)` tells the page how far the writing is.
+        Returns what `work` returns."""
+        self._ready(thread_id)
+        if str(thread_id) not in self._synthesising:
+            self._synthesising[str(thread_id)] = utils.next_chain_id()
+        seat, chain = self._synthesis_seat(), self._synthesising[str(thread_id)]
+        self._unsettled.add(chain)
+        try:
+            return work(lambda system, user, **kw: self._llm(system, user, seat=seat, label="Synthesis", chain=chain, **kw), self.notebook,
+                        lambda done, of: self.output_manager.output_queue.put(json.dumps({"type": "synthesis_progress", "done": done, "of": of})))
+        finally:
+            if settle:                                 # written, or tried: a synthesis written again is a query of its own
+                self._synthesising.pop(str(thread_id), None)
+                self._unsettled.discard(chain)
+                self._charge(chain, "The synthesis")
+
     def simplify(self, thread_id, run_id):
         """The report of a finished analysis in plain language, written when the person asks for it (analyst/session.py
         rewrite; until 2026-11-28 it was written at the end of every analysis): one call on the Rewriter's seat, under
@@ -1646,9 +1677,7 @@ class BambooAI:
         "card": what the pane's card of the call says - seat, model, elapsed, cost - and its chain}, or None when the
         run is not a finished analysis on the record."""
         from analyst import session as analyst_session
-        self.kill_signal = False                     # a run stopped earlier leaves the signal set, and a call would not start
-        self._stop_event.clear()
-        self._on_thread(thread_id)
+        self._ready(thread_id)
         run = self.notebook.runs.get(str(run_id))
         if run is None or run.status != "answered":
             return None
@@ -1677,6 +1706,13 @@ class BambooAI:
         if error:
             logger.warning("The Pathfinder's lookups did not run: %s", str(error).strip().splitlines()[-1][:300] if str(error).strip() else error)
         return lookup.read(out, len(lookups))
+
+    def _ready(self, thread_id):
+        """The instance ready for a call beside the analyses, on the thread: a run stopped earlier leaves the stop signal
+        set, and a call would not start."""
+        self.kill_signal = False
+        self._stop_event.clear()
+        self._on_thread(thread_id)
 
     def _on_thread(self, thread_id):
         """The instance on this thread: its record in hand; a kernel that held another thread's names is dropped."""
@@ -1845,7 +1881,7 @@ class BambooAI:
                     self.log_and_call_manager.charge_for_completed_query(self.chain_id)
             except Exception:                                  # noqa: BLE001
                 pass
-            self._framed.discard(self.chain_id)                # the Pathfinder's calls in this chain were charged with it
+            self._unsettled.discard(self.chain_id)             # the Pathfinder's calls in this chain were charged with it
             try:
                 _run = self.notebook.runs.get(str(self.chain_id)) if self.notebook else None
                 if _run is not None and not _run.data:
@@ -1912,12 +1948,12 @@ class BambooAI:
 
     def cleanup(self):
         self._drop_kernel()
-        for chain in list(self._framed):                       # briefs the Pathfinder talked in and no analysis followed: their calls are charged now
+        for chain in list(self._unsettled):                    # briefs the Pathfinder talked in and no analysis followed, syntheses not written: their calls are charged now
             try:
                 self.log_and_call_manager.charge_for_completed_query(chain)
             except Exception:                                  # noqa: BLE001
                 pass
-        self._framed.clear()
+        self._unsettled.clear()
         try:
             self.log_and_call_manager.consolidate_logs()
         except Exception:                                      # noqa: BLE001

@@ -11,7 +11,8 @@
 //      show(item, i)   what the drawer's foot says of the box under the pointer
 //      pick(item, i)   a box clicked
 //      tag(item, i)    a mark on a box's corner, where the map has one
-//  and has the way to the box in use lit while no box is under the pointer. The thread's own boxes are analyses: where
+//  and has the way to the box in use lit while no box is under the pointer. The Workflow map has a box of the thread's
+//  own besides, the synthesis's (synthesis.js, head()): at the top, joined to none. The thread's boxes are analyses: where
 //  one has branches its box says how many (`branches`), and a click brings the chain of it the box stands for on
 //  screen (BranchUI.open) - the drawer stays open, and follows.
 //
@@ -154,7 +155,10 @@ window.WorkflowGraph = (function () {
 
     // ── Layout ──────────────────────────────────────────────
 
-    function computeLayout(responses, of) {
+    // the box of the thread's own (render's `head`) stands in the drawing's first row: the others move down by it
+    var HEAD = -1, HEAD_ROW = 82, HEAD_WIDE = 210;
+
+    function computeLayout(responses, of, head) {
         var g = new dagre.graphlib.Graph();
         g.setGraph({
             rankdir: 'TB',
@@ -172,7 +176,6 @@ window.WorkflowGraph = (function () {
 
             g.setNode(String(index), {
                 label: label,
-                chainId: response.chain_id || 'N/A',
                 width: 190,
                 height: 52,
                 type: of ? 'normal' : getNodeType(response.queryText),      // another map's boxes are no chains: what one says makes it no fork
@@ -193,6 +196,10 @@ window.WorkflowGraph = (function () {
         });
 
         dagre.layout(g);
+        if (head) {
+            g.nodes().forEach(function (id) { g.node(id).y += HEAD_ROW; });
+            g.graph().height = (g.graph().height || 0) + HEAD_ROW;
+        }
         return g;
     }
 
@@ -205,7 +212,9 @@ window.WorkflowGraph = (function () {
 
     // ── Render ──────────────────────────────────────────────
 
-    function render(container, responses, activeIndex, of) {
+    // head: the box of the thread's own, on the Workflow map - {written, icon, sub, lit: {key, sup} - the boxes it lights,
+    // by their places -, panel: what the panel says of it (foot()), open()} - or none
+    function render(container, responses, activeIndex, of, head) {
         var tools = document.getElementById('mapDrawerTools');       // zoom and full screen stand in the drawer's head (2.9); a map with nothing on it has neither
         container.innerHTML = '';
         tools.innerHTML = '';
@@ -217,7 +226,7 @@ window.WorkflowGraph = (function () {
             return;
         }
 
-        var graph = computeLayout(responses, of);
+        var graph = computeLayout(responses, of, head);
         var info = graph.graph();
         var W = (info.width || 400) + 60;
         var H = (info.height || 300) + 60;
@@ -304,9 +313,10 @@ window.WorkflowGraph = (function () {
         // what a box is, in the drawer's panel: another map's own words, or the chain's; its button goes there - the map
         // gives it one where going there changes something
         var tell = function (i) {
-            if (of) of.show(responses[i], i); else updateDetailPane(i, responses[i], nodeContents, nodePlots, responses, activeIndex);
+            if (i === HEAD) foot(head.panel);
+            else if (of) of.show(responses[i], i); else updateDetailPane(i, responses[i], nodeContents, nodePlots, responses, activeIndex);
             var button = document.querySelector('#nodeTaskContent .wf-go');
-            if (button) button.addEventListener('click', function () { goTo(i); });
+            if (button) button.addEventListener('click', function () { if (i === HEAD) head.open(); else goTo(i); });
         };
         // a box's own place (until 0333, a click on the box): the chain comes on screen and the drawer stays open, so its
         // other maps are a click away (2.9); on another map, that map's own way there
@@ -323,7 +333,7 @@ window.WorkflowGraph = (function () {
         var pick = function (i) {
             picked = i;
             wrapper.querySelectorAll('.wf-node--picked').forEach(function (n) { n.classList.remove('wf-node--picked'); });
-            var box = wrapper.querySelector('.wf-node[data-index="' + i + '"]');
+            var box = wrapper.querySelector(i === HEAD ? '.wf-thread' : '.wf-node[data-index="' + i + '"]');
             if (box) box.classList.add('wf-node--picked');
             tell(i);
         };
@@ -351,7 +361,7 @@ window.WorkflowGraph = (function () {
 
             var chainSpan = document.createElement('span');
             chainSpan.className = 'wf-node-chain';
-            chainSpan.textContent = of ? of.sub(resp, idx) : 'Chain: ' + nd.chainId;
+            chainSpan.textContent = of ? of.sub(resp, idx) : 'chain ' + (idx + 1);      // as the top bar and a synthesis name it; its id is in the panel
             div.appendChild(chainSpan);
 
             // how the question was made (docs/ARCHITECT_DESIGN.md §2.9): framed with the Pathfinder, or a brief not yet run;
@@ -388,6 +398,21 @@ window.WorkflowGraph = (function () {
 
             wrapper.appendChild(div);
         });
+
+        // ── The thread's own box: at the top, joined to no box. The pointer on it lights the boxes it names, the panel says
+        // what it is; a click picks it, a double click - or the panel's button - opens it ──
+        if (head) {
+            var hb = document.createElement('div');
+            hb.className = 'wf-thread' + (head.written ? '' : ' wf-thread--none');      // a box as a chain's is, and none of the chains'
+            hb.style.left = Math.max(30, (info.width || 0) - 30 - HEAD_WIDE) + 'px';
+            hb.style.top = '30px'; hb.style.width = HEAD_WIDE + 'px'; hb.style.height = '52px';
+            hb.innerHTML = head.icon + '<span class="wf-thread-t"><span class="wf-node-label">' + esc(head.panel.title) + '</span><span class="wf-node-chain">' + esc(head.sub) + '</span></span>';
+            hb.addEventListener('mouseenter', function () { clearHighlight(wrapper); lightUp(wrapper, head.lit); tell(HEAD); });
+            hb.addEventListener('mouseleave', function () { clearHighlight(wrapper); atRest(); tell(picked); });
+            hb.addEventListener('click', function () { pick(HEAD); });
+            hb.addEventListener('dblclick', function () { head.open(); });
+            wrapper.appendChild(hb);
+        }
 
         container.appendChild(wrapper);
         atRest();
@@ -436,8 +461,21 @@ window.WorkflowGraph = (function () {
         }
     }
 
+    // the boxes the thread's own box names, lit - {key, sup}: their places - and the others dimmed
+    function lightUp(wrapper, lit) {
+        if (!lit) return;
+        wrapper.classList.add('wf-lit');
+        [['key', 'wf-node--key'], ['sup', 'wf-node--sup']].forEach(function (k) {
+            lit[k[0]].forEach(function (idx) {
+                var node = wrapper.querySelector('.wf-node[data-index="' + idx + '"]');
+                if (node) node.classList.add(k[1]);
+            });
+        });
+    }
+
     function clearHighlight(wrapper) {
-        wrapper.classList.remove('wf-path-active');
+        wrapper.classList.remove('wf-path-active', 'wf-lit');
+        wrapper.querySelectorAll('.wf-node--key, .wf-node--sup').forEach(function (n) { n.classList.remove('wf-node--key', 'wf-node--sup'); });
         wrapper.querySelectorAll('.wf-node--ancestor').forEach(function (n) { n.classList.remove('wf-node--ancestor'); });
         wrapper.querySelectorAll('.wf-edge--highlighted').forEach(function (e) {
             e.classList.remove('wf-edge--highlighted');

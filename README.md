@@ -42,6 +42,7 @@ The underlying principle is simple: AI-generated analysis should be open to the 
   - [The Pathfinder](#the-pathfinder)
   - [Dictation](#dictation)
   - [Branching](#branching)
+  - [Synthesis](#synthesis)
   - [Saved analyses as memory](#saved-analyses-as-memory)
   - [Routines](#routines)
 - [Configuration](#configuration)
@@ -334,6 +335,24 @@ Saving a thread keeps all its branches. An analysis can be branched only if it w
 and its data is loaded; routine runs and questions about a plot cannot. See
 [`docs/BRANCH_DESIGN.md`](docs/BRANCH_DESIGN.md).
 
+### Synthesis
+
+A thread of many chains can be put together into one document: what the exploration found, which chains it rests
+on, and how sure it is. Once two chains have ended, the Workflow map has a **Synthesis** box at its top. You choose
+what goes in; the model suggests and writes, and computes nothing. No plot is drawn again.
+
+1. **Pick.** Each chain is **Key**, **Supporting** or **Leave out**. The first time, one model call suggests the
+   marks and says why. Open a chain to choose its numbers and plots; a line of the thread can be left out whole.
+2. **Outline.** One call proposes a title and sections. Rename, reorder or remove them, and drag chains, numbers
+   and plots between them.
+3. **Write.** Each section is written from its own chains, then the opening and the limitations. Every number in
+   the text must be one you kept: a section with another is written again, and a number that stays is underlined.
+
+The document cites its chains (a click opens one), lists the numbers you kept, shows the plots you chose and
+exports to PDF. Writing it saves the thread, and the thread's card in **Saved workflows** gets a **Synthesis**
+button that opens the document to read. A thread has one synthesis; writing again replaces it, after asking. On
+the hosted service a synthesis counts as one query. See [`docs/SYNTHESIS_DESIGN.md`](docs/SYNTHESIS_DESIGN.md).
+
 ### Saved analyses as memory
 
 The analyses you save are the Pathfinder's memory. Deleting a saved workflow removes it.
@@ -416,6 +435,7 @@ defined in the template):
   {"agent": "Pathfinder",                "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "medium", "max_tokens": 16000, "temperature": 0}},
   {"agent": "Figures",                   "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
   {"agent": "Rewriter",                  "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
+  {"agent": "Synthesis",                 "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
   {"agent": "Reader",                    "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
   {"agent": "Memory Reader",             "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
   {"agent": "Memory Pieces",             "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
@@ -455,6 +475,7 @@ both names are still read. `Dictation` may be left out too: a config without it 
 | `Reviewer` | Periodic review in Adaptive mode. |
 | `Figures` | Plotly figures after the report; falls back to `Analyst` if absent. |
 | `Rewriter` | The code trace's steps in plain words, at the end of each analysis; the plain-language report version, on request. |
+| `Synthesis` | A thread's synthesis: the marks suggested, the outline and the document; see [Synthesis](#synthesis). Falls back to `Rewriter` if absent. |
 | `Reader` | Targeted document and context reads (`READ`). |
 | `Coder` | Codes Intervals.icu context against the codebook; falls back to `Reader`. |
 | `Promoter` | Extracts routine inputs; falls back to `Analyst`. |

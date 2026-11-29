@@ -133,7 +133,7 @@ gone = {
     "events for the page": [m for m in ("send_synthesis_image",) if hasattr(B.web_output_manager.WebOutputManager, m)],
     "files": [p for p in ("bambooai/synthesis_infographic.py", "bambooai/messages/prompts.py", "bambooai/messages/default_prompts.yaml") if os.path.exists(os.path.join(ROOT, p))],
     "packages": [p for p in tomllib.loads(read("pyproject.toml"))["tool"]["setuptools"]["packages"] if p == "bambooai.messages"],
-    "the web app's": [w for w in ("synthesis", "synthesisImage") if w in WEB],
+    "the web app's": [w for w in ("request.json.get('synthesis'", "synthesis=synthesis", "synthesisImage") if w in WEB],      # 0373's synthesis has routes of its own
     "seats": [p for p in ("web_app/LLM_CONFIG_template.json", "LLM_CONFIG_sample.json") if "Image Generator" in read(p)],
 }
 check("retired (0372): the legacy synthesis - the argument a run took for it, with the canned question it stood for; the infographic drawn from its report, with the module that "

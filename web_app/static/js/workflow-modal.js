@@ -340,6 +340,7 @@
             
             const chain = thread.chains[0];
             const card = createWorkflowCard(chain, thread.chains.length, true, thread.chains);
+            if (window.SynthesisUI) window.SynthesisUI.dressCard(card, thread);        // its synthesis, where it has one
             
             // If multiple chains, add the view chains button
             if (thread.chains.length > 1) {

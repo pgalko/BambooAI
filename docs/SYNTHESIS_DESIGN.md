@@ -1,0 +1,145 @@
+# The synthesis of a thread
+
+Built in 0373 (2026-11-29). It replaced the version 1 synthesis, which 0372 took out.
+
+A thread grows as the person asks: chains that establish something, chains that check or explain it, first tries,
+dead ends, branches. The synthesis puts the thread together into one document the person keeps: what the
+exploration found, which chains it rests on, and how sure it is. The person decides what goes in. The model
+suggests and writes; it computes nothing, and no plot is drawn again.
+
+Code: `analyst/synthesis.py` (the record, the four calls, the store), `analyst/synthesis.md` (the four calls'
+instructions), `web_app/synthesis_routes.py`, `bambooai/bambooai.py` (`synthesis`, `_synthesis_seat`),
+`web_app/static/js/synthesis.js` (the dialog, the map's box, the card's button), `workflowGraph.js` (the box),
+`pdf-export.js` (the print both use).
+
+## The three steps
+
+| Step | The person | The model |
+|---|---|---|
+| **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers and marks its plots; takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
+| **Outline** | renames, reorders, adds and removes sections; drags chains, numbers and plots between them | one call proposes the title and the sections, and what each uses |
+| **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations |
+
+Pick shows the thread as lines. A line follows each chain's first follow-up; any other follow-up starts a line of
+its own, named for the chain it goes on from ("From chain 4"). The lines stand in the order their first chains were
+asked. A chain is listed by its number on the Workflow map, as the map's box says it ("chain 4").
+
+The outline is kept while the marks stay as they were: back to Pick and on again, the person's changes are still
+there. Marks changed since the outline was made bring a new one.
+
+Every synthesis has an opening, a table of the key numbers, the sections, the limitations and open questions, and an
+appendix of the supporting plots that stand in no section. The outline shows these as fixed parts; the model plans
+none of them.
+
+## A chain, as the synthesis reads it
+
+From the run's record (`material()`): its question, what it found (the report's title), the report's first part, its
+limitations and next steps, how it ended (answered and how its replay went, stopped, failed, or ended on a question),
+its numbers and its plots. A brief not yet run, and a chain still running, are none of it.
+
+- **Numbers** are the RESULT records of its cells, less a line a later cell corrected and a line whose number was
+  typed into the call. Each keeps its parts - what it measures, the estimate, the range and what the range is, the
+  unit - for the page and the document's table.
+- **Plots** are as many as the report's Figures part names or the page holds, the larger; the captions come from the
+  Figures part. The plots themselves are the page's: the page sends those the document shows when it is written,
+  and they are kept with it.
+
+Ids: a chain is its run's id; a number or a plot is `<run>:<k>`, the k-th RESULT record or the k-th plot. A number
+and a plot can have the same id; the code keeps them apart by kind. The model reads them by the chain's number on the
+page, `4.2`, and its reply is read back to the ids. What the model names that is no chain's, number or plot is
+dropped.
+
+## The calls
+
+Four, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, else `medium`):
+
+- **suggest** reads the first question and every chain - its numbers and plots by id, how it ended - and replies with
+  a JSON object: every chain's mark and why (a line at most), the numbers kept, the plots' marks. A chain it does not
+  mark is left out.
+- **outline** reads the chains that go in, each with its mark, and only the numbers and plots chosen. It replies with
+  the title and two to six sections. The reply is held to the marks: a section without a chain that goes in is
+  dropped, a number or a plot stands in the first section that names it, eight sections at most.
+- **section** reads the title and every heading (this one marked), its chains, the numbers chosen (its own first) and
+  the figures that will stand after it, numbered. It writes two or three paragraphs and cites chains as `[chain 4]`.
+- **closing** reads the sections, the chains' own limitations and the numbers, and writes the opening (three to five
+  sentences, the answer first) and three to six points of limitations.
+
+A reply that cannot be read is asked for once more, told what was wrong; a second ends the step on the reason in
+words. **The numbers.** Every number in a section, the opening or the limitations must be one of the numbers kept
+(or in a kept plot's caption), as `report.numbers_missing` checks a report; a citation and a figure's number are no
+numbers. A text with another is written once more, told which; a number that stays is underlined on the page (the
+document's `flags`), with a hover that says it is not among the numbers kept. It is not printed in the PDF.
+
+Key plots stand after the first section that names them, numbered 1, 2, ... in order; the other plots kept are the
+appendix, A1, A2, ... The key numbers' table lists the numbers in the order the sections take them, then the rest
+kept.
+
+## The document and where it is kept
+
+`<storage>/<user>/syntheses/<thread>.json`: the marks, the reasons, the outline, the marks it was made for, and the
+document - title, opening, limitations, sections (heading, text, figures), the numbers' order and their parts, the
+plots' captions and labels, the chains by number for the citations, the chains it is written from by mark, how many
+chains the thread had, when, and what its calls cost. Beside it `<thread>.figures.json`, the plots the document
+shows as the page sent them: a Plotly figure as JSON text, or a PNG data address. At most 40 MB of plots in all.
+
+A thread has one synthesis. Writing one saves the thread whole to Saved workflows, as Save trajectory did. A thread
+that is not saved is discarded at the next sign-in, its synthesis with it (`web_app/cleanup.py`); a saved thread
+deleted, or its last chain, takes its synthesis along.
+
+## The routes
+
+| Route | What |
+|---|---|
+| `GET /synthesis/<thread>` | the record, `{}` where there is none |
+| `GET /synthesis/<thread>/figures` | the plots the document shows |
+| `POST /synthesis/pick` | the chains as the synthesis reads them and the marks: suggested the first time, or when asked again |
+| `POST /synthesis/outline` | the outline: made where there is none, the marks changed, or asked again |
+| `POST /synthesis/write` | the document; the stream says how far it is (`synthesis_progress`) |
+
+Each POST is a stream, as an analysis is, and ends on `{"synthesis": ...}` or `{"synthesis": {"error": ...}}`. The
+page lists the chains it shows (`{n, id, plots}`); the server reads them from the record.
+
+## Seat, chain and charge
+
+The calls run on the `Synthesis` seat where the configuration has one (the template has it in its four levels,
+with the Rewriter's model), else on the Rewriter's. They are logged as the Synthesis's under one chain of the
+synthesis's own, kept by the instance from its first call until the writing ends. The writing is a query - on the
+hosted edition one synthesis is one query - and the chain is charged then, the calls of the marks and the outline
+with it. The marks and the outline are authorised as a query is and not counted. A synthesis left unwritten is
+charged when the instance goes, as a brief with no analysis is. A writing that failed settles its chain too; the
+next synthesis starts a chain of its own. Usage lists the chain as "A thread's synthesis".
+
+Nothing else runs beside a step: the page holds a question, a set of next questions and a plain version while a step
+is made, and the dialog does not open while an analysis runs or another call beside the analyses is made. They
+share the instance's stream.
+
+## The page
+
+- **The Workflow map** has the thread's own box at its top, joined to no chain, once two chains have ended. It is
+  dashed until a synthesis is written ("not written yet"; its panel button Start), then says how many chains and the
+  day (Open). The pointer on it lights the chains it is written from: key ones solid, supporting ones dashed, the
+  others dimmed. Its panel names them and says how many plots and numbers it has. The box is the map's own, with the
+  chain boxes' look (`wf-thread`); it is no chain box. The page asks for the thread's record once; when it comes, the
+  drawer is drawn again only where it shows the Workflow map (`maps.js`, `follow(level)`). The map's foot and its two
+  buttons are gone.
+- **The dialog** covers the page past the rail and the top bar, as the code trace does. In the document a chain
+  cited is a chip; a click shuts the dialog and the drawer and brings that chain on screen. Change goes back to Pick.
+  A bar says how many chains were added since it was written.
+- **Saved workflows**: the card of a thread with a synthesis has a Synthesis button beside Routine. It opens the
+  document to read - no steps; Open the workflow, PDF -, the thread not loaded. A chain cited there opens the
+  workflow at that chain.
+- **PDF**: the export's own head, styles and print (`renderPdfHead`, `dressForPrint`, `printNode`), the figures on
+  the print layout, the citations as quiet chips.
+
+## Not done
+
+- Memory does not read a synthesis yet. A saved thread's chains are memory as before; the document is not.
+- The document's text is not edited by hand. The outline is the person's to change; the writing is the model's.
+- One thread at a time: no synthesis across threads.
+
+## Tests
+
+`tests/analyst/test_synthesis.py` (the record, the calls, the store), `test_synthesis.js` (the page module on the
+mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), `test_documents_app.py` (the
+cleanup); the stack walk writes a synthesis of a thread of four chains in a real browser, and the gallery has its
+states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_read`, `synthesis_map`).

@@ -63,7 +63,13 @@ check('the print styles carry the citation chips - a quiet pill, not interactive
   && pe.includes('#pdf-print-container .cite.web { color: #1f5f8b; border-color: #9cbfd8; background: #eef5fb !important; text-decoration: none; }')
   && pe.includes('layout: printLayout(plot.element.layout || {})') && pe.includes("imgData = await Plotly.toImage(plot.element, { format: 'png', width: 1000, height: 560, scale: 2 });") && pe.includes('dropBodyTitle(contentClone, headModel.title);'));
 check('the export: the head model builds the top section, the page title becomes the report\'s title for the print dialog and is restored after; the old 200-character cut is gone',
-  pe.includes("headerDiv.innerHTML = renderPdfHead(headModel);") && pe.includes("document.title = pdfFileTitle(headModel.title) || pageTitle;") && pe.includes("document.title = pageTitle;") && !pe.includes("substring(0, 200)") && !pe.includes("Generated: ${new Date().toLocaleString()}"));
+  pe.includes("headerDiv.innerHTML = renderPdfHead(headModel);") && pe.includes("await printNode(printContainer, headModel.title, button);") && pe.includes("document.title = pdfFileTitle(title) || pageTitle;")
+  && pe.includes("document.title = pageTitle;") && !pe.includes("substring(0, 200)") && !pe.includes("Generated: ${new Date().toLocaleString()}"));
+const syn = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'synthesis.js'), 'utf8');
+check('a synthesis prints as a report does (0373): the same head, the same styles put inline, the same print - one print for both, each once in the export',
+  pe.includes('dressForPrint(contentClone);') && syn.includes('dressForPrint(box);') && syn.includes('await printNode(box, doc.title, null);') && syn.includes('renderPdfHead({ kicker: WORDS.pdfKicker, title: doc.title,')
+  && (pe.match(/function dressForPrint\(/g) || []).length === 1 && (pe.match(/function printNode\(/g) || []).length === 1 && (pe.match(/window\.print\(\)/g) || []).length === 1
+  && pe.includes('#pdf-print-container .pdf-chart figcaption {'));
 const crSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'content-rendering.js'), 'utf8');
 const sjSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'simplify.js'), 'utf8');      // the plain version is drawn there (0366)
 check('the export prints the answer as its tab holds it, and since 0312 that holds nothing of what the report says against its brief - the part is cut where the answer is rendered, in both versions '

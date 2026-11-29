@@ -74,7 +74,7 @@ check('tabs.css and styles.css: no editor rules remain (CodeMirror, code-editor-
 check('shell.css: the send button is a small filled square at id-level specificity (the old #submitQuery rule no longer wins)', shell.includes('.left-panel #submitQuery { position: absolute; right: 8px; bottom: 8px;') && shell.includes('width: 24px; height: 24px; margin: 0; padding: 0; border-radius: 6px; border: none; background: var(--c-model)'));
 // ---- v46: the Workflow map as a drawer; 2.9: one drawer for the three maps, its head the switch between them (maps.js; tests/analyst/test_maps.js) ----
 const mroot = doc.createElement('div'); mroot.innerHTML = fragment('workflowMapModal');
-check('map drawer: every id the scripts address is in place (container, details, preview, the thread\'s save, the switch, the tools, the close)', ['workflowMapContainer', 'workflowDetailsPane', 'nodeTaskContent', 'nodePlotPreview', 'trajectoryButton', 'mapLevels', 'mapDrawerTools'].every(id => mroot.querySelector('#' + id)) && mroot.querySelector('.workflow-close') && mroot.querySelector('#workflowMapModal').className.includes('map-drawer'));
+check('map drawer: every id the scripts address is in place (container, details, preview, the switch, the tools, the close); the thread\'s buttons under the map are gone (0373: its synthesis is a box of the Workflow map)', ['workflowMapContainer', 'workflowDetailsPane', 'nodeTaskContent', 'nodePlotPreview', 'mapLevels', 'mapDrawerTools'].every(id => mroot.querySelector('#' + id)) && mroot.querySelector('.workflow-close') && mroot.querySelector('#workflowMapModal').className.includes('map-drawer') && !mroot.querySelector('.map-drawer-foot') && !html.includes('trajectoryButton'));
 check('rail: its own initialiser binds New workflow (handleNewConversation) - the maps\' button is the drawer\'s own (maps.js); the menu code is inert without the drawer', uc.includes('function initializeRail()') && uc.includes("railNewButton.addEventListener('click'") && uc.includes('handleNewConversation();') && uc.includes("if (!document.querySelector('.menu-popup')) return;"));
 const wg = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'workflowGraph.js'), 'utf8'); const wm = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'workflow-management.js'), 'utf8');
 const mhead = mroot.querySelector('.map-drawer-head');
@@ -111,15 +111,15 @@ const qp = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static',
 check('explore, retired: no answer is flagged for an Explore page and no level is sent with a query; the Answer tab is the answer; the code that made the cards and ran them is gone',
   !qp.includes('data.explore') && !qp.includes('branching_cv') && !core.includes('answerTabExplore') && !core.includes('answerTabInteractive') && !cr.includes('answerTabInteractive') && !cr.includes('InteractivePills')
   && !cr.includes('attachPillEventListeners') && cr.includes("tabName = 'Answer';") && !uc.includes('branchingSliderPopup'));
-// ---- 0372: the legacy synthesis, retired - the map's Synthesise button and what it asked for, the infographic, the v1 links of its report
+// ---- 0372: the legacy synthesis, retired - the map's Synthesise button and what it asked for, the infographic, the v1 links of its report. The synthesis of 0373 is
+// ---- another (synthesis.js): what is looked for is the old one's own names
 const pageJs = fs.readdirSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js')).filter(f => f.endsWith('.js')).map(f => [f, fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', f), 'utf8')]);
-const legacy = /synthes|infographic|synthfig_|figure-ref|chain-ref|transformChainIdReferences|attachChainRefListeners/i;
-const kept = "plain.replace(/^(Answer|Explore|Synthesis|Results)\\s*:\\s*/i, '');";      // the head an answer kept from before opens with, taken off its first sentence on the map
+const legacy = /infographic|synthfig_|figure-ref|chain-ref|transformChainIdReferences|attachChainRefListeners|requestSynthesis|synthesisImage|synthesis_image|updateSynthesisButtonState|answerTabSynthesis|wf-node--synthesis|workflow-preview-typed\.synthesis/i;
 check('the legacy synthesis, retired (0372): no script asks for it, draws its infographic or makes its links - [[id]] as [A1], a caption as a link to its plot, a plot called a figure - and the page has no button for it; '
   + 'the styles of what it drew went with it, the retired ones too',
-  pageJs.every(([f, t]) => !legacy.test(t.replace(kept, ''))) && !html.includes('synthesisButton') && !/synthesis|chain-ref|figure-ref/i.test(fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'css', '_retired.css'), 'utf8'))
-  && ['styles.css', 'dialogs.css'].every(f => !/synthesis/i.test(fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'css', f), 'utf8'))) && !/wf-node--synthesis/.test(shell),
-  pageJs.filter(([f, t]) => legacy.test(t.replace(kept, ''))).map(([f, t]) => f + ': ' + (t.match(new RegExp('.*' + legacy.source + '.*', 'i')) || [''])[0].trim().slice(0, 120)));
+  pageJs.every(([f, t]) => !legacy.test(t)) && !html.includes('synthesisButton') && !/synthesis|chain-ref|figure-ref/i.test(fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'css', '_retired.css'), 'utf8'))
+  && ['styles.css', 'dialogs.css', 'shell.css'].every(f => !legacy.test(fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'css', f), 'utf8'))),
+  pageJs.filter(([f, t]) => legacy.test(t)).map(([f, t]) => f + ': ' + (t.match(new RegExp('.*' + legacy.source + '.*', 'i')) || [''])[0].trim().slice(0, 120)));
 check('tabs.css: an Explore page kept from before still reads as cards (number, title, question), and what changed or ran a card is hidden',
   tabsCss.includes('#content-answer .interactive-pill {') && tabsCss.includes('#content-answer .pill-edit-input, #content-answer .pill-edit-btn, #content-answer .pill-icon { display: none !important; }')
   && tabsCss.includes('#content-answer .pill-content { display: block !important;') && tabsCss.includes('#content-answer > h3 { display: none; }'));

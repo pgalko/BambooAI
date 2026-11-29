@@ -1788,8 +1788,8 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
     check('the Workflow map, drawn by the drawing the conversation\'s map now shares (0316), is as it was: a box says its chain and how its question was made - and no longer has a way '
       + 'into the code trace (0330); a fork is a fork, with its badge; nothing is lit while the pointer is nowhere; under the pointer a box lights its way and the panel is the thread\'s own - '
       + 'the chain and its tags, the button that goes there, what it follows and what follows it, its id (0333)',
-      same(thread, { boxes: ['wf-node wf-node--normal wf-node--active wf-node--picked: A first questionChain: 11', 'wf-node wf-node--fork: User requested variationsChain: 12',
-                             'wf-node wf-node--normal wf-node--notrun: A briefChain: 13not run'], rest: 'wf-graph', forks: 'Fork', traces: 'false,false,false' })
+      same(thread, { boxes: ['wf-node wf-node--normal wf-node--active wf-node--picked: A first questionchain 1', 'wf-node wf-node--fork: User requested variationschain 2',
+                             'wf-node wf-node--normal wf-node--notrun: A briefchain 3not run'], rest: 'wf-graph', forks: 'Fork', traces: 'false,false,false' })
       && threadOver === 'Chain 3 [not run] > Go to chain 3 | A brief | Follows=chain 1 | Followed by=none | Id=13 / wf-graph wf-path-active / 1,3' && wrap() === 'wf-graph', [thread, threadOver, wrap()]);
 
     // the panel says everything (0330): a long question, on two lines, with what reads as markup in it, and a long first sentence of what the chain concluded
@@ -2007,18 +2007,18 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
     && engine('cold.py').includes('run.framing = steps.take({**framing, "turns": list(framing.get("turns") or []) + [turn], "read": done + [at]})')
     && engine('cold.py').includes('turn = {"who": "reader", "missing": missing, "v": at,'));
   check('the map of a conversation (0316; a level of the maps drawer, 0327), from the sources: the page has the drawer and the places in it the map writes to, its head the switch; the '
-    + 'button that stood beside the arrows is gone - a tab kept with one hides it - and the thread\'s buttons are out of the drawer while it holds the steps; the drawing is told what is the '
+    + 'button that stood beside the arrows is gone - a tab kept with one hides it - and the drawer has no buttons of the thread\'s (0373); the drawing is told what is the '
     + 'map\'s own in its last argument, and the Workflow map tells it nothing; a step gone to shuts the drawer, and a brief drawn again has the drawer follow; the words are plain ones; the '
     + 'module gives the level, go() and the steps, and nothing of 0308\'s use()',
-    ['id="workflowMapModal"', 'id="mapLevels"', 'id="workflowMapContainer"', 'id="nodeTaskContent"', 'id="nodePlotPreview"', 'map-drawer-foot'].every(t => html.includes(t)) && !html.includes('mapDrawerSub')
-    && wm.includes("WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex);")
-    && tabsCss.includes('#content-brief .ar-ver .ar-map { display: none; }') && tabsCss.includes('#content-brief .ar-ver button:disabled, #content-plan .br-ver button:disabled {') && shell.includes('#workflowMapModal:not([data-level="workflow"]) .map-drawer-foot { display: none; }')
+    ['id="workflowMapModal"', 'id="mapLevels"', 'id="workflowMapContainer"', 'id="nodeTaskContent"', 'id="nodePlotPreview"'].every(t => html.includes(t)) && !html.includes('mapDrawerSub') && !/map-drawer-foot/.test(html + shell)
+    && wm.includes("WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex, null,")
+    && tabsCss.includes('#content-brief .ar-ver .ar-map { display: none; }') && tabsCss.includes('#content-brief .ar-ver button:disabled, #content-plan .br-ver button:disabled {')
     && /#workflowMapModal:not\(\[data-level="workflow"\]\) \.wf-node-chain \{[^}]*white-space: nowrap;[^}]*font-family: var\(--font-ui\);/.test(shell)
     && !own.includes('data-ar="map"') && !own.includes('mapFollows') && !own.includes('openMap') && own.includes("pick: (item, i) => { window.MapsUI.shut(); stepTo(briefRoot(), all[i].k); }")
     && (own.match(/window\.MapsUI\.follow\(\);/g) || []).length === 2 && /window\.ArchitectUI = \{[^}]*\bmark, map, apply\b/.test(own)
-    && graph.includes('function render(container, responses, activeIndex, of) {') && graph.includes('if (of) { of.pick(responses[i], i); return; }')
+    && graph.includes('function render(container, responses, activeIndex, of, head) {') && graph.includes('if (of) { of.pick(responses[i], i); return; }')
     && graph.includes('if (of) of.show(responses[i], i); else updateDetailPane(i, responses[i], nodeContents, nodePlots, responses, activeIndex);')
-    && graph.includes('var picked = responses[activeIndex] ? activeIndex : responses.length - 1;') && graph.includes('        pick(picked);') && graph.includes("chainSpan.textContent = of ? of.sub(resp, idx) : 'Chain: ' + nd.chainId;")
+    && graph.includes('var picked = responses[activeIndex] ? activeIndex : responses.length - 1;') && graph.includes('        pick(picked);') && graph.includes("chainSpan.textContent = of ? of.sub(resp, idx) : 'chain ' + (idx + 1);")
     && ["mapOff: { none: n => 'Chain ' + n + ' was asked without the Pathfinder', old: n => 'Chain ' + n + \"'s brief was made before version 2.8.1\" },", "asked1: 'your question', byHand: 'You changed a line', checked: 'Question check', wentOn: 'The Pathfinder went on',",
         "info: { step: 'Step', follows: 'Follows', next: 'Followed by', replied: 'Pathfinder' }, onScreen: 'on screen', theStart: 'the start', none: 'none',", "goTo: k => 'Go to step ' + k, steps: n => n + ' steps',",
         "question: 'QUESTION', updated: 'updated', stepN: k => 'step ' + k, brief: 'BRIEF', inUse: k => 'step ' + k + ' in use',"].every(t => own.includes(t))

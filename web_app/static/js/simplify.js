@@ -114,7 +114,7 @@
         const entry = onScreen();
         if (asking) { say(WORDS.wait); return; }
         if (running()) { say(WORDS.busyRun); return; }
-        if (!entry || (window.NextQuestionsUI && window.NextQuestionsUI.holds()) || (window.ExplainUI && window.ExplainUI.holds())) return;
+        if (!entry || (window.NextQuestionsUI && window.NextQuestionsUI.holds()) || (window.ExplainUI && window.ExplainUI.holds()) || (window.SynthesisUI && window.SynthesisUI.holds())) return;
         let out = {};
         asking = entry;
         draw();

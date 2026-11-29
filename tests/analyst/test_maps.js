@@ -33,8 +33,8 @@ let runView = false; window.RoutinesUI = { inRunView: () => runView };
 require(path.join(__dirname, '..', '..', 'tools', 'fixtures', 'dagre_stub.js')); global.dagre = window.dagre;
 require(path.join(JS, 'stream-pane.js')); require(path.join(JS, 'workflowGraph.js')); require(path.join(JS, 'branch.js')); require(path.join(JS, 'maps.js'));
 const wmSrc = fs.readFileSync(path.join(JS, 'workflow-management.js'), 'utf8');
-global.updateTrajectoryButtonState = () => {}; global.WorkflowGraph = window.WorkflowGraph;
-global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\nfunction updateTrajectoryButtonState() {')) + '\nreturn workflowMap;')();
+global.WorkflowGraph = window.WorkflowGraph;
+global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\n//--------------------\n//  CONTENT EXTRACTORS')) + '\nreturn workflowMap;')();
 const w = window, M = window.MapsUI;
 w.BranchUI.initialize(); M.initialize();
 
@@ -190,6 +190,20 @@ check('a chain\'s box picked on the Workflow map shows it in the panel and goes 
   && same(ended, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis2']) && same(inRun, ['flex', 'workflow', 'Workflow3*']) && same(outOfRun, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis2'])
   && back === 'queryInput' && same(whileShut, [0, true, undefined, 'none', 'pathfinding']) && keeps === 'railMapButton', [picked, boxClicked, running, ended, inRun, outOfRun, back, whileShut, keeps]);
 
+// ---- news of one map - the thread's synthesis, which the Workflow map alone shows (0373) - draws that map alone
+show(three); rail.dispatch('click'); press('pathfinding');
+const render0 = WorkflowGraph.render, d0 = drawn.length; let renders = 0;
+WorkflowGraph.render = function () { renders++; return render0.apply(this, arguments); };
+M.follow('workflow'); const atSteps = [drawn.length - d0, renders];
+M.follow('pathfinding'); const atStepsOwn = [drawn.length - d0, renders];
+press('workflow'); const r0 = renders;
+M.follow('pathfinding'); const atFlow = renders - r0;
+M.follow('workflow'); const atFlowOwn = renders - r0;
+WorkflowGraph.render = render0; M.shut();
+check('news that one map alone shows - the thread\'s synthesis, on the Workflow map (0373) - draws the drawer again only where that map is in use: on another, nothing is drawn, '
+  + 'and a box under the pointer there stays lit',
+  same(atSteps, [0, 0]) && same(atStepsOwn, [1, 0]) && atFlow === 0 && atFlowOwn === 1, [atSteps, atStepsOwn, atFlow, atFlowOwn]);
+
 // ---- the page's hooks, from the sources
 const js = n => fs.readFileSync(path.join(JS, n), 'utf8'), css = n => fs.readFileSync(path.join(JS, '..', 'css', n), 'utf8');
 const own = js('maps.js'), uc = js('ui-controls.js'), wm = js('workflow-management.js'), graph = js('workflowGraph.js'), core = js('core.js'), rt = js('routines.js'), qp = js('query-processing.js'), shell = css('shell.css');
@@ -210,19 +224,18 @@ check('the drawer follows what is on screen: the page\'s hook for a chain on scr
   && (qp.match(/MapsUI/g) || []).length === 2 && (wm.match(/window\.MapsUI\.shut\(\);/g) || []).length === 2 && !graph.includes('MapsUI')
   && !/workflowMapModal'\)\.style\.display/.test(wm + graph) && graph.includes('return { render: render, foot: foot, row: row, toggleFullscreen: toggleFullscreen };') && !graph.includes('function rest(') && !graph.includes('function head('));
 check('the stylesheet: the head is one line - the switch, which takes the room left, then the tools; a level is a button of the head\'s size, the one in use lit as the mode control\'s is, '
-  + 'a greyed one faint under a pointer that says no; the chain\'s two levels are one control; the chain\'s name is the part that gives way; the thread\'s buttons show on the Workflow '
-  + 'map alone; the drawer holds the map and, on its right, the panel (0333; 560px wide until then), and no more than the window has',
+  + 'a greyed one faint under a pointer that says no; the chain\'s two levels are one control; the chain\'s name is the part that gives way; the drawer has no buttons of the '
+  + 'thread\'s (0373); the drawer holds the map and, on its right, the panel (0333; 560px wide until then), and no more than the window has',
   shell.includes('#workflowMapModal.map-drawer .workflow-modal-content { flex: 0 0 900px; width: 900px; max-width: calc(100vw - 46px);') && shell.includes('#workflowMapModal .map-levels { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }')
   && /#workflowMapModal \.map-level \{[^}]*flex-shrink: 0;[^}]*height: 26px;[^}]*font-size: var\(--fs-meta\);[^}]*white-space: nowrap;/.test(shell)
   && shell.includes('#workflowMapModal .map-level[aria-pressed="true"], #workflowMapModal .map-level[aria-pressed="true"] .n { background: var(--bg-tertiary); color: var(--c-model); }')
   && shell.includes('#workflowMapModal .map-level[aria-disabled="true"] { background: none; color: var(--text-quaternary); cursor: not-allowed; }')
   && /#workflowMapModal \.map-chain \{ min-width: 0; overflow: hidden; text-overflow: ellipsis;/.test(shell) && /#workflowMapModal \.map-of-chain \{[^}]*overflow: hidden;/.test(shell)
   && shell.includes('#workflowMapModal .map-of-chain .map-level + .map-level { border-left: 1px solid var(--border-color); }')
-  && shell.includes('#workflowMapModal:not([data-level="workflow"]) .map-drawer-foot { display: none; }') && !/map-drawer-(icon|name|sub)|#workflowMapModal\.(steps|turns)/.test(shell));
+  && !shell.includes('map-drawer-foot') && !/map-drawer-(icon|name|sub)|#workflowMapModal\.(steps|turns)/.test(shell));
 
 // ---- the drawer over the page, as a dialog (0329)
-// the page's own wiring of the drawer (workflow-management.js, from its source): the cross, the thread's buttons, the click on the drawer's own element
-global.saveTrajectory = () => {};
+// the page's own wiring of the drawer (workflow-management.js, from its source): the cross, the click on the drawer's own element
 new Function(wm.slice(wm.indexOf('function initializeWorkflowMap() {'), wm.indexOf('\n// The Workflow map - the first level')) + '\ninitializeWorkflowMap();')();
 const isOpen = () => drawer.style.display === 'flex';
 show(two); if (isOpen()) M.shut();

@@ -78,6 +78,14 @@ def _remove_documents(user_id, thread_id):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def _remove_syntheses(user_id, saved):
+    """The syntheses of the threads that are not saved go with them (analyst/synthesis.py): a synthesis written saved
+    its thread, so one left behind was made in a thread the person did not keep."""
+    from analyst.synthesis import SynthesisStore
+    store = SynthesisStore(get_user_path(user_id, 'storage'))
+    return sum(store.remove(t) for t in store.threads() if t not in saved)
+
+
 def _remove_drafts(user_id, thread_id):
     """The drafts of a thread's figures go with the thread (docs/ARCHITECT_DESIGN.md §2.20)."""
     folder = get_user_path(user_id, 'storage', 'drafts', str(thread_id))
@@ -187,9 +195,10 @@ def cleanup_threads_for_user(user_id, debug_mode=False):
                 except Exception as e:
                     logger.error(f"Failed to clean chains in {thread_id}: {str(e)}")
 
+    syntheses = _remove_syntheses(user_id, favorite_thread_ids)
     orphans = cleanup_orphan_documents(user_id)
     elapsed_time = time.time() - start_time
-    logger.info(f"Thread cleanup: {threads_deleted} deleted, {chains_cleaned} chains cleaned, {orphans} orphan documents folder(s) removed in {elapsed_time:.3f}s")
+    logger.info(f"Thread cleanup: {threads_deleted} deleted, {chains_cleaned} chains cleaned, {syntheses} synthesis(es) and {orphans} orphan documents folder(s) removed in {elapsed_time:.3f}s")
 
 
     # Clean up iframe figures

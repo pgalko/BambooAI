@@ -20,6 +20,8 @@ SELECT = ("activateTab('answer'); " + FINISHED + "const p = document.querySelect
 # what was asked about the analysis, as the server keeps it (tools/fixtures/explain.json): its passages marked, then a click on one.
 # The answers are Markdown: the stand-in for the library that renders it, whose address is not reached here
 MARKED = open(os.path.join(HERE, 'fixtures', 'marked_stub.js')).read()
+# the synthesis of a thread (2026-11-29, docs/SYNTHESIS_DESIGN.md): a thread of six chains and its synthesis (tools/fixtures/synthesis.js, synthesis.json)
+SYNTHESIS = open(os.path.join(HERE, 'fixtures', 'synthesis.js')).read()
 ASKED = (MARKED + "activateTab('%s'); " + FINISHED
          + "ExplainUI.restore(responses[currentResponseIndex]); setTimeout(() => document.querySelector('#content-%s .xp-mark').click(), 400);")
 # a plot of the analysis, drawn by the page's own function - a figure the library's stand-in draws - with what was asked about it
@@ -82,6 +84,11 @@ STATES = {
     'architect_saved': ARCHITECT + "galleryArchitect.saved();",        # what they hold: the analyses found, to read, and the one the brief builds on (§2.18)
     'next_questions': ARCHITECT + "galleryArchitect.next();",          # the panel of next questions in a finished analysis' closing card: the five ways to go, one with questions (§2.24)
     'next_shown': ARCHITECT + "galleryArchitect.next(true);",          # the questions of one way in the list's place, one of them run (§2.24)
+    'synthesis_pick': PLOTLY + SYNTHESIS + "gallerySynthesis.pick();",          # a thread's synthesis: Pick, the marks suggested, a chain opened - its numbers, its plots
+    'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses
+    'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the key numbers, the figures
+    'synthesis_read': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.reader();",      # the document from Saved workflows: read only, Open the workflow and PDF
+    'synthesis_map': DAGRE + SYNTHESIS + "gallerySynthesis.map(true);",         # the Workflow map: the thread's box, the pointer on it - the chains it is written from lit
 }
 
 def render_all(out, light=False):
@@ -93,6 +100,8 @@ def render_all(out, light=False):
     fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'explain.json'))))      # what was asked about the analysis on the page (2026-11-27), by the address the page asks
     fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'simplify.json'))))     # its report in plain language, as the server gives it when asked (2026-11-28)
     fixtures.update(trace_answer(ROOT))                                                   # its code trace, with its steps in plain words (2026-11-28)
+    fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'synthesis.json'))))    # the synthesis of a thread and the answers of its steps (2026-11-29)
+    fixtures['/get_threads']['threads'][1]['synthesis'] = {'when': 1795950000, 'title': 'Regime B gives more grain than A on the same soil'}      # ... a saved thread with one: its card's button
     usage_fx = os.path.join(HERE, 'fixtures', 'usage.json')                               # the usage dialog's answers (2026-10-31): a synthetic month, made on demand
     if not os.path.exists(usage_fx):
         import subprocess; subprocess.run([sys.executable, os.path.join(HERE, 'usage_fixture.py'), usage_fx], check=True, env=dict(os.environ, PYTHONPATH=os.path.join(ROOT, 'tools', 'stack', 'fakepkgs')))

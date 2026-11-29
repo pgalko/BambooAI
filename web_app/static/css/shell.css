@@ -338,12 +338,7 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 #workflowMapModal .wf-info-printed > b { color: var(--c-kernel); }      /* what a cell printed, in the colour of cells */
 #workflowMapModal .details-plot-preview img { max-width: 100%; border-radius: var(--r-1); border: 1px solid var(--border-color); }
 #workflowMapModal .plot-preview-message { font-size: var(--fs-small); color: var(--text-quaternary); }
-#workflowMapModal .map-drawer-foot { display: flex; align-items: center; padding: 10px 14px; margin: 0; border: none; border-top: 1px solid var(--border-color); background: none; }
-#workflowMapModal:not([data-level="workflow"]) .map-drawer-foot { display: none; }      /* the drawer on the Pathfinding map (architect.js) or the Analysis map (branch.js): the thread's buttons are not its own */
 #workflowMapModal:not([data-level="workflow"]) .wf-node-chain { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); }      /* ... and a box's second line is words - what the step changed, which turn it is: one line, in the page's type */
-#workflowMapModal .workflow-actions-container { display: flex; gap: 8px; width: 100%; }
-#workflowMapModal .workflow-actions-container .ui-btn { flex: 1; justify-content: center; }
-#workflowMapModal .workflow-actions-container .ui-btn:disabled { opacity: .4; cursor: default; }
 /* the graph: nodes are chains, edges the follow-ups; the chain on screen is highlighted, its ancestors traced */
 #workflowMapModal .wf-graph { position: relative; margin: 0 auto; transform-origin: top left; }
 #workflowMapModal .wf-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
@@ -352,8 +347,8 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 #workflowMapModal .wf-arrowhead { fill: var(--border-color); }
 #workflowMapModal .wf-arrowhead-hl { fill: var(--c-model); }
 #workflowMapModal .wf-edge-label { font-family: var(--font-ui); font-size: 10px; fill: var(--text-quaternary); }
-#workflowMapModal .wf-node { position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 10px; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-secondary); color: var(--text-secondary); cursor: pointer; z-index: 1; filter: none; transition: none; }
-#workflowMapModal .wf-node:hover { border-color: var(--text-tertiary); color: var(--text-primary); transform: none; filter: none; }
+#workflowMapModal .wf-node, #workflowMapModal .wf-thread { position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 6px 10px; box-sizing: border-box; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-secondary); color: var(--text-secondary); cursor: pointer; z-index: 1; filter: none; transition: none; }
+#workflowMapModal .wf-node:hover, #workflowMapModal .wf-thread:hover { border-color: var(--text-tertiary); color: var(--text-primary); transform: none; filter: none; }
 #workflowMapModal .wf-node-label { font-family: var(--font-ui); font-size: 12px; line-height: 1.3; color: var(--text-primary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #workflowMapModal .wf-node-chain { font-family: var(--font-mono); font-size: 10px; color: var(--text-tertiary); }
 #workflowMapModal .wf-node--active { border-color: var(--c-model); background: var(--accent-bg); box-shadow: 0 0 0 1px var(--c-model); }
@@ -363,6 +358,22 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 #workflowMapModal .wf-node--fork { border-style: dashed; border-color: var(--accent-replay); }
 #workflowMapModal .wf-node--fork .wf-node-chain { color: var(--c-lookup); }
 #workflowMapModal .wf-path-active .wf-node:not(.wf-node--ancestor):not(.wf-node--active) { opacity: .45; }
+/* the thread's own box, its synthesis (synthesis.js): at the top, joined to none, in the colour of the chains a synthesis cites -
+   dashed and grey until one is written. The pointer on it lights the boxes it names: key ones lit, the others it uses dashed,
+   the rest dimmed */
+#workflowMapModal .wf-thread { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; border-color: var(--chip-kernel-border); }
+#workflowMapModal .wf-thread > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--c-kernel); }
+#workflowMapModal .wf-thread-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; }
+#workflowMapModal .wf-thread .wf-node-chain { font-family: var(--font-ui); color: var(--c-kernel); }
+#workflowMapModal .wf-thread:hover { border-color: var(--c-kernel); }
+#workflowMapModal .wf-thread--none { border-style: dashed; border-color: var(--border-tertiary); }
+#workflowMapModal .wf-thread--none > svg, #workflowMapModal .wf-thread--none .wf-node-chain { color: var(--text-tertiary); }
+#workflowMapModal .wf-thread--none:hover { border-color: var(--text-tertiary); }
+#workflowMapModal .wf-lit .wf-node:not(.wf-node--key):not(.wf-node--sup) { opacity: .38; }
+#workflowMapModal .wf-lit .wf-edge { opacity: .3; }
+#workflowMapModal .wf-node.wf-node--key { border-color: var(--c-kernel); background: var(--accent-bg); box-shadow: 0 0 0 1px var(--c-kernel); }
+#workflowMapModal .wf-node.wf-node--sup { border-style: dashed; border-color: var(--c-kernel); box-shadow: none; }
+#workflowMapModal .wf-node--key .wf-node-chain, #workflowMapModal .wf-node--sup .wf-node-chain { color: var(--c-kernel); }
 /* how a box's question was made (docs/ARCHITECT_DESIGN.md §2.9, 2026-11-15): a tag on the box's top edge - Pathfinder, or a brief not yet run */
 #workflowMapModal .wf-node-made { position: absolute; top: -8px; right: 8px; padding: 0 6px; border: 1px solid var(--chip-model-border); border-radius: 8px; background: var(--bg-primary); font-family: var(--font-ui); font-size: 9.5px; line-height: 14px; color: var(--c-model); }
 #workflowMapModal .wf-node-branches { position: absolute; top: -8px; left: 8px; padding: 0 6px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-primary); font-family: var(--font-ui); font-size: 9.5px; line-height: 14px; color: var(--text-secondary); }      /* an analysis that went on more than one way: how many branches (branch.js) */

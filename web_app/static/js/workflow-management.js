@@ -530,17 +530,11 @@ function navigateResponses(direction) {
 function initializeWorkflowMap() {
     const workflowMapModal = document.getElementById('workflowMapModal');
     const closeBtn = workflowMapModal?.querySelector('.workflow-close');
-    const trajectoryButton = document.getElementById('trajectoryButton');
     
     if (closeBtn) {
         closeBtn.addEventListener('click', function() {
             window.MapsUI.shut();
         });
-    }
-    
-    // Trajectory button handler
-    if (trajectoryButton) {
-        trajectoryButton.addEventListener('click', saveTrajectory);
     }
     
     // a click on the dimmed page shuts the drawer, as it shuts a dialog (0329: the drawer's own element is the scrim)
@@ -556,7 +550,7 @@ function initializeWorkflowMap() {
 // The Workflow map - the first level of the maps drawer (maps.js): the thread's chains. A box to an analysis: a branch
 // is its analysis's, and the box shows the chain of it that was last on screen (branch.js). What the drawer asks: how
 // many chains; that in words, with how many branches their analyses have between them; and the drawing, with the
-// thread's own buttons under it
+// thread's own box above them - its synthesis (synthesis.js)
 function workflowMap() {
     var boxes = window.BranchUI ? window.BranchUI.items() : responses;
     var branches = boxes.reduce(function (sum, r) { return sum + (r.branches || 0); }, 0);
@@ -566,32 +560,10 @@ function workflowMap() {
         said: n ? n + ' chain' + (n === 1 ? '' : 's') + (branches ? ' · ' + branches + ' branch' + (branches === 1 ? '' : 'es') : '') : 'no chains yet',
         off: '',
         draw: function () {
-            updateTrajectoryButtonState();
-            WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex);
+            WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex, null,
+                                 window.SynthesisUI ? window.SynthesisUI.head(boxes) : null);
         }
     };
-}
-
-function updateTrajectoryButtonState() {
-    const trajectoryButton = document.getElementById('trajectoryButton');
-    if (!trajectoryButton) return;
-    
-    const shouldDisable = autoExploreRunning || responses.length < 2;
-    
-    trajectoryButton.disabled = shouldDisable;
-    
-    if (autoExploreRunning) {
-        trajectoryButton.title = 'Wait for exploration to complete';
-    } else if (responses.length < 2) {
-        trajectoryButton.title = 'Need at least one completed analysis to save';
-    } else {
-        trajectoryButton.title = 'Save the entire exploration trajectory to favorites';
-    }
-}
-
-function saveTrajectory() {
-    // every chain of the thread, in one click; the map stays open
-    if (typeof saveToFavourites === 'function') saveToFavourites('all');
 }
 
 //--------------------

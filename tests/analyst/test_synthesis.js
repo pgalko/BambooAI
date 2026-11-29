@@ -1,0 +1,308 @@
+// The synthesis of a thread on the page (web_app/static/js/synthesis.js; docs/SYNTHESIS_DESIGN.md): the Workflow map's
+// box for it, the dialog's three steps - Pick, Outline, the document - and the document read from Saved workflows.
+// The module driven on the mini DOM with a scripted server: what each step sends and what the person sees of what
+// comes back, the marks and the outline as the person changes them, the writing's progress, the replacement asked
+// before, the chains cited, the box's light on the map. Then the page's hooks, read from the source. The real thing, in
+// a real browser on the real page, is in tests/e2e/test_stack.py. An invented field trial.
+// Run: node tests/analyst/test_synthesis.js
+'use strict';
+const fs = require('fs'), path = require('path');
+const { makeDocument, fragment } = require(path.join(__dirname, 'minidom.js'));
+const web = path.join(__dirname, '..', '..', 'web_app');
+const js = f => fs.readFileSync(path.join(web, 'static', 'js', f), 'utf8');
+const results = []; const check = (n, c, d) => results.push([n, !!c, d]);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const doc = makeDocument(); global.document = doc;
+const calls = [], answers = {};
+// the scripted server: by the address asked, an answer - {json} for a plain answer, {lines} for a stream -, 'down', or a function of the body
+global.window = { authService: { fetch: async (url, opts) => {
+  const body = opts && opts.body ? JSON.parse(opts.body) : null; calls.push([url, body]);
+  let a = answers[Object.keys(answers).find(k => url === k)];
+  if (typeof a === 'function') a = await a(body);
+  if (a === 'down' || a === undefined) throw new Error('offline');
+  return { ok: true, status: 200, json: async () => a.json, text: async () => (a.lines || []).map(l => JSON.stringify(l)).join('\n') + '\n' }; } } };
+const toasts = []; global.showSystemMessage = t => toasts.push(t);
+global.responses = []; global.currentResponseIndex = 0; global.currentData = {}; global.queryRunning = false;
+global.markdownToHtml = text => String(text).split('\n\n').map(p => '<p>' + p + '</p>').join('');
+let single = false; global.isSingleEdition = () => single;
+const saved = []; global.saveToFavourites = (target, quiet) => saved.push([target, quiet]);
+const went = []; global.navigateToChainId = c => went.push(['chain', c]); global.loadThreadContent = (t, c) => went.push(['thread', t, c]);
+let follows = []; window.MapsUI = { follow: level => { follows.push(level); }, shut: () => went.push(['shut']) };
+window.WorkflowModal = { close: () => went.push(['library shut']) };
+window.WorkflowGraph = { row: (name, value) => '<div class="wf-info-row"><span>' + name + '</span><b>' + value + '</b></div>' };
+let others = false; window.NextQuestionsUI = { holds: () => others };
+// the stream reader the page shares (architect.js): a line at a time; how a chain's question was made, as the map's box says it: here, typed
+window.ArchitectUI = { readStream: async (r, each) => { (await r.text()).split('\n').filter(l => l.trim()).forEach(l => each(JSON.parse(l))); }, mark: () => '' };
+require(path.join(web, 'static', 'js', 'synthesis.js'));
+const S = window.SynthesisUI;
+const tick = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
+const $ = s => doc.querySelector(s), $$ = s => doc.querySelectorAll(s);
+const click = el => doc.querySelector('#synthesisModal').dispatch('click', el);
+// what an element says, its parts apart as a browser lays them out: the text of each element a word of its own
+const text = el => { const said = n => (n.nodeType === 3 ? n.data : n.children.map(said).join(' ')); return el ? said(el).replace(/\s+/g, ' ').trim() : null; };
+
+// ---- a thread of five chains on the page: a line of three, a chain from the first, a chain still running; its plots as its Plots tab holds them
+const fig = (title, ys) => JSON.stringify({ data: [{ type: 'bar', y: ys }], layout: { title: { text: title } } });
+const plotTab = figs => '<div id="content-plot" class="tab-content">' + figs.map(f => '<div class="plot-container"><div data-plotly-json="' + f.replace(/"/g, '&quot;') + '"></div></div>').join('') + '</div>';
+const CHAINS = [{ chain_id: 101, thread_id: 't1', parentChainId: null, queryText: 'Does regime B raise yield over A?', contentOutput: plotTab([fig('Yield by regime', [5, 6]), fig('The gap resampled', [1, 2])]) },
+                { chain_id: 102, thread_id: 't1', parentChainId: 101, queryText: 'And regime C?', contentOutput: plotTab([fig('Regime C', [5, 5])]) },
+                { chain_id: 103, thread_id: 't1', parentChainId: 102, queryText: 'Season by season?', contentOutput: '' },
+                { chain_id: 104, thread_id: 't1', parentChainId: 101, queryText: 'Keep the soil types apart.', contentOutput: '<div id="content-plot" class="tab-content"><div class="plot-container"><img class="plot-image" src="data:image/png;base64,AAAA"></div></div>' },
+                { chain_id: 105, thread_id: 't1', parentChainId: 103, queryText: 'Still running', status: 'running' }];
+CHAINS.forEach(c => responses.push(c));
+Object.assign(currentData, { thread_id: 't1', chain_id: 101 });
+const num = (n, rid, k, what, value, low, high) => ({ id: rid + ':' + k, at: n + '.' + k, text: what + ': ' + value + (low ? ' (95% CI ' + low + ' to ' + high + ')' : '') + ' t/ha', what, value, low: low || null, high: high || null, interval: low ? '95% CI' : '', unit: 't/ha' });
+const MAT = [{ n: 1, id: '101', question: 'Does regime B raise yield over A?', found: 'B gives more grain than A', status: 'answered', replay: 'reproduced', short: '', limits: '',
+               numbers: [num(1, '101', 1, 'B - A within soil', '+0.57', '+0.38', '+0.76'), num(1, '101', 2, 'Plots compared', '+120')], plots: [{ id: '101:1', at: '1.1', caption: 'Yield by regime' }, { id: '101:2', at: '1.2', caption: '' }] },
+             { n: 2, id: '102', question: 'And regime C?', found: 'C is level with A', status: 'answered', replay: 'differed', short: '', limits: '', numbers: [num(2, '102', 1, 'C - A within soil', '+0.04', '-0.15', '+0.23')],
+               plots: [{ id: '102:1', at: '2.1', caption: 'Regime C' }] },
+             { n: 3, id: '103', question: 'Season by season?', found: '', status: 'stopped', replay: '', short: '', limits: '', numbers: [], plots: [] },
+             { n: 4, id: '104', question: 'Keep the soil types apart.', found: 'Widest on clay', status: 'answered', replay: 'reproduced', short: '', limits: '', numbers: [], plots: [{ id: '104:1', at: '4.1', caption: 'The gap by soil' }] }];
+const PICKS = { chains: { 101: 'key', 102: 'supporting', 103: 'out', 104: 'supporting' }, numbers: ['101:1', '102:1'], plots: { '101:1': 'key', '101:2': 'supporting', '102:1': 'supporting', '104:1': 'supporting' }, off: [] };
+const WHY = { 101: 'It makes the comparison asked for.', 103: 'It stopped before a report.' };
+const OUTLINE = { title: 'B ahead of A; C level', sections: [{ heading: 'B is ahead of A', purpose: 'The main comparison.', chains: ['101', '102'], numbers: ['101:1'], plots: ['101:1'] },
+                                                         { heading: 'C is level with A', purpose: 'The second regime.', chains: ['102'], numbers: ['102:1'], plots: [] }] };
+const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than A [chain 1]. C is level with A [chain 2]. A third sentence.', limitations: ['Six seasons only [chain 1].'],
+              sections: [{ heading: 'B is ahead of A', text: 'B leads by +0.57 t/ha [chain 1] (Figure 1), not 0.61.', figures: ['101:1'] }, { heading: 'C is level with A', text: 'C is level [chains 2, 4].', figures: [] }],
+              numbers: ['101:1', '102:1'], appendix: ['101:2', '102:1'], flags: { 0: ['0.61'] },
+              facts: { '101:1': Object.assign({ n: 1 }, num(1, '101', 1, 'B - A within soil', '+0.57', '+0.38', '+0.76')), '102:1': Object.assign({ n: 2 }, num(2, '102', 1, 'C - A within soil', '+0.04', '-0.15', '+0.23')) },
+              plots: { '101:1': { n: 1, caption: 'Yield by regime', label: '1' }, '101:2': { n: 1, caption: '', label: 'A1' }, '102:1': { n: 2, caption: 'Regime C', label: 'A2' } },
+              cites: { 1: '101', 2: '102', 3: '103', 4: '104' }, kept: { key: ['101'], supporting: ['102', '104'] }, chains: 4, when: 1795950000, cost: 0.04 };
+
+(async () => {
+  // ---- the map's box: asked of the server once a thread; none until two chains have ended and while none is written
+  answers['/synthesis/t1'] = { json: { synthesis: {} } };
+  const first = S.head(CHAINS);
+  await tick();
+  const dashed = S.head(CHAINS), fewer = S.head(CHAINS.slice(0, 1).concat(CHAINS.slice(4)));
+  check('the map\'s box: the thread\'s synthesis is asked of the server once, and the drawer drawn again when it comes - where it shows the Workflow map alone -, meanwhile no box; none is '
+    + 'written, and two chains have ended: the box is dashed, it says so, and its panel says what a synthesis is, its button Start; with fewer than two chains ended, no box',
+    first === null && calls.filter(c => c[0] === '/synthesis/t1').length === 1 && same(follows, ['workflow']) && dashed && dashed.written === false && dashed.sub === 'not written yet'
+    && dashed.panel.title === 'Synthesis' && dashed.panel.go === 'Start' && /nothing is computed or drawn again/.test(dashed.panel.said) && /<svg/.test(dashed.icon) && fewer === null
+    && calls.filter(c => c[0] === '/synthesis/t1').length === 1, [first, dashed, fewer, calls]);
+
+  // ---- Start: Pick, the marks suggested at once
+  answers['/synthesis/pick'] = body => ({ lines: [{ text: 'a token' }, { synthesis: { chains: MAT, picks: JSON.parse(JSON.stringify(PICKS)), why: WHY } }] });
+  calls.length = 0;
+  dashed.open(); await tick();
+  const rows = () => $$('#synthesisModal .sy-chain').map(c => [c.getAttribute('data-chain'), text(c.querySelector('.no')), (c.querySelector('.sy-seg .on') || {}).textContent || '', c.className.split(' ')[1]]);
+  const lines = () => $$('#synthesisModal .sy-bh').map(b => text(b));
+  check('Start opens the dialog on Pick and asks for the marks at once: the chains that ended, each by its number on the map, the run its box stands for and how many plots the page holds of it - '
+    + 'a chain running is none -; nothing else is asked',
+    same(calls, [['/synthesis/pick', { thread_id: 't1', chains: [{ n: 1, id: '101', plots: 2 }, { n: 2, id: '102', plots: 1 }, { n: 3, id: '103', plots: 0 }, { n: 4, id: '104', plots: 1 }], again: false }]])
+    && $('#synthesisModal').style.display === 'flex' && $('#synthesisModal .sy-dlg').getAttribute('data-step') === 'pick', calls);
+  check('Pick: the thread\'s lines - the main line, then the line from a chain -, each with its tick and its tally; a chain\'s row its number, its question and what it found, why it was suggested, '
+    + 'its numbers and plots counted, how it ended, and its mark',
+    same(lines(), ['▾ Main line chains 1–3 1 key · 1 supporting · 1 left out', '▾ From chain 1 chain 4 1 supporting'])
+    && same(rows(), [['101', 'chain 1', 'Key', 'key'], ['102', 'chain 2', 'Supporting', 'supporting'], ['103', 'chain 3', 'Leave out', 'out'], ['104', 'chain 4', 'Supporting', 'supporting']])
+    && text($('#synthesisModal .sy-chain[data-chain="101"] .why')) === 'Suggested: It makes the comparison asked for.' && text($('#synthesisModal .sy-chain[data-chain="101"] .meta')) === '2 numbers · 2 plots reproduced'
+    && text($('#synthesisModal .sy-chain[data-chain="102"] .meta')) === '1 number · 1 plot differed' && text($('#synthesisModal .sy-chain[data-chain="103"] .meta')) === 'nothing recorded stopped'
+    && same($$('#synthesisModal .sy-tally span').map(text), ['1 key chains', '2 supporting', '1 left out', '2 numbers', '1 key plots', '3 supporting plots']), [lines(), rows(), $$('#synthesisModal .sy-tally span').map(text)]);
+  click($('#synthesisModal .sy-chain[data-chain="101"] .txt'));
+  const opened = { nums: $$('#synthesisModal .sy-chain[data-chain="101"] .sy-num').map(n => [n.querySelector('input').hasAttribute('checked'), text(n)]),
+                   plots: $$('#synthesisModal .sy-chain[data-chain="101"] .sy-plot').map(p => [text(p.querySelector('.cap')), (p.querySelector('.sy-seg .on') || {}).textContent]) };
+  click($('#synthesisModal .sy-chain[data-chain="103"] [data-mark="key"]'));
+  const keyed = rows()[2];
+  const box = $('#synthesisModal .sy-num input[data-id="101:2"]'); box.checked = true; $('#synthesisModal').dispatch('change', box);
+  click($('#synthesisModal .sy-plot [data-id="101:2"][data-mark="out"]'));
+  check('a chain opened shows its numbers - each its estimate, its range, its unit and what it is, ticked where it is in - and its plots, each with its caption and its mark; a mark changed, a '
+    + 'number ticked, a plot left out: the tallies follow',
+    same(opened.nums, [[true, '+0.57 (+0.38 to +0.76) t/ha B - A within soil'], [false, '+120 t/ha Plots compared']]) && same(opened.plots, [['Yield by regime', 'Key'], ['Plot 2', 'Supporting']])
+    && same(keyed, ['103', 'chain 3', 'Key', 'key']) && same(S.state.picks.numbers, ['101:1', '102:1', '101:2']) && S.state.picks.plots['101:2'] === 'out'
+    && same($$('#synthesisModal .sy-tally span').map(text), ['2 key chains', '2 supporting', '0 left out', '3 numbers', '1 key plots', '2 supporting plots']), [opened, keyed, S.state.picks, $$('#synthesisModal .sy-tally span').map(text)]);
+  click($('#synthesisModal .sy-chain[data-chain="103"] [data-mark="out"]'));
+  const tick4 = $('#synthesisModal .sy-bh input[data-id="104"]'); tick4.checked = false; $('#synthesisModal').dispatch('change', tick4);
+  check('a line taken out by its tick: its chains are out of the synthesis, whatever their marks - it says not included, and its rows are folded away; ticked again, they are back',
+    same(S.state.picks.off, ['104']) && lines()[1] === '▸ From chain 1 chain 4 not included' && !$('#synthesisModal .sy-chain[data-chain="104"]')
+    && same($$('#synthesisModal .sy-tally span').map(text).slice(0, 3), ['1 key chains', '1 supporting', '2 left out']), [S.state.picks.off, lines()]);
+  const again4 = $('#synthesisModal .sy-bh input[data-id="104"]'); again4.checked = true; $('#synthesisModal').dispatch('change', again4);
+
+  // ---- Next: the outline
+  answers['/synthesis/outline'] = () => ({ lines: [{ synthesis: { outline: JSON.parse(JSON.stringify(OUTLINE)) } }] });
+  calls.length = 0;
+  click($('#synthesisModal [data-act="next"]')); await tick();
+  const sent = calls[0] && calls[0][1];
+  const cards = () => $$('#synthesisModal .sy-sec').map(s => (s.classList.contains('fixed') ? '(' + text(s.querySelector('.h')) + ')' : text(s.querySelector('.h')) + ' | ' + text(s.querySelector('.items'))));
+  check('Next: the marks as the person left them go to the server, which makes the outline; the outline shows the title to change, the parts every synthesis has - dashed -, the sections - a '
+    + 'name and a purpose to change in place, what each uses as chips -, and what goes in and stands in no section',
+    calls.length === 1 && calls[0][0] === '/synthesis/outline' && same(sent.picks, S.state.picks) && sent.again === false && $('#synthesisModal .sy-title').getAttribute('value') === 'B ahead of A; C level'
+    && same(cards(), ['(Opening)', '(Key numbers)', '1 B is ahead of A | chain 1 × chain 2 × +0.57 B - A within soil × Yield by regime ×', '2 C is level with A | chain 2 × +0.04 C - A within soil ×',
+                      '(Limitations and open questions)', '(Appendix)']) && text($('#synthesisModal .sy-tray')) === 'Not in a section chain 4 × +120 Plots compared × Regime C × The gap by soil ×',
+    [cards(), text($('#synthesisModal .sy-tray'))]);
+  check('... the side says nothing is written yet, how to change the outline, and what the writing takes - on the hosted edition, one query',
+    text($('#synthesisModal .sy-side')).includes('About a minute. Counts as one query.') && text($('#synthesisModal .sy-side .ui-side-label')) === 'Nothing is written yet', text($('#synthesisModal .sy-side')));
+  const head = $('#synthesisModal .sy-sec[data-sec="0"] [data-edit="heading"]'); head.textContent = '  B is ahead\n of A, on every soil  ';
+  $('#synthesisModal').dispatch('focusout', head);
+  const title = $('#synthesisModal .sy-title'); title.value = 'B leads; C does not'; $('#synthesisModal').dispatch('focusout', title);
+  click($('#synthesisModal .sy-sec[data-sec="1"] [data-act="drop-item"][data-kind="n"]'));
+  const tray = text($('#synthesisModal .sy-tray'));
+  $('#synthesisModal').dispatch('dragstart', $('#synthesisModal .sy-tray [data-drag="ch"][data-id="104"]'));
+  $('#synthesisModal').dispatch('drop', $('#synthesisModal .sy-sec[data-sec="1"] .items'));
+  click($('#synthesisModal [data-act="add-sec"]'));
+  check('the outline changed in place: a name typed, the title typed, a chip taken out - it stands under Not in a section -, a chain dragged into a section, a section added; what the person '
+    + 'changed is kept as it is drawn again',
+    S.state.outline.title === 'B leads; C does not' && S.state.outline.sections[0].heading === 'B is ahead of A, on every soil' && same(S.state.outline.sections[1].numbers, [])
+    && tray.includes('+0.04 C - A within soil ×') && same(S.state.outline.sections[1].chains, ['102', '104']) && S.state.outline.sections.length === 3 && S.state.outline.sections[2].heading === 'New section'
+    && text($('#synthesisModal .sy-sec[data-sec="2"] .items')) === 'Drag a chain here: a section without one is not written.', [S.state.outline, tray]);
+  click($('#synthesisModal [data-act="drop-sec"][data-sec="2"]'));
+  click($('#synthesisModal [data-act="back"]')); calls.length = 0;
+  click($('#synthesisModal [data-act="next"]')); await tick();
+  check('back to Pick and on again with the marks as they were: the outline as the person left it, and no call', calls.length === 0 && S.state.step === 'outline' && S.state.outline.title === 'B leads; C does not', calls);
+
+  // ---- Write: a section at a time, then the document; the thread saved with it
+  let release;
+  answers['/synthesis/write'] = () => new Promise(r => { release = () => r({ lines: [{ type: 'synthesis_progress', done: 1, of: 3 }, { synthesis: { picks: PICKS, outline: OUTLINE, document: DOC } }] }); });
+  answers['/synthesis/t1/figures'] = { json: { figures: {} } };
+  calls.length = 0; follows = [];
+  click($('#synthesisModal [data-act="write"]')); await tick();
+  const w = calls[0][1];
+  const during = [text($('#synthesisModal .sy-working')), $('#synthesisModal [data-act="write"]').hasAttribute('disabled'), S.holds(), toasts.slice(-1)[0]];
+  check('Write sends the marks, the outline as the person left it and the plots the document can show - the key and supporting plots of the chains in it, as the page holds them: a figure, or a '
+    + 'picture -; while it is written the side says so and nothing starts beside it',
+    calls.length === 1 && calls[0][0] === '/synthesis/write' && same(w.outline, S.state.outline) && same(Object.keys(w.figures).sort(), ['101:1', '102:1', '104:1'])
+    && w.figures['101:1'].json === fig('Yield by regime', [5, 6]) && same(w.figures['104:1'], { png: 'data:image/png;base64,AAAA' }) && !('101:2' in w.figures)
+    && same(during, ['Writing section 1 of 2…', true, true, 'The synthesis is being made. Wait for it.']), [Object.keys(w.figures), during]);
+  release(); await tick();
+  check('the document shown when it comes: the thread is saved with it - every chain, quietly -, the Workflow map drawn again with its box, and the third step is the one on',
+    S.state.step === 'doc' && same(saved, [['all', true]]) && same(follows, ['workflow']) && same(S.records.t1.record.document, DOC) && text($('#synthesisModal .sy-steps .on')) === '3 Document' && !S.holds(),
+    [S.state.step, saved, follows, text($('#synthesisModal .sy-steps .on'))]);
+  const art = $('#synthesisModal .sy-doc');
+  check('the document: its title and what it is made of, the opening - each chain cited a chip -, the key numbers\' table, the sections numbered with their figures, a number not among those '
+    + 'kept marked, the limitations, the appendix; its contents on the left',
+    text(art.querySelector('h1')) === 'B ahead of A; C level' && /^Synthesis of 3 of the thread's 4 chains: 1 key, 2 supporting · written /.test(text(art.querySelector('.sy-by')))
+    && same(art.querySelectorAll('.sy-cite').map(c => c.getAttribute('data-n')), ['1', '2', '1', '2', '1', '1', '2', '4', '1', '1', '2'])
+    && same(art.querySelectorAll('h2').map(text), ['Key numbers', '1. B is ahead of A', '2. C is level with A', 'Limitations and open questions', 'Appendix: supporting plots'])
+    && same(art.querySelectorAll('.sy-numbers td').map(text), ['+0.57 (+0.38 to +0.76) t/ha', 'B - A within soil', 'chain 1', '+0.04 (-0.15 to +0.23) t/ha', 'C - A within soil', 'chain 2'])
+    && same(art.querySelectorAll('.sy-flag').map(text), ['0.61']) && art.querySelector('.sy-flag').getAttribute('title') === 'Not among the numbers you kept.'
+    && same(art.querySelectorAll('figcaption').map(text), ['Figure 1. Yield by regime chain 1', 'A1. Plot 2 chain 1', 'A2. Regime C chain 2'])
+    && same($$('#synthesisModal .sy-toc a').map(text), ['Opening', 'Key numbers', '1. B is ahead of A', '2. C is level with A', 'Limitations and open questions', 'Appendix: supporting plots']),
+    [text(art.querySelector('.sy-by')), art.querySelectorAll('.sy-cite').map(c => c.getAttribute('data-n')), art.querySelectorAll('figcaption').map(text)]);
+
+  // ---- the box written; a cite; the next Write asks first
+  const lit = S.head(CHAINS);
+  check('the map\'s box, written: how many chains and the day; the pointer on it lights the boxes it is written from - the key ones and the others apart, by their places -; the panel says its '
+    + 'title and the opening\'s first two sentences, without the chips, and the rows of what it holds; its button opens it',
+    lit.written === true && /^3 chains · /.test(lit.sub) && same(lit.lit, { key: [0], sup: [1, 3] }) && lit.panel.go === 'Open' && same(lit.panel.tags[0], ['3 chains', 'kernel'])
+    && lit.panel.said === 'B ahead of A; C level\n\nB gives more grain than A. C is level with A.'
+    && same(lit.panel.rows.match(/<span>[^<]*<\/span><b>[^<]*<\/b>/g).slice(0, 4), ['<span>Key</span><b>chain 1</b>', '<span>Supporting</span><b>chains 2 and 4</b>', '<span>Plots</span><b>1 in the text, 2 at the end</b>', '<span>Numbers</span><b>2</b>']),
+    lit);
+  // ---- the thBox on the map, drawn: at the top, joined to none; the chains moved down under it; the pointer on it lights the chains it names
+  const drawer = doc.createElement('div'); doc.body.appendChild(drawer);
+  drawer.innerHTML = fragment(fs.readFileSync(path.join(web, 'templates', 'index.html'), 'utf8'), 'workflowMapModal');
+  doc.createElementNS = (ns, tag) => doc.createElement(tag);
+  global.extractTaskFromResponse = r => ({ task: '', originalQuestion: r.queryText }); global.extractPlotDataFromResponse = () => null;
+  require(path.join(__dirname, '..', '..', 'tools', 'fixtures', 'dagre_stub.js')); global.dagre = window.dagre;
+  const realGraph = require(path.join(web, 'static', 'js', 'workflowGraph.js')) && window.WorkflowGraph;
+  const shown = CHAINS.slice(0, 4), openings = [];
+  realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, Object.assign({}, lit, { open: () => openings.push('open') }));
+  const wrap = doc.querySelector('#workflowMapContainer .wf-graph'), thBox = wrap.querySelector('.wf-thread'), chainBoxes = wrap.querySelectorAll('.wf-node');
+  const drawn = { cls: thBox.className, said: text(thBox), top: thBox.style.top, first: parseFloat(chainBoxes[0].style.top), chains: chainBoxes.length, joined: wrap.querySelectorAll('.wf-edge').length };
+  thBox.dispatch('mouseenter');
+  const over = { lit: wrap.className, key: chainBoxes.map((b, i) => (b.classList.contains('wf-node--key') ? i : -1)).filter(i => i >= 0), sup: chainBoxes.map((b, i) => (b.classList.contains('wf-node--sup') ? i : -1)).filter(i => i >= 0),
+                 panel: text(doc.getElementById('nodeTaskContent').querySelector('.wf-title')), go: text(doc.getElementById('nodeTaskContent').querySelector('.wf-go')) };
+  thBox.dispatch('mouseleave');
+  const after = [wrap.className, chainBoxes.filter(b => /wf-node--(key|sup)/.test(b.className)).length];
+  thBox.dispatch('click'); doc.getElementById('nodeTaskContent').querySelector('.wf-go').dispatch('click'); thBox.dispatch('dblclick');
+  check('the map draws the box: at the top, joined to no chain - no chain box of its own -, the chains moved down under it; the pointer on it lights the boxes it names, key and supporting '
+    + 'apart, and the panel says it with its button; the pointer gone, nothing is lit; a click picks it, and its button - or a double click - opens it',
+    drawn.cls === 'wf-thread' && drawn.said === 'Synthesis 3 chains · ' + lit.sub.split(' · ')[1] && drawn.top === '30px' && drawn.first >= 30 + 82 && drawn.chains === 4 && drawn.joined === 3
+    && over.lit === 'wf-graph wf-lit' && same(over.key, [0]) && same(over.sup, [1, 3]) && over.panel === 'Synthesis' && over.go === 'Open' && same(after, ['wf-graph', 0])
+    && thBox.classList.contains('wf-node--picked') && same(openings, ['open', 'open']), [drawn, over, after, openings]);
+  realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, null);
+  const none = doc.querySelector('#workflowMapContainer .wf-thread');
+  realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, dashed);
+  check('... a map given none has no thBox, and its chains stand from the top; one not written yet is dashed and says so', !none && doc.querySelector('#workflowMapContainer .wf-thread').className === 'wf-thread wf-thread--none'
+    && text(doc.querySelector('#workflowMapContainer .wf-thread')) === 'Synthesis not written yet', null);
+
+  calls.length = 0;
+  click($('#synthesisModal [data-act="change"]'));
+  const back = [S.state.step, rows().length];
+  click($('#synthesisModal [data-act="next"]')); await tick();
+  click($('#synthesisModal [data-act="write"]'));
+  const asked = [text($('#synthesisModal .sy-confirm')), $('#synthesisModal [data-act="write"]').hasAttribute('disabled'), calls.length];
+  click($('#synthesisModal [data-act="keep"]'));
+  check('a synthesis written: Change goes back to Pick with the marks, and on to the outline as it was, with no call; Write again first says it replaces the one written, and Keep it writes nothing',
+    same(back, ['pick', 4]) && /^This replaces the synthesis written on .+\. Replace Keep it$/.test(asked[0]) && asked[1] === true && asked[2] === 0 && !$('#synthesisModal .sy-confirm') && calls.length === 0, [back, asked]);
+  S.head(CHAINS).open(); await tick();
+  went.length = 0;
+  const onDoc = S.state.step;
+  click($('#synthesisModal .sy-cite[data-n="2"]'));
+  check('the map\'s box opens the document; a chain cited there, clicked: the dialog and the drawer shut, and that chain comes on screen', onDoc === 'doc' && same(went, [['shut'], ['chain', '102']])
+    && $('#synthesisModal').style.display === 'none', [onDoc, went]);
+
+  // ---- the library: the card's button, and the document read from it
+  const card = doc.createElement('div'); card.setAttribute('data-chain-id', '101'); card.innerHTML = '<div class="workflow-card-footer"><button class="workflow-card-routine"></button><button class="workflow-card-delete"></button></div>';
+  const bare = doc.createElement('div'); bare.innerHTML = card.innerHTML;
+  S.dressCard(card, { thread_id: 't1', synthesis: { when: 1795950000, title: 'B ahead of A; C level' } }); S.dressCard(card, { thread_id: 't1', synthesis: { when: 1 } }); S.dressCard(bare, { thread_id: 't2', synthesis: null });
+  check('Saved workflows: a thread\'s card has a Synthesis button beside Routine where the thread has one - once -, with the title as its hover; a thread without one has none',
+    same(card.querySelector('.workflow-card-footer').elements.map(e => e.className), ['workflow-card-routine', 'workflow-card-synthesis', 'workflow-card-delete'])
+    && card.querySelector('.workflow-card-synthesis').title === 'B ahead of A; C level' && text(card.querySelector('.workflow-card-synthesis')) === 'Synthesis' && !bare.querySelector('.workflow-card-synthesis'), card.innerHTML);
+  answers['/synthesis/t1'] = { json: { synthesis: { picks: PICKS, document: DOC } } }; calls.length = 0; went.length = 0;
+  card.querySelector('.workflow-card-synthesis').dispatch('click');
+  await tick();
+  check('its button opens the document to read, the thread not loaded: no steps, its two ways out - Open the workflow and PDF -, nothing to change',
+    same(calls.map(c => c[0]), ['/synthesis/t1', '/synthesis/t1/figures']) && S.state.mode === 'read' && !$('#synthesisModal .sy-steps') && !$('#synthesisModal [data-act="change"]')
+    && same($$('#synthesisModal .sy-out button').map(text), ['Open the workflow', 'PDF']) && text($('#synthesisModal .sy-head .sub')) === 'saved workflow · 4 chains' && went.length === 0, calls);
+  click($('#synthesisModal .sy-cite[data-n="4"]'));
+  check('... a chain cited there opens the workflow at that chain - the library shut -, and Open the workflow at the card\'s chain',
+    same(went, [['library shut'], ['thread', 't1', '104']]), went);
+  went.length = 0; card.querySelector('.workflow-card-synthesis').dispatch('click'); await tick();
+  click($('#synthesisModal [data-act="workflow"]'));
+  check('... Open the workflow opens it at the card\'s chain', same(went, [['library shut'], ['thread', 't1', '101']]), went);
+
+  // ---- nothing beside an analysis or another call; what fails is said
+  calls.length = 0; toasts.length = 0; queryRunning = true; delete S.records.t1;
+  answers['/synthesis/t1'] = { json: { synthesis: {} } };
+  S.head(CHAINS); await tick();
+  S.head(CHAINS).open(); await tick();
+  queryRunning = false; others = true; S.head(CHAINS).open(); await tick(); others = false;
+  check('the dialog does not open while an analysis runs, nor while another call beside the analyses is made: it says why, and nothing is asked',
+    same(toasts, ['An analysis is running. Wait for it to end, or stop it.']) && same(calls.map(c => c[0]), ['/synthesis/t1']) && $('#synthesisModal').style.display === 'none', [toasts, calls]);
+  answers['/synthesis/pick'] = () => ({ lines: [{ synthesis: { error: 'The suggestion could not be made: the model\'s reply could not be read (it marks no chain).' } }] });
+  S.head(CHAINS).open(); await tick();
+  const failedPick = text($('#synthesisModal .sy-error'));
+  answers['/synthesis/pick'] = 'down';
+  click($('#synthesisModal [data-act="suggest"]')); await tick();
+  check('a step that fails says why in the side, and the dialog stays; a server that cannot be reached says so',
+    failedPick === 'The suggestion could not be made: the model\'s reply could not be read (it marks no chain).' && text($('#synthesisModal .sy-error')) === 'Nothing came back: the server could not be reached.'
+    && $('#synthesisModal').style.display === 'flex' && !S.holds(), [failedPick, text($('#synthesisModal .sy-error'))]);
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
+  single = true;
+  check('Escape shuts the dialog; on the self-hosted edition the writing is no query, and the side does not say it counts', $('#synthesisModal').style.display === 'none'
+    && !S.build.outline.toString().includes('Counts as one query') && S.WORDS.query === ' Counts as one query.', null);
+
+  // ---- the lines of a thread
+  const L = S.lines([{ chain_id: 1, parentChainId: null }, { chain_id: 2, parentChainId: 1 }, { chain_id: 3, parentChainId: 2 }, { chain_id: 4, parentChainId: 1 }, { chain_id: 5, parentChainId: null },
+                     { chain_id: 6, parentChainId: 4 }, { chain_id: 7, parentChainId: 2 }, { chain_id: 8, parentChainId: 99 }]);
+  check('the lines of a thread: a line follows each chain\'s first follow-up; another follow-up starts a line of its own, named for the chain it goes on from; the lines in the order their first '
+    + 'chains were asked; a chain asked from no chain on the page starts a line from the start',
+    same(L.map(l => [l.name, l.ns]), [['Main line', [1, 2, 3]], ['From chain 1', [4, 6]], ['Also from the start', [5]], ['From chain 2', [7]], ['Also from the start', [8]]]), L.map(l => [l.name, l.ns]));
+
+  // ---- the page's hooks, from the source
+  const html = fs.readFileSync(path.join(web, 'templates', 'index.html'), 'utf8'), src = js('synthesis.js'), qp = js('query-processing.js'), nq = js('next-questions.js'), sp = js('simplify.js');
+  const wm = js('workflow-management.js'), wmo = js('workflow-modal.js'), wg = js('workflowGraph.js'), pe = js('pdf-export.js');
+  check('the page loads the module after dictation\'s; the Workflow map is given its box, a saved thread\'s card its button; nothing starts beside a synthesis being made - not a question, a set '
+    + 'of next questions, nor a plain version -; the map\'s own buttons are gone',
+    html.indexOf("js/synthesis.js') }}") > html.indexOf("js/dictation.js') }}") && html.indexOf("js/dictation.js') }}") > 0
+    && wm.includes("window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex, null,\n                                 window.SynthesisUI ? window.SynthesisUI.head(boxes) : null);")
+    && wmo.includes('if (window.SynthesisUI) window.SynthesisUI.dressCard(card, thread);') && qp.includes('if (window.SynthesisUI && window.SynthesisUI.holds()) return;')
+    && nq.includes('if (window.SynthesisUI && window.SynthesisUI.holds()) return Promise.resolve(false);') && sp.includes('(window.SynthesisUI && window.SynthesisUI.holds())')
+    && !html.includes('trajectoryButton') && !html.includes('map-drawer-foot') && !/saveTrajectory|updateTrajectoryButtonState/.test(wm), null);
+  check('the box is the map\'s own: drawn at the top, joined to none, with the icon the module gives it; the print is the export\'s - its head, its styles inline, its print', wg.includes('function render(container, responses, activeIndex, of, head) {')
+    && wg.includes("hb.className = 'wf-thread' + (head.written ? '' : ' wf-thread--none');") && wg.includes('hb.innerHTML = head.icon +')
+    && src.includes('dressForPrint(box);') && src.includes('await printNode(box, doc.title, null);') && src.includes('renderPdfHead({') && pe.includes('await printNode(printContainer, headModel.title, button);'), null);
+  const shellCss = fs.readFileSync(path.join(web, 'static', 'css', 'shell.css'), 'utf8'), dlgCss = fs.readFileSync(path.join(web, 'static', 'css', 'dialogs.css'), 'utf8');
+  check('the styles: the box has the chain boxes\' look, in the colour of the chains it cites, dashed and grey before it is written; the pointer on it dims the boxes it does not name; '
+    + 'the dialog lies over the page past the rail and the top bar; a card\'s button is in the box\'s colour',
+    shellCss.includes('#workflowMapModal .wf-node, #workflowMapModal .wf-thread { position: absolute;') && shellCss.includes('#workflowMapModal .wf-node:hover, #workflowMapModal .wf-thread:hover {')
+    && /#workflowMapModal \.wf-thread \{[^}]*border-color: var\(--chip-kernel-border\);/.test(shellCss) && /#workflowMapModal \.wf-thread--none \{[^}]*border-style: dashed;/.test(shellCss)
+    && shellCss.includes('#workflowMapModal .wf-lit .wf-node:not(.wf-node--key):not(.wf-node--sup) { opacity: .38; }') && /#workflowMapModal \.wf-node\.wf-node--sup \{[^}]*border-style: dashed;/.test(shellCss)
+    && /#synthesisModal \{[^}]*position: fixed; left: 46px; top: 40px;/.test(dlgCss) && dlgCss.includes('#workflowManagerModal .workflow-card-footer .workflow-card-synthesis { color: var(--c-kernel); border-color: var(--chip-kernel-border); }'), null);
+  const markup = [S.build.pick, S.build.outline, S.build.doc, S.build.head].map(f => f.toString()).join('\n');
+  const said = JSON.stringify(S.WORDS) + Object.values(S.WORDS).filter(v => typeof v === 'function').map(f => f(3, 4, 5, 6)).join(' ') + Object.values(S.WORDS.working).concat(Object.values(S.WORDS.box)).filter(v => typeof v === 'function').map(f => f(1, 3)).join(' ');
+  check('the module\'s markup has no inline handlers, and what it says is in one place, in plain words - no word of the code\'s',
+    !/\son[a-z]+=/.test(markup) && !/JSON|LLM|token|fingerprint|endpoint|payload|material|\bids?\b|\bruns?\b/i.test(said) && S.WORDS.marks.out === 'Leave out' && S.WORDS.next === 'Next: outline', said.match(/JSON|LLM|token|fingerprint|endpoint|payload|material|\bids?\b|\bruns?\b/gi));
+
+  let fails = 0; for (const [n, ok, d] of results) { console.log((ok ? '  ok   ' : '  FAIL ') + n + (ok ? '' : '  <- ' + JSON.stringify(d))); if (!ok) fails++; }
+  console.log(`\n${results.length - fails} passed, ${fails} failed`); process.exit(fails ? 1 : 0);
+})();

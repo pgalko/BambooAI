@@ -976,7 +976,7 @@ const fm = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static',
     && onPage[1].bookmark_type === 'individual' && onPage[0].bookmark_type === 'trajectory' && !onPage[2].bookmark_type, [server.urls, sent, said, onPage.map(r => r.bookmark_type)]);
   server.held = []; server.posted = []; server.urls = [];
   const whole = await save.saveToFavourites('all');
-  check('the whole thread (the map\'s Save trajectory): every chain of the thread is sent alongside, none of another thread, and not a brief that was never run; a chain picked before keeps its mark on the page; the page says so',
+  check('the whole thread (saved with its synthesis since 0373; the map\'s Save trajectory until then): every chain of the thread is sent alongside, none of another thread, and not a brief that was never run; a chain picked before keeps its mark on the page; the page says so',
     whole === true && server.posted.length === 1 && server.posted[0].trajectory.map(c => c.chain_id + ':' + c.bookmark_type).join(',') === 'c1:trajectory,c2:trajectory'
     && onPage[1].bookmark_type === 'individual' && !onPage[3].bookmark_type && said[1] === 'Saved the whole thread', [server.posted, said]);
   server.answer = { ok: false, status: 500, json: () => Promise.resolve({ error: 'disk full' }) };

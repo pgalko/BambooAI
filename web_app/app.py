@@ -52,6 +52,7 @@ from code_map_routes import code_map_bp
 from architect_routes import architect_bp
 from explain_routes import explain_bp
 from simplify_routes import simplify_bp
+from synthesis_routes import synthesis_bp
 from dictation_routes import dictation_bp
 
 # Logs
@@ -108,6 +109,7 @@ except ImportError:
     else:
         raise ImportError("Could not find bambooai package. Please either install via pip or ensure you're running from the correct directory in the cloned repository.")
 from analyst import memory                               # the saved analyses as one view (docs/ARCHITECT_DESIGN.md §3.5)
+from analyst.synthesis import SynthesisStore
 
 # Dynamic orchestration configuration
 APP_PORT = int(os.getenv('APP_PORT', 5001))
@@ -234,6 +236,7 @@ app.register_blueprint(code_map_bp)
 app.register_blueprint(architect_bp)
 app.register_blueprint(explain_bp)
 app.register_blueprint(simplify_bp)
+app.register_blueprint(synthesis_bp)
 app.register_blueprint(dictation_bp)
 
 # Initialize authentication
@@ -1439,6 +1442,7 @@ def get_threads():
             return jsonify({'threads': []}), 200
             
         threads_info = []
+        syntheses = SynthesisStore(user_path('storage'))
         # the routine versions born from each chain, for the cards' Routine button (2026-10-10)
         try:
             from analyst.routines import RoutineStore
@@ -1516,7 +1520,8 @@ def get_threads():
             threads_info.append({
                 'thread_id': thread_id,
                 'newest_timestamp': newest_timestamp,
-                'chains': thread_chains
+                'chains': thread_chains,
+                'synthesis': syntheses.written(thread_id)        # its synthesis - when written, its title -, or None: the card's button
             })
         
         # Sort threads by newest timestamp (newest first)
@@ -1665,6 +1670,7 @@ def delete_thread(thread_id):
         shutil.rmtree(thread_path)
         logger.info(f"Deleted entire thread directory: {thread_id} ({len(chain_ids)} chains)")
         documents.remove_thread(user_path('storage', 'documents', str(thread_id)))      # its documents too
+        SynthesisStore(user_path('storage')).remove(thread_id)                          # and its synthesis
         memory.refresh_soon(user_path('storage'))                     # it left memory with its files (memory.view); the kept view follows
         
         return jsonify({
@@ -1705,6 +1711,7 @@ def delete_chain(thread_id, chain_id):
         # If empty, remove the directory too
         if not remaining_files:
             os.rmdir(thread_dir)
+            SynthesisStore(user_path('storage')).remove(thread_id)                      # its synthesis goes with the thread
             logger.info(f"Removed empty thread directory: {thread_id}")
         memory.refresh_soon(user_path('storage'))
         

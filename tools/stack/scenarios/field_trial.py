@@ -400,6 +400,11 @@ SEARCH_REPLY = {
 NEXT_MISFIT = "The gap is not the same on every soil"        # the misfit the briefed report plants, from the gap by soil its cell printed
 EXPLAINED = "The words selected: {passage}. They stand {where}. Questions before this one: {before}."      # an explanation says back what its prompt gave it
 EXPLAINED_SEEN = " The plot's picture was in view."                                                         # ... and, of a plot, that its picture came with the prompt
+# the synthesis of a thread (analyst/synthesis.py): its four calls, by how their instructions begin
+SYNTHESIS_CALLS = ("You mark the chains", "You plan a synthesis", "You write one section", "You write the opening")
+SYNTHESIS_TITLE = "What the field trial found, chain by chain"
+SYNTHESIS_WHY = {"key": "It makes the comparison the thread asked for.", "supporting": "It looks at the comparison another way.",
+                 "out": "It ended without a report to build on."}
 NEXT_FROM = {"Did not fit": ("What did not fit", "What lies behind this: {t}?"),
              "Rests on": ("What it rests on", "Does the answer change without this: {t}?"),
              "Would change their mind": ("The other result", "How close did the result come to this: {t}?"),
@@ -454,6 +459,8 @@ class Scenario:
             return "", self.saved_pieces(user)
         if system.startswith("You are preparing an analysis so that it can be run again"):
             return "", self.promoter(user, system)
+        if system.startswith(SYNTHESIS_CALLS):
+            return "", self.synthesis(system, user)
         return "", "OK"
 
     # ------------------------------------------------------------ a passage explained (analyst/explain.py)
@@ -465,6 +472,50 @@ class Scenario:
         passage = (re.search(r"^PASSAGE:\n(.*?)\n\n(?:PICTURE: |ASKED:\n)", user, re.S | re.M) or [None, ""])[1]
         said = EXPLAINED.format(passage=" ".join(passage.split()), where=where, before=len(re.findall(r"^\[\d+\] Selected ", user, re.M)))
         return said + (EXPLAINED_SEEN if "[IMAGE ATTACHED]" in user else "")
+
+    # ------------------------------------------------------------ the synthesis of a thread (analyst/synthesis.py)
+    def synthesis(self, system, user):
+        """The four calls of a thread's synthesis, read off their prompts. The marks: the first chain that answered with
+        numbers is key, the other chains that answered supporting, the rest out (SYNTHESIS_WHY says why); every number of
+        the key and supporting chains, the key chain's first plot key and the other plots supporting. The outline: a
+        section for each key chain, with the supporting chains and their numbers in the first; the supporting plots in
+        none, so they go to the appendix. A section says what each of its chains asked - its digits left out, a chain
+        named only in its citation - and the first of its numbers as NUMBERS gives it, and refers to its figures. The opening is the first section's first
+        sentence; the limitations, a line for each chain that gave some, and one more."""
+        chains = []
+        for n, role, body in re.findall(r"^=== chain (\d+)(?: \((\w+)\))? ===\n(.*?)(?=^=== chain |\n\n[A-Z]+:\n|\Z)", user, re.S | re.M):
+            part = lambda key: re.findall(r"^- (\d+\.\d+): ", (re.search(r"^" + key + r":\n((?:- .*\n?)*)", body, re.M) or [None, ""])[1], re.M)
+            chains.append({"n": int(n), "role": role, "question": (re.search(r"^QUESTION: (.*)$", body, re.M) or [None, ""])[1],
+                           "ended": (re.search(r"^ENDED: (.*)$", body, re.M) or [None, ""])[1], "numbers": part("NUMBERS"), "plots": part("PLOTS"),
+                           "key": [a for a in re.findall(r"^- (\d+\.\d+): .*\[key\]$", body, re.M)]})
+        if system.startswith("You mark the chains"):
+            answered = [c for c in chains if c["ended"].startswith("answered")]
+            key = next((c["n"] for c in answered if c["numbers"]), None)
+            mark = lambda c: "key" if c["n"] == key else ("supporting" if c in answered else "out")
+            kept = [c for c in chains if mark(c) != "out"]
+            return json.dumps({"chains": {str(c["n"]): {"mark": mark(c), "why": SYNTHESIS_WHY[mark(c)]} for c in chains},
+                               "numbers": [a for c in kept for a in c["numbers"]],
+                               "plots": {a: ("key" if mark(c) == "key" and k == 0 else "supporting") for c in kept for k, a in enumerate(c["plots"])}})
+        if system.startswith("You plan a synthesis"):
+            keys, others = [c for c in chains if c["role"] == "key"], [c for c in chains if c["role"] != "key"]
+            return json.dumps({"title": SYNTHESIS_TITLE, "sections": [
+                {"heading": f"What chain {c['n']} found", "purpose": f"The finding of chain {c['n']}, and how sure it is.",
+                 "chains": [c["n"]] + ([o["n"] for o in others] if k == 0 else []),
+                 "numbers": c["numbers"] + ([a for o in others for a in o["numbers"]] if k == 0 else []), "plots": c["key"]} for k, c in enumerate(keys)]})
+        if system.startswith("You write one section"):
+            mine = user.split("\n\nNUMBERS:\n", 1)[1].split("\nOther numbers chosen:", 1)[0].split("\n\nFIGURES:", 1)[0]
+            first = re.search(r"^- (.*) \(chain (\d+)\)$", mine, re.M)
+            figures = re.findall(r"^- Figure (A?\d+): ", user.split("\n\nFIGURES:\n", 1)[1], re.M)
+            asked = " ".join(f"Asked: {' '.join(re.sub(r'[0-9][0-9.,%]*', '', c['question']).split()).rstrip('?.')} [chain {c['n']}]." for c in chains)
+            found = f"\n\nIt found this: {first.group(1)} [chain {first.group(2)}]." if first else ""
+            return asked + found + "".join(f" (Figure {f})" for f in figures)
+        if system.startswith("You write the opening"):
+            sections = user.split("\n\nSECTIONS:\n\n", 1)[1].split("\n\nLIMITS:\n", 1)[0]
+            opening = re.split(r"(?<=\.)\s", sections.split("\n", 1)[1], maxsplit=1)[0]
+            limited = re.findall(r"^=== chain (\d+) ===$", user.split("\n\nLIMITS:\n", 1)[1], re.M)
+            points = [f"A chain names limits of its own; they stand as it wrote them [chain {n}]." for n in limited]
+            return "OPENING:\n" + opening + "\n\nLIMITATIONS:\n" + "\n".join(f"- {p}" for p in points + ["The synthesis computes nothing: every number in it is a chain's own."])
+        return "OK"
 
     # ------------------------------------------------------------ the question's check (docs/ARCHITECT_DESIGN.md §2.22)
     def cold(self, user):
