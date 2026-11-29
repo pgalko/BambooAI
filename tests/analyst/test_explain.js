@@ -64,9 +64,9 @@ const cr = js('content-rendering.js'), fn = name => cr.match(new RegExp('\\nfunc
 const lib = {}; new Function('window', fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'fixtures', 'marked_stub.js'), 'utf8'))(lib);
 global.protectLatexDelimiters = new Function(fn('protectLatexDelimiters') + '; return protectLatexDelimiters;')();
 global.markdownToHtml = new Function('marked', fn('protectLatexDelimiters') + fn('restoreLatexDelimiters') + fn('markdownToHtml') + '; return markdownToHtml;')(lib.marked);
-check('content-rendering.js markdownToHtml: Markdown as the page\'s HTML, what stands between LaTeX delimiters kept from the parser; what is done to the HTML is done before the formulas are put back',
+check('content-rendering.js markdownToHtml: Markdown as the page\'s HTML, what stands between LaTeX delimiters kept from the parser',
   markdownToHtml('The **mean** \\(\\bar{x}_{**}\\) of `yield`.') === '<p>The <strong>mean</strong> \\(\\bar{x}_{**}\\) of <code>yield</code>.</p>'
-  && markdownToHtml('a \\(x_1\\) b', h => h.toUpperCase()) === '<P>A \\(x_1\\) B</P>', [markdownToHtml('The **mean** \\(\\bar{x}_{**}\\) of `yield`.'), markdownToHtml('a \\(x_1\\) b', h => h.toUpperCase())]);
+  && markdownToHtml('a \\(x_1\\) b') === '<p>a \\(x_1\\) b</p>', [markdownToHtml('The **mean** \\(\\bar{x}_{**}\\) of `yield`.'), markdownToHtml('a \\(x_1\\) b')]);
 
 // ---- the page, as far as the module reaches: the tabs of a finished analysis, each with its text as content-rendering.js draws it
 const REPORT = '<h1>Yield under the three watering regimes</h1>\n<p>Regime B gave the highest yield. On sand the two <strong>cannot be told</strong> apart.</p>\n'
@@ -534,7 +534,7 @@ async function asked(where, question, answer) {
   const guards = fs.readdirSync(path.join(web, 'static', 'js')).filter(f => f.endsWith('.js')).map(f => [f, (js(f).match(/protectLatexDelimiters\(/g) || []).length]).filter(g => g[1]);
   check('Markdown with formulas is turned into the page\'s HTML in one place - the formulas are kept from the parser once: the Answer, its plain version and a note\'s answer all go through it. The same '
     + 'function tells this module a text that still holds a formula\'s source',
-    same(guards, [['content-rendering.js', 2], ['explain.js', 1]]) && cr.includes('let finalContent = markdownToHtml(data, transformChainIdReferences);') && js('simplify.js').includes('let html = markdownToHtml(text);')
+    same(guards, [['content-rendering.js', 2], ['explain.js', 1]]) && cr.includes('let finalContent = markdownToHtml(data);') && js('simplify.js').includes('let html = markdownToHtml(text);')
     && js('explain.js').includes('markdownToHtml(x.answer)'), guards);
   check('tabs.css: a marked passage is underlined and tinted, and takes a click; a note is set off from the text it stands in - in the code it reads as text, not as code; the answer being written ends on a cursor',
     /#contentOutput \.xp-mark \{[^}]*border-bottom: 1px dashed var\(--c-model\);[^}]*background: var\(--accent-bg-hover\);[^}]*cursor: pointer; \}/.test(tabsCss)

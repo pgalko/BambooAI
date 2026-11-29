@@ -142,9 +142,10 @@ check("the run that stopped to ask is a step of the run that answered it, with w
 check("a branch beside a saved run is nowhere in the view: not a run, not a step, none of its words", "100/104" not in by and "100/104" not in v["steps"] and "turbo" not in json.dumps(v).lower())
 check("a parent that is not on record: the path stops there and the run says its chain is broken; a whole chain says nothing",
       by["300/303"]["path"] == [] and by["300/303"].get("broken") is True and all("broken" not in by[i] for i in by if i != "300/303"), by["300/303"])
-check("a synthesis is memory, marked as one, and its question - the app's request, not the person's - is left empty",
+check("a synthesis of a thread saved before 0372 is memory, marked as one, and its question - the request the Synthesise button made, not the person's - is left empty; "
+      "the app makes that request no more",
       (by["300/302"]["kind"], by["300/302"]["question"], by["300/302"]["title"]) == ("synthesis", "", "Sleep and load together explain the drift")
-      and memory.SYNTHESIS in open(os.path.join(ROOT, "bambooai", "bambooai.py"), encoding="utf-8").read(), by["300/302"])
+      and memory.SYNTHESIS not in open(os.path.join(ROOT, "bambooai", "bambooai.py"), encoding="utf-8").read(), by["300/302"])
 
 # ---- how it is kept ----
 kept_path = os.path.join(S, "memory", "view.json")

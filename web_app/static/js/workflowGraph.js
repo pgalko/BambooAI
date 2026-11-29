@@ -46,7 +46,6 @@ window.WorkflowGraph = (function () {
     function getNodeType(queryText) {
         var qt = (queryText || '').toLowerCase();
         if (qt.includes('user requested variations')) return 'fork';
-        if (qt.includes('synthesis of exploration')) return 'synthesis';
         return 'normal';
     }
 
@@ -456,7 +455,7 @@ window.WorkflowGraph = (function () {
         var parentIdx = response.parentChainId ? responses.findIndex(function (r) { return r.chain_id === response.parentChainId; }) : -1;
         var after = responses.map(function (r, i) { return r.parentChainId && r.parentChainId === response.chain_id ? i : -1; }).filter(function (i) { return i >= 0; });
         var plain = String(response.technicalAnswer || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        plain = plain.replace(/^(Answer|Explore|Synthesis|Results)\s*:\s*/i, '');
+        plain = plain.replace(/^(Answer|Explore|Synthesis|Results)\s*:\s*/i, '');      // the head of an answer kept from before 2.8, or 0372
         var m = plain.match(/^(.{20,}?[.!?])(\s|$)/);            // its first sentence, whole (0330: it was cut at 240 characters)
         var conclusion = m ? m[1] : plain;
         var made = window.ArchitectUI ? window.ArchitectUI.mark(response) : '';

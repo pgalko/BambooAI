@@ -20,7 +20,7 @@ No production file changes. What is replaced, in this process only, before app.p
     behind the app's own client code (env SUPABASE_* point at it). Stripe stays unconfigured. The orchestrator is the fake at --orchestrator-port; the executor behind it is real.
 
 Environment the app reads (same names as /etc/bambooai/*.env on the box): AUTH_MODE, AUTH0_*,
-FLASK_SECRET, ORCHESTRATOR_API_URL, EXECUTION_MODE=api, SYNTHESIS_INFOGRAPHIC.
+FLASK_SECRET, ORCHESTRATOR_API_URL, EXECUTION_MODE=api.
 The working directory holds LLM_CONFIG_template.json, config/, storage/, logs/, temp/ - the
 app's cwd-relative layout, as under gunicorn on the box.
 """
@@ -84,7 +84,6 @@ def main():
         "OPENROUTER_API_KEY": "stack-search-key",      # search is on where its seat's provider has a key (D28); the client below answers, not OpenRouter
         "FLASK_SECRET": "local-stack-secret",
         "EXECUTION_MODE": "local" if a.compute == "local" else "api",
-        "SYNTHESIS_INFOGRAPHIC": os.environ.get("SYNTHESIS_INFOGRAPHIC", "false"),
         "STREAM_HEARTBEAT_SECONDS": "5",
     })
     for k in ("STRIPE_SECRET_KEY", "ORCHESTRATOR_API_URL", "EXECUTOR_API_BASE_URL"):

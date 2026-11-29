@@ -54,7 +54,7 @@ const pe = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static',
 const app = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'app.py'), 'utf8');
 const wom = fs.readFileSync(path.join(__dirname, '..', '..', 'bambooai', 'web_output_manager.py'), 'utf8');
 check('the stream: the head is a top-level key handled before the generic tab branch, keyed to its chain; an answer of another chain drops it; the record carries reportHead through the new chain shell, the saved response, the restore and the save payload; the load route returns it; the output manager sends it before the answer',
-  qp.includes("} else if (data.report_head) {") && qp.indexOf("data.report_head") < qp.indexOf("} else if (data.type && data.type !== 'end' && data.type !== 'id') {")
+  qp.includes("else if (data.report_head) {") && qp.indexOf("data.report_head") < qp.indexOf("} else if (data.type && data.type !== 'end' && data.type !== 'id') {")
   && qp.includes("currentData.reportHead = Object.assign({}, data.report_head, { chain_id: data.chain_id || null });") && qp.includes("if (currentData.reportHead && String(currentData.reportHead.chain_id) !== String(data.chain_id)) currentData.reportHead = null;")
   && qp.includes("reportHead: chainData.reportHead || null") && wm.includes("technicalAnswer: null, reportHead: null });") && wm.includes("reportHead: data.reportHead || null ") && wm.includes("currentData.reportHead = response.reportHead || null;")
   && app.includes("'reportHead': chain_data.get('reportHead'),") && wom.replace(/\r/g, '').includes("self.output_queue.put(json.dumps({'report_head': report_head, 'chain_id': chain_id}))") && wom.indexOf("'report_head': report_head") < wom.indexOf("('answer', answer),"));

@@ -226,7 +226,7 @@
 #content-answer .pill-content strong { font-weight: 600; }
 #content-answer .pill-content p { margin: 0; }
 #content-answer .pill-edit-input, #content-answer .pill-edit-btn, #content-answer .pill-icon { display: none !important; }
-#content-answer > h3 { display: none; }   /* 'Synthesis:' (and 'Explore:' on a page kept from before 2.8) - the tab already says it */
+#content-answer > h3 { display: none; }   /* 'Synthesis:' on a page kept from before 0372, 'Explore:' from before 2.8 - the tab already says it */
 #content-answer .interactive-pills-container + p, #content-answer .markdown-content > p:first-child { color: var(--text-secondary); }
 
 /* ---- folded from graph-controls.css: the mermaid diagram frame in the Investigation tab ---- */

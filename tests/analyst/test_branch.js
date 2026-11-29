@@ -37,8 +37,8 @@ const JS = path.join(__dirname, '..', '..', 'web_app', 'static', 'js');
 require(path.join(JS, 'stream-pane.js')); require(path.join(JS, 'workflowGraph.js')); require(path.join(JS, 'branch.js')); require(path.join(JS, 'maps.js'));
 // the Workflow level: the page's own (workflow-management.js), taken from its source
 const wmSrc = fs.readFileSync(path.join(JS, 'workflow-management.js'), 'utf8');
-global.updateSynthesisButtonState = () => {}; global.updateTrajectoryButtonState = () => {}; global.WorkflowGraph = window.WorkflowGraph;
-global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\nfunction updateSynthesisButtonState() {')) + '\nreturn workflowMap;')();
+global.updateTrajectoryButtonState = () => {}; global.WorkflowGraph = window.WorkflowGraph;
+global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\nfunction updateTrajectoryButtonState() {')) + '\nreturn workflowMap;')();
 const w = window, B = window.BranchUI, M = window.MapsUI;
 B.initialize(); M.initialize();
 

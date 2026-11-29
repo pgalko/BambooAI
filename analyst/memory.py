@@ -31,7 +31,8 @@ PRINTED = 3000                   # characters kept of what a cell printed: what 
 SAID = 40_000                    # characters kept of the conversation a brief came from
 HEAD = 65536                     # bytes of a favourite file read for its mark: the page's copy, megabytes of it, follows
 MARKS = {"individual": "picked", "trajectory": "alongside"}      # how a chain was saved, as the view says it
-SYNTHESIS = "Write the report for the analysis so far on this thread"      # how a synthesis is asked for (bambooai.py): not the person's words
+SYNTHESIS = "Write the report for the analysis so far on this thread"      # how the Synthesise button asked for a synthesis until 0372: not the
+                                                                             # person's words. A run of a thread saved before then may be one
 FIELDS = (("question", 3), ("hints", 3), ("title", 3), ("report", 2), ("brief", 2), ("conversation", 2), ("results", 2), ("code", 1), ("earlier", 1))      # where a word is looked for, and what it counts for there
 MOST, PASSAGES, PASSAGE_CHARS = 10, 3, 320
 WEAK = 0.25                      # a hit that scores under this part of the best one is left out

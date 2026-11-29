@@ -19,9 +19,7 @@ import time
 import pandas as pd
 
 from bambooai import log_manager, web_output_manager, utils, executor_client, code_executor, dictation, documents, reading, web_search
-from bambooai.messages.prompts import PromptManager
 from bambooai.models import ModelManager
-from bambooai import synthesis_infographic
 from analyst import Session, Budget, NotebookStore
 from analyst import context as context_mod
 from analyst import profile as profile_mod
@@ -94,14 +92,12 @@ class BambooAI:
         self.search_tool = bool(search_tool)
         self.kill_signal = False
         self._stop_event = threading.Event()
-        self.synthesis_infographic = os.getenv('SYNTHESIS_INFOGRAPHIC', 'true').lower() in ('1', 'true', 'yes')
 
-        # Models, prompts, logging - unchanged seams.
+        # Models and logging - unchanged seams.
         self.models = ModelManager(user_id=self.user_id, api_keys=self.api_keys)
         self.llm_stream = self.models.llm_stream
         self.model_dict = self.models.get_model_properties()
         self.reasoning_models = [m for m, info in self.model_dict.items() if info.get('capability') == 'reasoning']
-        self.prompts = PromptManager()
         self.log_and_call_manager = log_manager.LogAndCallManager(self.model_dict, user_id=self.user_id, thread_id=self.thread_id,
                                                                   search_engines=self.models.config.get("search_engines"))
         logger.info("Run log: %s | consolidated: %s (cwd %s)", os.path.abspath(self.log_and_call_manager.run_log_file_path),
@@ -245,7 +241,7 @@ class BambooAI:
         self._log_takes(chain)
         content = user if not image else [{"type": "text", "text": user}, {"type": "image_url", "image_url": {"url": "data:image/png;base64," + image}}]
         messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
-        text = self.llm_stream(self.prompts, self.log_and_call_manager, self.output_manager, messages,
+        text = self.llm_stream(None, self.log_and_call_manager, self.output_manager, messages,      # the first argument: no adapter reads it
                                agent=seat or (self._review_seat() if review else (self._rewrite_seat() if rewrite or plain else (self._figures_seat() if figures else self._seat()))),
                                chain_id=chain,
                                reasoning_models=self.reasoning_models, **({"reasoning_effort": effort} if effort else {}),
@@ -464,7 +460,7 @@ class BambooAI:
         # the pages the path's searches have numbered so far: a page keeps its number, whichever search finds it (0337)
         before = self.notebook.searches(str(self.chain_id)) if self.notebook is not None else []
         cost = self._chain_cost()
-        result, _ = self._search_seat(self.prompts, self.log_and_call_manager, self.output_manager,
+        result, _ = self._search_seat(None, self.log_and_call_manager, self.output_manager,
                                       self.chain_id, [{"role": "user", "content": query}],
                                       known=sources_mod.along(t.stdout for t in before))
         return str(result or ""), {"cost": max(0.0, self._chain_cost() - cost)}
@@ -1691,7 +1687,7 @@ class BambooAI:
             self._drop_kernel()
 
     def pd_agent_converse(self, question=None, action=None, thread_id=None, chain_id=None,
-                          image=None, max_investigations=None, synthesis=False, mode=None, brief=None,
+                          image=None, max_investigations=None, mode=None, brief=None,
                           run_id=None, candidate=None, step=None, after=None):
         # after: a branch (docs/BRANCH_DESIGN.md) - go on from turn `after` of chain `chain_id`, another way: the question
         # is the person's hint; the branch is a chain of its own beside that one, under its limits, mode and brief
@@ -1759,10 +1755,6 @@ class BambooAI:
 
         if framed is not None:
             question = (brief or {}).get("question") or question      # a framed run is analysed under the question its brief holds, whatever the page sent
-        if synthesis:
-            question = ("Write the report for the analysis so far on this thread: the answer first, then how it was established, its limitations and next steps. "
-                        "The earlier chains' reports are the record, each verified by its own replay: synthesise them, citing [run k]; "
-                        "SHOW RUN k - or SHOW RUN 1 2 3 - re-opens them whole where the ledger's line is not enough. Do not re-derive what they established.")
         if not question:
             return None
         if candidate is not None and parent is not None:
@@ -1872,8 +1864,6 @@ class BambooAI:
             asked = next((t.text for t in reversed(run.turns) if t.kind == "ask"), "")
             self.output_manager.display_results(chain_id=self.chain_id, answer=asked, plan=self._notebook_view(run))
         else:
-            if self.synthesis_infographic and run.report and synthesis:      # the infographic is a synthesis's (2026-09-08): ordinary chains skip the call
-                self._generate_synthesis_image(run.report)
             self.output_manager.display_results(chain_id=self.chain_id, answer=run.report or "(no report)",
                                                 report_head=self._report_head(run, mode), code=run.replay_script or None,
                                                 plot_jsons=rep.get("plots") or None, code_exec_results=rep.get("results") or None,
@@ -1914,32 +1904,6 @@ class BambooAI:
         """The sources under the report (0340): the pages it cites, by the numbers its path's searches gave them - each
         its number, title, address and site. The page draws the list and the chips in the text from these."""
         return sources_mod.of_report(run.report, [t.stdout for t in self.notebook.searches(run.id)]) if self.notebook is not None else []
-
-    # --------------------------------------------------------- infographic
-    def _generate_synthesis_image(self, report_text):
-        """Extract the infographic YAML from the report and render it (unchanged seam)."""
-        t0 = time.time()
-        agents = {a.get('agent') for a in (getattr(self.models, "config", {}) or {}).get('agent_configs', [])}
-        agent = 'Image Generator' if 'Image Generator' in agents else self._seat()
-        # the extractor's YAML streams into a quiet card, not into the pane's prose
-        self._pane('pane_turn_start', turn='infographic', of=None, seat=agent, model='', quiet=True)
-        drawn = False
-        try:
-            messages = [{"role": "user", "content": self.prompts.synthesis_infographic_template.format(synthesis=report_text)}]
-            text = self.llm_stream(self.prompts, self.log_and_call_manager, self.output_manager, messages,
-                                   agent=agent, chain_id=self.chain_id, reasoning_models=self.reasoning_models)
-            if isinstance(text, tuple):
-                text = text[0]
-            svg = synthesis_infographic.render_from_yaml_string(text or "")
-            if svg:
-                import base64 as b64
-                self.output_manager.send_synthesis_image(b64.b64encode(svg.encode('utf-8')).decode('ascii'),
-                                                         'image/svg+xml', chain_id=self.chain_id)
-                drawn = True
-        except Exception:                                      # noqa: BLE001
-            logger.warning("Infographic skipped", exc_info=True)
-        self._pane('pane_turn_end', turn='infographic', kind='infographic', peek='infographic drawn' if drawn else 'no infographic',
-                   elapsed=round(time.time() - t0, 1), cost=None, thinking='', note='', code='')
 
     # -------------------------------------------------------------- lifecycle
     def stop(self):

@@ -560,8 +560,8 @@ def walk_architect(page, st, mod, wa, edition, user):
           read["system"].startswith("You are the Pathfinder.") and read["user"].startswith("DATA:\n") and ("QUESTION:\n" + mod.BRIEF_QUESTION + "\n\nBRIEF (version 1):\ndecision: (empty)") in read["user"]
           and "fixed.comparison: (empty)" in read["user"] and "CONVERSATION:\n(nothing yet)" in read["user"] and "EARLIER" not in read["user"], (read["system"][:80], read["user"][-500:]))
 
-    # nothing else starts from a brief not yet run; its box on the Workflow map
-    page.evaluate("handleQuerySubmit({ synthesis: true })")
+    # nothing else starts from a brief not yet run - a start that was not typed, a next question's, neither; its box on the Workflow map
+    page.evaluate("handleQuerySubmit({ next: { text: 'Does the lead hold?', set: 0, k: 0 } })")
     page.wait_for_timeout(300)
     held = page.evaluate("() => ({ running: queryRunning, n: responses.length, toast: document.getElementById('summaryContent').textContent })")
     page.evaluate("closePopup()")
@@ -570,7 +570,8 @@ def walk_architect(page, st, mod, wa, edition, user):
     box = page.evaluate("""() => { const n = document.querySelector('#workflowMapModal .wf-node'); return { made: (n.querySelector('.wf-node-made') || {}).textContent, notrun: n.classList.contains('wf-node--notrun'),
         buttons: n.querySelectorAll('button').length, nodes: document.querySelectorAll('#workflowMapModal .wf-node').length }; }""")
     page.evaluate("MapsUI.shut()")
-    check("a brief not yet run: nothing else starts from it, and the page says so; on the Workflow map it is one box, marked 'not run', with nothing on it to press",
+    check("a brief not yet run: nothing else starts from it - a next question neither -, and the page says so; on the Workflow map it is one box, marked 'not run', with nothing "
+          "on it to press",
           not held["running"] and held["n"] == 1 and "This brief has not been run" in held["toast"] and box == {"made": "not run", "notrun": True, "buttons": 0, "nodes": 1}, (held, box))
 
     # Start analysis: the same chain runs under the brief - and stops on its question, the measure not being in the data

@@ -66,7 +66,6 @@ response), `orchestrator_calls.json` and the three logs into `--out`. A page err
 - `--auto-ports` (any free ports), `--fresh` (wipe the working directory), `--scenario NAME`.
 - `STACK_TURN_PAUSE` / `--pause`: seconds the analyst pauses before each turn. `STACK_STREAM_DELAY`:
   seconds per streamed chunk (default 0.012).
-- `SYNTHESIS_INFOGRAPHIC=true` before `up` to exercise the infographic path on a synthesis.
 - `browse.py --light` renders each state in both themes; `--js "..." --name x` screenshots one state.
 
 ## Adding it to the battery

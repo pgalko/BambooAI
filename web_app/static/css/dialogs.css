@@ -556,7 +556,6 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #workflowManagerModal .workflow-preview-image { width: 100%; height: 100%; object-fit: cover; }
 #workflowManagerModal .workflow-preview-typed, #workflowManagerModal .workflow-preview-empty, #workflowManagerModal .workflow-preview-error { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--text-quaternary); }
 #workflowManagerModal .workflow-preview-typed svg { width: 26px; height: 26px; color: var(--text-tertiary); }
-#workflowManagerModal .workflow-preview-typed.synthesis svg { color: var(--c-kernel); }
 #workflowManagerModal .workflow-preview-typed.branching svg { color: var(--c-lookup); }
 #workflowManagerModal .workflow-card-info { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--fs-small); color: var(--text-quaternary); }
 #workflowManagerModal .workflow-card-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

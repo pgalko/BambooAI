@@ -220,7 +220,6 @@ async function saveCurrentResponse(explicitParentChainId = null) {
         technicalAnswer: data.technicalAnswer || null,
         simplifiedAnswer: data.simplifiedAnswer || null,
         summaryViewMode: data.summaryViewMode || 'technical',
-        synthesisImage: data.synthesisImage || null,
         branch: data.branch || null,                             // a branch (branch.js): the chain and the turn it went on from, and the hint
         reportHead: data.reportHead || null                      // the report's head, for the export (2026-10-17)
     };
@@ -308,7 +307,6 @@ function loadResponseContent(response) {
     currentData.technicalAnswer = response.technicalAnswer || null;
     currentData.simplifiedAnswer = response.simplifiedAnswer || null;
     currentData.summaryViewMode = response.summaryViewMode || 'technical';
-    currentData.synthesisImage = response.synthesisImage || null;
     currentData.reportHead = response.reportHead || null;
     console.log('Loaded chain_id:', currentData.chain_id);
 
@@ -341,17 +339,6 @@ function _reattachRestoredListeners() {
         if (markdownContent && typeof updateTabContent === 'function') {
             updateTabContent('answer', markdownContent.innerHTML);
         }
-    }
-
-    // Synthesis infographic — must come after answer tab rebuild
-    if (currentData.synthesisImage && typeof appendSynthesisImage === 'function') {
-        const existingInfographic = document.querySelector('.synthesis-infographic-container');
-        if (existingInfographic) existingInfographic.remove();
-
-        appendSynthesisImage(
-            currentData.synthesisImage.data,
-            currentData.synthesisImage.mime_type || 'image/png'
-        );
     }
 
     // Code tab
@@ -510,22 +497,6 @@ function _reattachRestoredListeners() {
                 }
             });
         });
-
-        // Synthesis image click-to-fullscreen (complements expand button from appendSynthesisImage)
-        const synthesisImg = document.querySelector('.synthesis-infographic-image');
-        if (synthesisImg && currentData.synthesisImage) {
-            const newImg = synthesisImg.cloneNode(true);
-            synthesisImg.parentNode.replaceChild(newImg, synthesisImg);
-
-            newImg.addEventListener('click', () => {
-                if (typeof openSynthesisFullscreen === 'function') {
-                    openSynthesisFullscreen(
-                        currentData.synthesisImage.data,
-                        currentData.synthesisImage.mime_type || 'image/png'
-                    );
-                }
-            });
-        }
     }
 }
 
@@ -559,18 +530,12 @@ function navigateResponses(direction) {
 function initializeWorkflowMap() {
     const workflowMapModal = document.getElementById('workflowMapModal');
     const closeBtn = workflowMapModal?.querySelector('.workflow-close');
-    const synthesisButton = document.getElementById('synthesisButton');
     const trajectoryButton = document.getElementById('trajectoryButton');
     
     if (closeBtn) {
         closeBtn.addEventListener('click', function() {
             window.MapsUI.shut();
         });
-    }
-    
-    // Synthesis button handler
-    if (synthesisButton) {
-        synthesisButton.addEventListener('click', requestSynthesis);
     }
     
     // Trajectory button handler
@@ -601,44 +566,10 @@ function workflowMap() {
         said: n ? n + ' chain' + (n === 1 ? '' : 's') + (branches ? ' · ' + branches + ' branch' + (branches === 1 ? '' : 'es') : '') : 'no chains yet',
         off: '',
         draw: function () {
-            updateSynthesisButtonState();
             updateTrajectoryButtonState();
             WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex);
         }
     };
-}
-
-function updateSynthesisButtonState() {
-    const synthesisButton = document.getElementById('synthesisButton');
-    if (!synthesisButton) return;
-    
-    // Disable if:
-    // - Auto-explore is currently running
-    // - Less than 2 responses (no exploration to synthesize)
-    const shouldDisable = autoExploreRunning || responses.length < 2;
-    
-    synthesisButton.disabled = shouldDisable;
-    
-    if (autoExploreRunning) {
-        synthesisButton.title = 'Wait for exploration to complete';
-    } else if (responses.length < 2) {
-        synthesisButton.title = 'Need at least one completed analysis to synthesize';
-    } else {
-        synthesisButton.title = 'Generate a comprehensive report of all findings';
-    }
-}
-
-function requestSynthesis() {
-    // Close the modal
-    window.MapsUI.shut();
-    
-    // Set synthesis tab mode
-    answerTabSynthesis = true;
-    
-    // Trigger synthesis via handleQuerySubmit
-    if (typeof handleQuerySubmit === 'function') {
-        handleQuerySubmit({ synthesis: true });
-    }
 }
 
 function updateTrajectoryButtonState() {

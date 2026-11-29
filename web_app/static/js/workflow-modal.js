@@ -379,26 +379,6 @@
         const task = (chain.task || '').toLowerCase();
         const queryText = (chain.queryText || '').toLowerCase();
         
-        // Synthesis chain
-        if (task.includes('synthesis') || queryText.includes('synthesis')) {
-            // Use infographic thumbnail if available
-            if (chain.synthesisImage && chain.synthesisImage.data) {
-                const mimeType = chain.synthesisImage.mime_type || 'image/png';
-                return `<img src="data:${mimeType};base64,${chain.synthesisImage.data}" class="workflow-preview-image" alt="Synthesis infographic">`;
-            }
-            return `
-                <div class="workflow-preview-typed synthesis">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                        <polyline points="14 2 14 8 20 8"></polyline>
-                        <line x1="16" y1="13" x2="8" y2="13"></line>
-                        <line x1="16" y1="17" x2="8" y2="17"></line>
-                        <polyline points="10 9 9 9 8 9"></polyline>
-                    </svg>
-                    <span>Synthesis</span>
-                </div>`;
-        }
-        
         // Branching chain
         if (task.includes('variations') || queryText.includes('variations')) {
             return `

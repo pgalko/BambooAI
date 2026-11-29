@@ -5,7 +5,7 @@ import os, sys, json, re, tempfile, shutil, logging, copy
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), ROOT, os.path.join(ROOT, "delve")]
 import _stubs  # noqa: F401
-os.environ["OPENAI_API_KEY"] = "x"; os.environ["EXECUTION_MODE"] = "local"; os.environ["SYNTHESIS_INFOGRAPHIC"] = "false"
+os.environ["OPENAI_API_KEY"] = "x"; os.environ["EXECUTION_MODE"] = "local"
 import numpy as np, pandas as pd
 
 passed, failed = [], []
@@ -1418,17 +1418,6 @@ try:
           and any(e.get('type') == 'answer' for e in _events3), [e.get('type') for e in _events3])
 except Exception as exc:                                     # noqa: BLE001
     check("the app's smaller paths: the checks ran", False, repr(exc))
-# ---- the infographic's YAML is mended before parsing; the infographic is a synthesis's only ----
-try:
-    import importlib.util as _ilu, yaml as _yaml
-    _sp = _ilu.spec_from_file_location('si', os.path.join(ROOT, 'bambooai', 'synthesis_infographic.py')); _si = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_si)
-    _bad = 'items:\n  - name: A\n    tradeoff:"Cost / bound / not ideal"\n    disproven:""Ruled out"\n    ok: "fine"\n'
-    _d = _yaml.safe_load(_si._tidy_yaml(_bad))
-    check("infographic: a key glued to its quoted value and a doubled quote are mended before parsing", _d['items'][0]['tradeoff'] == 'Cost / bound / not ideal' and _d['items'][0]['disproven'] == 'Ruled out' and _d['items'][0]['ok'] == 'fine', _d)
-    _src = open(os.path.join(ROOT, 'bambooai', 'bambooai.py'), encoding='utf-8').read()
-    check("infographic: drawn only for a synthesis, never for an ordinary chain", "if self.synthesis_infographic and run.report and synthesis:" in _src)
-except Exception as exc:                                     # noqa: BLE001
-    check("infographic: a key glued to its quoted value and a doubled quote are mended before parsing", False, repr(exc))
 # ---- the Reviewer seat (2026-09-10): a self-review turn runs on it when the config has one, else on the analyst seat
 try:
     for d in (("storage", "u1", "threads"), ("logs", "u1")):                          # an earlier check removed the working folder

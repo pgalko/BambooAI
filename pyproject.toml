@@ -70,7 +70,7 @@ Repository = "https://github.com/pgalko/BambooAI"
 
 [tool.setuptools]
 py-modules = ["logger_config"]
-packages = ["bambooai", "bambooai.db", "bambooai.messages", "bambooai.models", "analyst", "analyst.codemap", "delve",
+packages = ["bambooai", "bambooai.db", "bambooai.models", "analyst", "analyst.codemap", "delve",
             "web_app", "web_app.auth", "web_app.integrations", "orchestration", "bambooai_executor_image"]
 
 [tool.setuptools.package-dir]
@@ -78,7 +78,6 @@ packages = ["bambooai", "bambooai.db", "bambooai.messages", "bambooai.models", "
 bambooai_executor_image = "containers/executor"
 
 [tool.setuptools.package-data]
-bambooai = ["messages/default_prompts.yaml"]
 analyst = ["contract.md", "contract_documents.md", "contract_context.md", "contract_reviews.md", "contract_brief.md", "contract_hint.md", "reviewer.md", "architect.md", "cold.md", "draft.md", "explain.md", "next_questions.md", "plain.md", "reader.md", "reader_pieces.md", "codebook_seed.json"]
 web_app = ["LLM_CONFIG_template.json", "templates/*.html", "static/**/*"]
 bambooai_executor_image = ["Dockerfile", "requirements.txt"]

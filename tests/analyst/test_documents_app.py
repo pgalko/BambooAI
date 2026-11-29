@@ -6,7 +6,7 @@ import os, sys, json, tempfile, shutil, threading, socket, time, types, io, re
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), ROOT, os.path.join(ROOT, "delve"), os.path.join(ROOT, "containers", "executor")]
 import _stubs  # noqa: F401
-os.environ["OPENAI_API_KEY"] = "x"; os.environ["EXECUTION_MODE"] = "local"; os.environ["SYNTHESIS_INFOGRAPHIC"] = "false"
+os.environ["OPENAI_API_KEY"] = "x"; os.environ["EXECUTION_MODE"] = "local"
 import logging; logging.getLogger("werkzeug").setLevel(logging.ERROR)
 
 passed, failed = [], []

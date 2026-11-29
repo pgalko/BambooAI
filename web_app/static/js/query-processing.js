@@ -39,7 +39,7 @@ function initializeMainQuerySubmission() {
 // options.next: the next question the analysis is started from (next-questions.js) - run as it stands, with no brief.
 // With a turn gone back to (branch.js) what is typed is a hint: the analysis on screen goes on from that turn, another way
 function handleQuerySubmit(options = {}) {
-    const { synthesis, typed, framed, next, step } = options;
+    const { typed, framed, next, step } = options;
     const queryInput = document.getElementById('queryInput');
     const submitButton = document.getElementById('submitQuery');
     const query = framed ? String(framed.queryText || '').trim() : (next ? String(next.text || '').trim() : queryInput.value.trim());
@@ -57,7 +57,7 @@ function handleQuerySubmit(options = {}) {
     }
     
     if (typed && window.DictationUI && window.DictationUI.holds()) return;     // what is being dictated is not in the box yet: a typed send waits for it
-    if (!query && !synthesis) {
+    if (!query) {
         return;
     }
     if (window.NextQuestionsUI && window.NextQuestionsUI.holds()) return;      // a set of next questions is being written: nothing starts beside it
@@ -74,7 +74,6 @@ function handleQuerySubmit(options = {}) {
     if (window.ArchitectUI && !framed && !branch) {
         // a brief not yet run is on screen: what is typed is said to the Pathfinder, and nothing else starts from it
         if (window.ArchitectUI.framingInView()) {
-            answerTabSynthesis = false;
             if (typed) window.ArchitectUI.tell(query);
             else showSystemMessage('This brief has not been run: start its analysis, or open another chain');
             return;
@@ -105,12 +104,7 @@ function handleQuerySubmit(options = {}) {
     // the maps drawer lies over the pane the run is shown in: it shuts (maps.js)
     if (window.MapsUI) window.MapsUI.shut();
 
-    // Store the query text
-    if (synthesis) {
-        currentData.queryText = 'Synthesis of exploration results';
-    } else {
-        currentData.queryText = branch ? branch.question : query;      // a branch is its analysis's question, asked another way
-    }
+    currentData.queryText = branch ? branch.question : query;      // a branch is its analysis's question, asked another way
     currentData.branch = branch ? { of: branch.of, turn: branch.turn, hint: query } : null;      // kept with the chain (saveCurrentResponse)
 
     if (typeof liveState !== 'undefined' && liveState.running && liveState.away) liveComeBack();   // a new run takes the view
@@ -124,8 +118,8 @@ function handleQuerySubmit(options = {}) {
     if (framed) window.ArchitectUI.started(framed);
     if (next) window.NextQuestionsUI.started(next);
 
-    // Clear and reset input (not for a synthesis, nor for a next question: neither was typed there)
-    if (!synthesis && !next) emptyComposer();
+    // Clear and reset input (not for a next question: it was not typed there)
+    if (!next) emptyComposer();
 
     // Prepare request
     const requestBody = {
@@ -139,7 +133,6 @@ function handleQuerySubmit(options = {}) {
     };
 
     if (next) requestBody.next = { set: next.set, k: next.k };      // the server marks it as run on the analysis it follows
-    if (synthesis) requestBody.synthesis = true;
     if (framed) requestBody.run_id = framed.chain_id;   // the analysis continues the run its brief was written in
     if (framed && step) requestBody.step = step;               // ... from the step of its conversation on screen
     if (branch) requestBody.branch = { turn: branch.turn };    // the chain on screen goes on from that turn; the query is the hint
@@ -277,10 +270,7 @@ function processChunk(chunk) {
                     // reasoning-channel tokens of the live turn (kept, collapsed)
                     if (!(typeof paneThought === 'function' && paneThought(data.thought))) { /* no live turn: dropped */ }
                 }
-                else if (data.type === "synthesis_image") {
-                    currentData.synthesisImage = { data: data.data, mime_type: data.mime_type || 'image/png' };
-                    if (typeof appendSynthesisImage === 'function') appendSynthesisImage(data.data, data.mime_type || 'image/png');
-                } else if (data.report_head) {
+                else if (data.report_head) {
                     // the report's head (2026-10-17): the title and lead the analyst wrote for the finished report, the question,
                     // what data it stands on, the mode, the replay's verdict - kept with the chain for the PDF export's top section
                     currentData.reportHead = Object.assign({}, data.report_head, { chain_id: data.chain_id || null });
@@ -435,7 +425,6 @@ async function storeFavourites(target, quiet) {
                     technicalAnswer: chainData.technicalAnswer || null,
                     simplifiedAnswer: chainData.simplifiedAnswer || null,
                     summaryViewMode: chainData.summaryViewMode || 'technical',
-                    synthesisImage: chainData.synthesisImage || null,
                     reportHead: chainData.reportHead || null
                 }
             });

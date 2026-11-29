@@ -105,15 +105,6 @@ class WebOutputManager:
             else:
                 self.output_queue.put(json.dumps({"text": formatted_message, "chain_id": chain_id}))
 
-    def send_synthesis_image(self, image_base64, mime_type, chain_id=None):
-        """Send synthesis infographic image to frontend"""
-        self.output_queue.put(json.dumps({
-            'type': 'synthesis_image',
-            'data': image_base64,
-            'mime_type': mime_type,
-            'chain_id': chain_id
-        }))
-
     def get_user_input(self):
         try:
             return self.input_queue.get(block=False)

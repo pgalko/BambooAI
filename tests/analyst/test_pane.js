@@ -159,16 +159,16 @@ w.paneTurnStart({turn:1, of:15, seat:'Analyst', model:'m', chain_id:4}); w.paneT
 w.paneRunEnd({status:'asked', turns:1, of:15, cells:0, failed:0, cost:0.002, seconds:3, replay_status:'', replay_line:'', plots:0, files:[]});
 check('an ASK run: kind "question", the closing card says the analyst has a question', pane2.querySelector('.sp-turn summary .kind').textContent === 'question' && pane2.querySelector('.sp-done .title').textContent.includes('question'));
 
-// 8. a quiet card (the infographic's YAML never shows) and the telemetry folded into the closing card
+// 8. a quiet card (the figures step's code never shows) and the telemetry folded into the closing card
 pane2.innerHTML = ''; w.paneIds({thread_id:'t', chain_id:5, df_id:'d'}); w.paneRunStart({mode:'Deep', of:15, dollars:1.5});
-w.paneTurnStart({turn:'infographic', of:null, seat:'Image Generator', model:'', quiet:true, chain_id:5});
-w.paneToken('title: x\nsections:\n  - a'); 
+w.paneTurnStart({turn:'figures', of:null, seat:'Figures', model:'', quiet:true, chain_id:5, attempt:1});
+w.paneToken('fig = px.bar(df, x="regime")\nfig.show()');
 const quiet = pane2.querySelector('.sp-turn.quiet');
-check('quiet card: not open, shows "working…", and its tokens are not rendered', quiet && !quiet.hasAttribute('open') && quiet.querySelector('summary .kind').textContent === 'working…' && !quiet.querySelector('.sp-think').textContent.includes('title: x'));
-w.paneTurnEnd({turn:'infographic', kind:'infographic', peek:'infographic drawn', elapsed:9, cost:null, thinking:'', note:'', code:''});
-check('quiet card ended: kind infographic, peek, no think block', quiet.querySelector('summary .kind').textContent === 'infographic' && quiet.querySelector('summary .peek').textContent === 'infographic drawn' && !quiet.querySelector('.sp-think'));
+check('quiet card: not open, shows "working…", and its tokens are not rendered', quiet && !quiet.hasAttribute('open') && quiet.querySelector('summary .kind').textContent === 'working…' && !quiet.querySelector('.sp-think').textContent.includes('px.bar'));
+w.paneTurnEnd({turn:'figures', kind:'figures', peek:'2 figures drawn', elapsed:9, cost:null, thinking:'', note:'', code:''});
+check('quiet card ended: kind figures, peek, no think block', quiet.querySelector('summary .kind').textContent === 'figures' && quiet.querySelector('summary .peek').textContent === '2 figures drawn' && !quiet.querySelector('.sp-think'));
 w.paneRunEnd({status:'answered', turns:1, of:15, cells:0, failed:0, cost:0.05, seconds:9, replay_status:'', replay_line:'', plots:0, files:[]});
-w.paneSummary('Analyst: 12 calls, 143,000 tokens, $0.44\nImage Generator: 1 call');
+w.paneSummary('Analyst: 12 calls, 143,000 tokens, $0.44\nFigures: 1 call');
 check('telemetry: folded into the closing card as a collapsible pre', pane2.querySelector('.sp-done .sp-telemetry pre').textContent.includes('Analyst: 12 calls') && !pane2.querySelector('.sp-done .sp-telemetry').hasAttribute('open'));
 
 // the routine's rows (2026-10-10, docs/ROUTINES_DESIGN.md): the promoter's quiet card, then run zero as a look-up row

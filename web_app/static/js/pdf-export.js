@@ -662,18 +662,6 @@ async function handlePDFExport(event) {
         
         printContainer.appendChild(contentClone);
         
-        // Add synthesis infographic if present
-        if (currentData.synthesisImage) {
-            const infraSection = document.createElement('div');
-            infraSection.className = 'pdf-chart';
-            infraSection.innerHTML = `
-                <img src="data:${currentData.synthesisImage.mime_type};base64,${currentData.synthesisImage.data}" 
-                     alt="Synthesis infographic"
-                     style="width: 100%; height: auto;">
-            `;
-            printContainer.appendChild(infraSection);
-        }
-        
         // Add charts
         if (chartImages.length > 0) {
             const chartsSection = document.createElement('div');

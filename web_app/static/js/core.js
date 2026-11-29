@@ -17,7 +17,6 @@ let popupTimeout;
 let autoScroll = true;
 let initialScrollTop = 0;
 let previewElement = null;
-let answerTabSynthesis = false;
 let auxiliaryDatasetCount = 0;
 const MAX_AUXILIARY_DATASETS = Number(window.MAX_AUXILIARY_DATASETS) || 10;   // the app's one limit (web_app/app.py, derived from the loaders' kinds plus room for uploads), set on the page by the template (2026-10-16); the fallback is for a page served without it
 

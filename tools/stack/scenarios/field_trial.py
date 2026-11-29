@@ -421,8 +421,6 @@ class Scenario:
     def reply(self, system, user):
         if user.startswith("Rewrite the technical report"):
             return "", self.rewrite(user)
-        if "infographic" in user[:400].lower() or "infographic" in system[:400].lower():
-            return "", ""
         if system.startswith("You are the reviewer"):
             # as the brief asks (2026-10-06): the cells to check are handed over under TO CHECK NOW; one Checked line per
             # cell, and a REPORT citing a checked cell binds

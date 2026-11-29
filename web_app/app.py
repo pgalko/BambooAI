@@ -1246,7 +1246,6 @@ def query():
     thread_id = request.json['thread_id']
     chain_id = request.json['chain_id']
     candidate = request.json.get('next')     # {set, k}: the next question of the chain this one follows that it was started from (architect_routes.py)
-    synthesis = request.json.get('synthesis', False)
     run_id = request.json.get('run_id')      # the framing run this analysis continues (architect_routes.py): it runs under that run's brief
     step = request.json.get('step')          # ... under the brief of the step of its conversation on the person's screen when they started; none: the one in use
     branch = request.json.get('branch')      # {turn}: a branch (docs/BRANCH_DESIGN.md) - go on from that turn of chain `chain_id`, the query being the hint
@@ -1261,13 +1260,6 @@ def query():
 
     # the v1 edit-and-run and the dataset-mapped replay (a chain seeded with its own script, the two canned sentences)
     # are retired (2026-10-11, docs/ROUTINES_DESIGN.md S10): a routine's run is how a chain runs again
-    if synthesis:
-        # The SAME canned request the automatic end-of-run synthesis sends,
-        # from one shared constant - so the button is a re-run of exactly
-        # what auto_explore already produced, never a second dialect.
-        user_input = ("Write the report for the analysis so far on this thread: the answer first, "
-                      "then how it was established, its limitations and next steps.")
-
     current_bamboo_ai_instance.output_manager.add_user_input(user_input)
     
     def run_bamboo_ai():
@@ -1275,7 +1267,6 @@ def query():
             thread_id=thread_id,
             chain_id=chain_id,
             max_investigations=max_investigations,
-            synthesis=synthesis,
             mode=mode,
             run_id=run_id,
             step=step if isinstance(step, int) and not isinstance(step, bool) else None,
@@ -1511,7 +1502,6 @@ def get_threads():
                     if include_previews:
                         chain_info['plotPreview'] = chain_data.get('plotPreview')
                         chain_info['hasPlotly'] = bool(chain_data.get('plotPreview'))
-                        chain_info['synthesisImage'] = chain_data.get('synthesisImage')
                     
                     thread_chains.append(chain_info)
                     
@@ -1585,7 +1575,6 @@ def load_thread(thread_id, chain_id):
                     'technicalAnswer': chain_data.get('technicalAnswer'),
                     'simplifiedAnswer': chain_data.get('simplifiedAnswer'),
                     'summaryViewMode': chain_data.get('summaryViewMode', 'technical'),
-                    'synthesisImage': chain_data.get('synthesisImage'),
                     'reportHead': chain_data.get('reportHead'),          # the report's head, for the export (2026-10-17)
                 }
                 

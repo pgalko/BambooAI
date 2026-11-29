@@ -33,8 +33,8 @@ let runView = false; window.RoutinesUI = { inRunView: () => runView };
 require(path.join(__dirname, '..', '..', 'tools', 'fixtures', 'dagre_stub.js')); global.dagre = window.dagre;
 require(path.join(JS, 'stream-pane.js')); require(path.join(JS, 'workflowGraph.js')); require(path.join(JS, 'branch.js')); require(path.join(JS, 'maps.js'));
 const wmSrc = fs.readFileSync(path.join(JS, 'workflow-management.js'), 'utf8');
-global.updateSynthesisButtonState = () => {}; global.updateTrajectoryButtonState = () => {}; global.WorkflowGraph = window.WorkflowGraph;
-global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\nfunction updateSynthesisButtonState() {')) + '\nreturn workflowMap;')();
+global.updateTrajectoryButtonState = () => {}; global.WorkflowGraph = window.WorkflowGraph;
+global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\nfunction updateTrajectoryButtonState() {')) + '\nreturn workflowMap;')();
 const w = window, M = window.MapsUI;
 w.BranchUI.initialize(); M.initialize();
 
@@ -202,12 +202,12 @@ check('the page: the left bar\'s button is the maps\', with its shortcut in its 
   && own.includes("byId('railMapButton').addEventListener('click', e => { e.stopPropagation(); toggle(); });")
   && own.includes("document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'm') { e.preventDefault(); toggle(); } });"));
 check('the drawer follows what is on screen: the page\'s hook for a chain on screen ends on it, after the branch and the brief have taken the chain; a routine\'s run coming on screen '
-  + 'tells it too; an analysis that starts shuts it, once the page has taken the request for one - a question that opens a brief does not; the cross, a click beside the drawer and the '
-  + 'thread\'s report shut it through the module - a chain\'s box no longer has a way out of it to the code trace (0330); a chain reached from the drawer leaves it open',
+  + 'tells it too; an analysis that starts shuts it, once the page has taken the request for one - a question that opens a brief does not; the cross and a click beside the drawer '
+  + 'shut it through the module - a chain\'s box no longer has a way out of it to the code trace (0330); a chain reached from the drawer leaves it open',
   uc.includes("    if (window.ArchitectUI) window.ArchitectUI.onChain(responses[currentResponseIndex]);\n    // the maps drawer, where open, shows the chain now on screen (maps.js)\n    if (window.MapsUI) window.MapsUI.follow();\n}")
   && rt.includes("        updateRunNav();\n        if (window.MapsUI) window.MapsUI.follow();")
   && qp.includes("    if (window.MapsUI) window.MapsUI.shut();") && qp.indexOf('window.MapsUI.shut()') > qp.indexOf('queryRunning = true;') && qp.indexOf('window.MapsUI.shut()') > qp.indexOf('window.ArchitectUI.open(query);')
-  && (qp.match(/MapsUI/g) || []).length === 2 && (wm.match(/window\.MapsUI\.shut\(\);/g) || []).length === 3 && !graph.includes('MapsUI')
+  && (qp.match(/MapsUI/g) || []).length === 2 && (wm.match(/window\.MapsUI\.shut\(\);/g) || []).length === 2 && !graph.includes('MapsUI')
   && !/workflowMapModal'\)\.style\.display/.test(wm + graph) && graph.includes('return { render: render, foot: foot, row: row, toggleFullscreen: toggleFullscreen };') && !graph.includes('function rest(') && !graph.includes('function head('));
 check('the stylesheet: the head is one line - the switch, which takes the room left, then the tools; a level is a button of the head\'s size, the one in use lit as the mode control\'s is, '
   + 'a greyed one faint under a pointer that says no; the chain\'s two levels are one control; the chain\'s name is the part that gives way; the thread\'s buttons show on the Workflow '
@@ -222,7 +222,7 @@ check('the stylesheet: the head is one line - the switch, which takes the room l
 
 // ---- the drawer over the page, as a dialog (0329)
 // the page's own wiring of the drawer (workflow-management.js, from its source): the cross, the thread's buttons, the click on the drawer's own element
-global.requestSynthesis = () => {}; global.saveTrajectory = () => {};
+global.saveTrajectory = () => {};
 new Function(wm.slice(wm.indexOf('function initializeWorkflowMap() {'), wm.indexOf('\n// The Workflow map - the first level')) + '\ninitializeWorkflowMap();')();
 const isOpen = () => drawer.style.display === 'flex';
 show(two); if (isOpen()) M.shut();

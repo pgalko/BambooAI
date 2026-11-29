@@ -423,7 +423,6 @@ defined in the template):
   {"agent": "Reviewer",                  "details": {"model": "openai/gpt-6.1-sol",                 "provider": "openrouter",  "reasoning_effort": "high",   "max_tokens": 48000, "temperature": 0}},
   {"agent": "Promoter",                  "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "medium", "max_tokens": 32000, "temperature": 0}},
   {"agent": "Web Search",                "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "none",   "max_tokens":  8000, "temperature": 0, "search_engine": "perplexity"}},
-  {"agent": "Image Generator",           "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "none",   "max_tokens": 28000, "temperature": 0}},
   {"agent": "Dictation",                 "details": {"model": "openai/gpt-transcribe",              "provider": "openrouter"}}
 ],
 "tier_properties": {
@@ -460,7 +459,6 @@ both names are still read. `Dictation` may be left out too: a config without it 
 | `Coder` | Codes Intervals.icu context against the codebook; falls back to `Reader`. |
 | `Promoter` | Extracts routine inputs; falls back to `Analyst`. |
 | `Web Search` | Answers the Analyst's `SEARCH` with sourced findings; see [Web search](#web-search). |
-| `Image Generator` | SVG infographic for thread synthesis, not every analysis report. |
 | `Dictation` | Writes down what is said into the query box's microphone; see [Dictation](#dictation). |
 
 Seat fields are `model`, `provider`, `reasoning_effort`, `max_tokens` and `temperature`. The effort

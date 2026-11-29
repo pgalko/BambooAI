@@ -28,7 +28,7 @@ Search with code first, then judge what the search leaves. A single analysis you
 |---|---|
 | `id` | its id, as you cite it |
 | `when` | when it was asked, as `2026-01-31T09:30:00Z` |
-| `kind` | `analysis`, or `synthesis`: a report over a whole thread, with no question of its own |
+| `kind` | `analysis`, or `synthesis`: a report over a whole thread, with no question of its own (made until version 2.9.6) |
 | `marks` | how it was saved: `picked` by the person, `alongside` a picked one, `routine` when a routine was made from it |
 | `question`, `title`, `report` | what was asked, the report's title, the report whole |
 | `hints` | what the person said where they went back to a turn of it and had it go on another way, each `{turn, text}`; `[]` otherwise |

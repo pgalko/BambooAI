@@ -2584,49 +2584,6 @@ code.language-json {
     border-top-color: #5cb870;
 }
 
-/* ========================================
-   SYNTHESIS INFOGRAPHIC
-   ======================================== */
-
-   .synthesis-infographic-container {
-    margin-top: 24px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border-color);
-}
-
-.synthesis-infographic-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-.synthesis-infographic-header h3 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-secondary);
-}
-
-.synthesis-infographic-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-}
-
-.synthesis-infographic-image {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 6px;
-    border: 1px solid var(--border-color);
-    cursor: pointer;
-}
-
-.synthesis-infographic-image:hover {
-    border-color: var(--text-tertiary);
-}
-
 /* Plan tab after an investigation: the Editor's briefing, rendered as prose.
    Inherits the tab's own typography; only spacing is set here, so it follows
    the theme rather than pinning colours that would break in dark mode. */

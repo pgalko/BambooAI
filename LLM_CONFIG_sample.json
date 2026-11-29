@@ -62,16 +62,6 @@
       }
     },
     {
-      "agent": "Image Generator",
-      "details": {
-        "reasoning_effort": "none",
-        "model": "deepseek/deepseek-v4.1-flash",
-        "provider": "openrouter",
-        "max_tokens": 28000,
-        "temperature": 0
-      }
-    },
-    {
       "agent": "Dictation",
       "details": {
         "model": "openai/gpt-transcribe",

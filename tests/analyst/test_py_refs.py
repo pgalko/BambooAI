@@ -16,7 +16,6 @@ import _stubs  # noqa: F401,E402
 os.environ["OPENAI_API_KEY"] = "x"; os.environ["EXECUTION_MODE"] = "local"
 os.chdir(tempfile.mkdtemp())                           # the product's modules make their log folder where they are loaded
 from bambooai import bambooai as B, executor_client, models, utils  # noqa: E402
-from bambooai.messages.prompts import PromptManager  # noqa: E402
 from bambooai.models import prompt_cache  # noqa: E402
 
 passed, failed = [], []
@@ -110,7 +109,6 @@ WEB = "".join(text for path, text in SOURCE.items() if path.startswith("web_app/
 still = {
     "arguments of the host": sorted({"max_conversations", "exploratory", "planning", "custom_prompt_file"} & set(inspect.signature(B.BambooAI.__init__).parameters)),
     "arguments of a run": sorted({"auto_explore"} & set(inspect.signature(B.BambooAI.pd_agent_converse).parameters)),
-    "arguments of the prompt loader": sorted(set(inspect.signature(PromptManager.__init__).parameters) - {"self"}),
     "the host's old switches": re.findall(r"self\.(?:planning|exploratory)\b", SOURCE["bambooai/bambooai.py"]),
     "routes": [r for r in ("/update_planning", "/get_planning_state", "/submit_feedback") if r in WEB],
     "settings and constants of the web app": [w for w in ("'planning'", "'ontology_path'", "EXPLORATORY", "auto_explore =", "max_iterations") if w in WEB],
@@ -127,6 +125,20 @@ check("retired (0347): four arguments of the host nothing read and the loader's 
       "routes and settings and what the page sent for them; a setting written in seven places and read in none; a route and ten functions nothing called, with "
       "the module nothing imported; the copy of the data the executor made before every script and never read; and the ontology file nothing read",
       not any(still.values()), {k: v for k, v in still.items() if v})
+
+# ------------------------------------------------------------------------------------------ 5. what 0372 removed
+gone = {
+    "arguments of a run": sorted({"synthesis"} & set(inspect.signature(B.BambooAI.pd_agent_converse).parameters)),
+    "the host's": re.findall(r"self\.(?:prompts|synthesis_infographic)\b|_generate_synthesis_image|SYNTHESIS_INFOGRAPHIC", SOURCE["bambooai/bambooai.py"]),
+    "events for the page": [m for m in ("send_synthesis_image",) if hasattr(B.web_output_manager.WebOutputManager, m)],
+    "files": [p for p in ("bambooai/synthesis_infographic.py", "bambooai/messages/prompts.py", "bambooai/messages/default_prompts.yaml") if os.path.exists(os.path.join(ROOT, p))],
+    "packages": [p for p in tomllib.loads(read("pyproject.toml"))["tool"]["setuptools"]["packages"] if p == "bambooai.messages"],
+    "the web app's": [w for w in ("synthesis", "synthesisImage") if w in WEB],
+    "seats": [p for p in ("web_app/LLM_CONFIG_template.json", "LLM_CONFIG_sample.json") if "Image Generator" in read(p)],
+}
+check("retired (0372): the legacy synthesis - the argument a run took for it, with the canned question it stood for; the infographic drawn from its report, with the module that "
+      "drew it, the switch that turned it off, its seat and the event that carried it to the page; the file of prompts that held the infographic's one prompt, with its loader; and "
+      "what the routes sent the page of it", not any(gone.values()), {k: v for k, v in gone.items() if v})
 
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)

@@ -35,7 +35,7 @@ function createOrUpdateTab(type, data, id = null, format = null) {
         // Determine tab name based on mode
         let tabName;
         if (type === 'answer') {
-            tabName = answerTabSynthesis ? 'Synthesis' : 'Answer';
+            tabName = 'Answer';
         } else if (type === 'plan') {
             // Renamed 2026-08-30 (user ruling): this tab holds the
             // INVESTIGATION's briefing; the single-shot YAML plan it was
@@ -66,7 +66,6 @@ function createOrUpdateTab(type, data, id = null, format = null) {
         tabContent.className = 'tab-content';
         contentOutput.appendChild(tabContent);
     }
-    if (type === 'answer') tab.textContent = answerTabSynthesis ? 'Synthesis' : 'Answer';   // the label follows the kind of answer (2026-09-08)
 
     updateTabContent(type, data, id, format);
     activateTab(type);
@@ -174,18 +173,12 @@ async function updateTabContent(type, data, id = null, format = null) {
             // 2026-08-29), but the heading ELEMENT stays, empty: the PDF
             // and Simplified buttons anchor to the tab's first h3, and
             // removing it outright sent them to the first markdown
-            // heading mid-page. The Synthesis label stays as it was.
-            content = answerTabSynthesis ? '<h3>Synthesis:</h3>' : '<h3 class="answer-tab-anchor"></h3>';
-            
-            // The markdown as HTML, its chain ids as links (for a synthesis); then the citation chips - [cell 7], [fig 7],
-            // [D1.17] - as part of the HTML itself, so the stored technical answer carries them through toggles and
-            // re-renders (stream-pane.js, 2026-10-03)
-            let finalContent = markdownToHtml(data, transformChainIdReferences);
+            // heading mid-page.
+            content = '<h3 class="answer-tab-anchor"></h3>';
 
-            // Reset synthesis flag after processing
-            if (answerTabSynthesis) {
-                answerTabSynthesis = false;
-            }
+            // The markdown as HTML; then the citation chips - [cell 7], [fig 7], [D1.17] - as part of the HTML itself, so the
+            // stored technical answer carries them through toggles and re-renders (stream-pane.js, 2026-10-03)
+            let finalContent = markdownToHtml(data);
 
             // the report's sources (0340): the host sends them with the report's head, as data - the chips in the text and the list
             // under it are drawn from them
@@ -211,10 +204,7 @@ async function updateTabContent(type, data, id = null, format = null) {
                 const contentElement = document.querySelector(`#content-${type} .markdown-content`);
                 if (contentElement) {
                     renderLatex(contentElement);
-                    
-                    // Add event listeners to chain ID references
-                    attachChainRefListeners(contentElement);
-                    
+
                     // the Answer tab's buttons: PDF, and the plain version's (simplify.js)
                     if (typeof handleAnswerTabUpdate === 'function') {
                         handleAnswerTabUpdate();
@@ -266,87 +256,8 @@ async function updateTabContent(type, data, id = null, format = null) {
 }
 
 //--------------------
-//  CHAIN ID REFERENCES
+//  A CHAIN BY ITS ID
 //--------------------
-
-function transformChainIdReferences(htmlContent) {
-    // Build a map of unique chain_ids to reference numbers
-    const chainIds = [...htmlContent.matchAll(/\[\[(\d+)\]\]/g)].map(m => m[1]);
-    const uniqueChainIds = [...new Set(chainIds)];
-    const refMap = {};
-    uniqueChainIds.forEach((id, index) => {
-        refMap[id] = index + 1;
-    });
-
-    return htmlContent.replace(/\[\[(\d+)\]\]/g, (match, chainId) => {
-        const response = responses.find(r => r.chain_id == chainId);
-        const queryText = response?.queryText || 'Analysis not found';
-        const escaped = queryText
-            .replace(/&/g, '&amp;')
-            .replace(/"/g, '&quot;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/\n/g, ' ');
-        const refNum = refMap[chainId];
-        return `<span class="chain-ref" data-chain-id="${chainId}" data-tooltip="${escaped}">[A${refNum}]</span>`;
-    });
-}
-
-function attachChainRefListeners(contentElement) {
-    // Create single tooltip element if it doesn't exist
-    let tooltip = document.getElementById('chainRefTooltip');
-    if (!tooltip) {
-        tooltip = document.createElement('div');
-        tooltip.id = 'chainRefTooltip';
-        tooltip.className = 'chain-ref-tooltip';
-        document.body.appendChild(tooltip);
-    }
-
-    const chainRefs = contentElement.querySelectorAll('.chain-ref');
-    
-    chainRefs.forEach(ref => {
-        // Click handler for navigation
-        ref.addEventListener('click', function() {
-            const chainId = this.getAttribute('data-chain-id');
-            tooltip.classList.remove('visible');
-            navigateToChainId(chainId);
-        });
-
-        // Hover handlers for tooltip
-        ref.addEventListener('mouseenter', function() {
-            const tooltipText = this.getAttribute('data-tooltip');
-            tooltip.textContent = tooltipText;
-            
-            const rect = this.getBoundingClientRect();
-            const tooltipWidth = 300;
-            const margin = 8;
-            
-            // Position above the element
-            let top = rect.top - tooltip.offsetHeight - 6;
-            let left = rect.left + (rect.width / 2) - (tooltipWidth / 2);
-            
-            // Keep within viewport horizontally
-            if (left < margin) {
-                left = margin;
-            } else if (left + tooltipWidth > window.innerWidth - margin) {
-                left = window.innerWidth - tooltipWidth - margin;
-            }
-            
-            // If no room above, show below
-            if (top < margin) {
-                top = rect.bottom + 6;
-            }
-            
-            tooltip.style.top = `${top}px`;
-            tooltip.style.left = `${left}px`;
-            tooltip.classList.add('visible');
-        });
-
-        ref.addEventListener('mouseleave', function() {
-            tooltip.classList.remove('visible');
-        });
-    });
-}
 
 function navigateToChainId(chainId) {
     const targetIndex = responses.findIndex(r => r.chain_id == chainId);
@@ -403,28 +314,11 @@ function renderCodeTab(data) {
     return content;
 }
 
-// A figure caption in the synthesis text links to its chart: open the
-// Plot tab and bring that figure into view. Delegated, so it covers
-// streamed and restored answers alike.
-document.addEventListener('click', (e) => {
-    const ref = e.target.closest('.figure-ref');
-    if (!ref) return;
-    e.preventDefault();
-    activateTab('plot');
-    const target = document.querySelector(
-        `#content-plot .plot-container[data-plot-id="${ref.dataset.plotId}"]`);
-    if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        target.classList.add('plot-highlight');
-        setTimeout(() => target.classList.remove('plot-highlight'), 1600);
-    }
-});
-
 function renderPlotTab(data, id, format) {
     const baseContainer = `
         <div class="plot-container" data-plot-id="${id}">
             <div class="plot-header">
-                <h3>${id && id.startsWith('synthfig_') ? 'Figure' : 'Plot'} ${id ? id.split('_')[1] : ''}:</h3>
+                <h3>Plot ${id ? id.split('_')[1] : ''}:</h3>
                 <div class="plot-header-actions">
                     <button class="plot-query-btn" aria-label="Ask AI about this plot" title="Ask AI about this plot">
                         <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -518,7 +412,7 @@ function renderPlotTab(data, id, format) {
     else if (format === 'png') {
         return `${baseContainer}
             <div class="plot-content">
-                <img src="data:image/png;base64,${data}" alt="${id && id.startsWith('synthfig_') ? 'Figure' : 'Plot'} ${id ? id.split('_')[1] : ''}" class="plot-image">
+                <img src="data:image/png;base64,${data}" alt="Plot ${id ? id.split('_')[1] : ''}" class="plot-image">
             </div>
         </div>`;
     }
@@ -635,10 +529,9 @@ function restoreLatexDelimiters(text, placeholders) {
 
 // Markdown as the page's HTML, its formulas left for KaTeX: what stands between LaTeX delimiters is kept from the
 // markdown parser. `then`: what is done to the HTML before the formulas are put back
-function markdownToHtml(text, then) {
+function markdownToHtml(text) {
     const { text: guarded, placeholders } = protectLatexDelimiters(text);
-    const html = marked.parse(guarded);
-    return restoreLatexDelimiters(typeof then === 'function' ? then(html) : html, placeholders);
+    return restoreLatexDelimiters(marked.parse(guarded), placeholders);
 }
 
 function renderLatex(element) {
@@ -836,64 +729,4 @@ function closePlotFullscreen() {
     body.innerHTML = '';
     modal.classList.remove('visible');
     fullscreenSourceContainer = null;
-}
-
-//--------------------
-//  SYNTHESIS INFOGRAPHIC
-//--------------------
-
-function appendSynthesisImage(imageBase64, mimeType) {
-    const answerTab = document.getElementById('content-answer');
-    if (!answerTab) {
-        // Answer tab not ready yet, retry
-        setTimeout(() => appendSynthesisImage(imageBase64, mimeType), 200);
-        return;
-    }
-    
-    // Don't add duplicate
-    if (answerTab.querySelector('.synthesis-infographic-container')) return;
-    
-    const container = document.createElement('div');
-    container.className = 'synthesis-infographic-container';
-    container.innerHTML = `
-        <div class="synthesis-infographic-header">
-            <h3>Exploration Map (Beta)</h3>
-            <div class="synthesis-infographic-actions">
-                <button class="plot-expand-btn synthesis-expand-btn" aria-label="Expand infographic" title="Full screen">
-                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="15 3 21 3 21 9"/>
-                        <polyline points="9 21 3 21 3 15"/>
-                        <line x1="21" y1="3" x2="14" y2="10"/>
-                        <line x1="3" y1="21" x2="10" y2="14"/>
-                    </svg>
-                </button>
-            </div>
-        </div>
-        <img src="data:${mimeType};base64,${imageBase64}" 
-             alt="Synthesis infographic" 
-             class="synthesis-infographic-image">
-    `;
-    
-    answerTab.appendChild(container);
-    
-    // Attach fullscreen handler
-    const expandBtn = container.querySelector('.synthesis-expand-btn');
-    if (expandBtn) {
-        expandBtn.addEventListener('click', () => {
-            openSynthesisFullscreen(imageBase64, mimeType);
-        });
-    }
-}
-
-function openSynthesisFullscreen(imageBase64, mimeType) {
-    const modal = document.getElementById('plotFullscreenModal');
-    const body  = document.getElementById('plotFullscreenBody');
-    const title = document.getElementById('plotFullscreenTitle');
-    
-    title.textContent = 'Exploration Map';
-    body.innerHTML = `<img src="data:${mimeType};base64,${imageBase64}" 
-                          alt="Synthesis infographic" 
-                          class="plot-fullscreen-image">`;
-    
-    modal.classList.add('visible');
 }

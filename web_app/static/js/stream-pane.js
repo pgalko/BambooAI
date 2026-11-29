@@ -79,7 +79,7 @@
     function count(n, word) { return esc(n) + ' ' + word + (Number(n) === 1 ? '' : 's'); }        // "1 cell", "3 cells"
     function kindLabel(kind) {
         return ({ cell: 'cell', show: 'look-up', names: 'look-up', search: 'search', review: 'review',
-                  ask: 'question', report: 'report', rewrite: 'plain-language version', plain: 'in plain words', figures: 'figures', infographic: 'infographic', routine: 'routine', error: 'lost' })[kind] || kind || '';
+                  ask: 'question', report: 'report', rewrite: 'plain-language version', plain: 'in plain words', figures: 'figures', routine: 'routine', error: 'lost' })[kind] || kind || '';
     }
     function noteGrid(note) {
         const rows = [];
@@ -137,8 +137,8 @@
         },
         turnStart(t) {
             // the figures step after the report (2026-10-11): one card per attempt, a correction named as such
-            const label = typeof t.turn === 'number' ? 'Turn ' + esc(t.turn) : (t.turn === 'rewrite' ? 'Rewrite' : (t.turn === 'review' ? 'Review' : (t.turn === 'infographic' ? 'Infographic' : (t.turn === 'routine' ? 'Routine' :
-                          (t.turn === 'plain' ? 'Steps' : (t.turn === 'figures' ? 'Figures' + (t.attempt > 1 ? ' · correction ' + esc(t.attempt - 1) : '') : esc(t.turn)))))));
+            const label = typeof t.turn === 'number' ? 'Turn ' + esc(t.turn) : (t.turn === 'rewrite' ? 'Rewrite' : (t.turn === 'review' ? 'Review' : (t.turn === 'routine' ? 'Routine' :
+                          (t.turn === 'plain' ? 'Steps' : (t.turn === 'figures' ? 'Figures' + (t.attempt > 1 ? ' · correction ' + esc(t.attempt - 1) : '') : esc(t.turn))))));
             const seatModel = t.seat ? esc(t.seat) + (t.model ? ' · ' + esc(String(t.model).split('/').pop()) : '') : '';
             return '<details class="sp-turn live' + (t.kept ? ' kept' : '') + (t.quiet ? ' quiet' : '') + (t.review ? ' review' : '') + '"' + (t.quiet || t.kept ? '' : ' open') + ' data-turn="' + esc(t.turn) + '"' +
                 (t.review ? ' data-review="1" data-seat-model="' + seatModel + '"' : '') + '>' +
@@ -431,7 +431,7 @@
     window.paneToken = function (text) {
         if (!liveCard) return false;
         liveRaw += text;
-        if (liveCard.classList.contains('quiet')) return true;      // a quiet card (the infographic's YAML) shows nothing
+        if (liveCard.classList.contains('quiet')) return true;      // a quiet card (the figures step's code) shows nothing
         if (noteSeen) return true;
         const cut = liveRaw.indexOf('###NOTE###');
         let visible = cut >= 0 ? liveRaw.slice(0, cut) : liveRaw;

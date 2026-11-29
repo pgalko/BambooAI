@@ -249,7 +249,7 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 /* the answer tab's toolbar (content-rendering.js and pdf-export.js wrap the empty anchor h3 with the two buttons) */
 #content-answer.active { position: relative; }
 #content-answer .tab-header-container { position: absolute; top: 18px; right: 24px; display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: none; z-index: 2; }
-#content-answer .tab-header-container h3 { display: none; }   /* the anchor, or 'Synthesis:' - the tab already says it */
+#content-answer .tab-header-container h3 { display: none; }   /* the anchor; on a page kept from before 0372, 'Synthesis:' - the tab already says it */
 #content-answer .simplified-summary-btn, #content-answer .pdf-export-btn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; margin: 0; border: 1px solid var(--border-color); border-radius: var(--r-2); background: none; color: var(--text-secondary); font-family: var(--font-ui); font-size: var(--fs-small); cursor: pointer; transition: none; box-shadow: none; transform: none; }
 #content-answer .simplified-summary-btn:hover:not(:disabled), #content-answer .pdf-export-btn:hover:not(:disabled) { color: var(--text-primary); border-color: var(--text-tertiary); background: none; transform: none; }
 #content-answer .simplified-summary-btn.active, #content-answer .simplified-summary-btn.simplified-active { border-color: var(--chip-model-border); color: var(--c-model); }
@@ -362,8 +362,6 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 #workflowMapModal .wf-node--ancestor { border-color: var(--chip-model-border); }
 #workflowMapModal .wf-node--fork { border-style: dashed; border-color: var(--accent-replay); }
 #workflowMapModal .wf-node--fork .wf-node-chain { color: var(--c-lookup); }
-#workflowMapModal .wf-node--synthesis { border-color: var(--chip-kernel-border); }
-#workflowMapModal .wf-node--synthesis .wf-node-chain { color: var(--c-kernel); }
 #workflowMapModal .wf-path-active .wf-node:not(.wf-node--ancestor):not(.wf-node--active) { opacity: .45; }
 /* how a box's question was made (docs/ARCHITECT_DESIGN.md §2.9, 2026-11-15): a tag on the box's top edge - Pathfinder, or a brief not yet run */
 #workflowMapModal .wf-node-made { position: absolute; top: -8px; right: 8px; padding: 0 6px; border: 1px solid var(--chip-model-border); border-radius: 8px; background: var(--bg-primary); font-family: var(--font-ui); font-size: 9.5px; line-height: 14px; color: var(--c-model); }

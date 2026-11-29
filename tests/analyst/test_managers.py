@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, ROOT, os.path.join(ROOT, "delve")]
 import _stubs  # noqa: F401,E402
 from unittest import mock  # noqa: E402
-os.environ["OPENAI_API_KEY"] = "x"; os.environ["EXECUTION_MODE"] = "local"; os.environ["SYNTHESIS_INFOGRAPHIC"] = "false"
+os.environ["OPENAI_API_KEY"] = "x"; os.environ["EXECUTION_MODE"] = "local"
 import numpy as np, pandas as pd  # noqa: E402
 
 passed, failed = [], []
@@ -24,7 +24,6 @@ os.chdir(tempfile.mkdtemp())                           # storage/ and logs/ land
 from bambooai import bambooai as B  # noqa: E402
 from bambooai.code_executor import CodeExecutor  # noqa: E402
 from bambooai.web_output_manager import WebOutputManager  # noqa: E402
-from bambooai.messages import prompts as PR  # noqa: E402
 
 TRIAL = pd.DataFrame({"plot": range(1, 201), "regime": np.tile(["A", "B"], 100), "yield_t_ha": np.random.default_rng(1).normal(4.4, 0.3, 200).round(2)})
 TRIAL.loc[TRIAL.regime == "B", "yield_t_ha"] += 0.5
@@ -56,11 +55,9 @@ check("what a model writes: a piece is a text event under its chain, a thought a
 page.display_error(ValueError("no data is loaded"), chain_id="c1")
 page.display_system_messages("Stopped.", chain_id="c1")
 page.display_call_summary("Chain ID: c1\nTotal Tokens: 150\n")
-page.send_synthesis_image("PHN2Zz4=", "image/svg+xml", chain_id="c1")
 page.send_chain_id("t1", "c1", "d1", parent_chain_id=None)
-check("the notices: an error, a system message, the call summary, the infographic and the chain's ids each go out as the event the page reads",
+check("the notices: an error, a system message, the call summary and the chain's ids each go out as the event the page reads",
       sent(page) == [{"error": "no data is loaded", "chain_id": "c1"}, {"system_message": "Stopped."}, {"call_summary": "Chain ID: c1\nTotal Tokens: 150\n"},
-                     {"type": "synthesis_image", "data": "PHN2Zz4=", "mime_type": "image/svg+xml", "chain_id": "c1"},
                      {"type": "id", "thread_id": "t1", "chain_id": "c1", "df_id": "d1", "parent_chain_id": None}])
 
 nothing = page.get_user_input()
@@ -161,13 +158,10 @@ check("the manager defines no method nothing calls: each is called by the produc
       "script, the prompt for a question, the silent mode and the assistant's consultation were defined and never called)", idle == [] and len(product) > 100000, idle)
 
 HOST = source("bambooai", "bambooai.py")
-in_file = set(__import__("yaml").safe_load(source("bambooai", "messages", "default_prompts.yaml")))
-read = set(re.findall(r"\.prompts\.(\w+)", HOST))
-loaded = PR.PromptManager()
-check("prompts (0345): the prompts in the file, the names the loader lists and the names the host reads are the same, and each loads as text - no name without a "
-      "prompt (the list named 25 of the first version's), no prompt without a reader (the file held one)",
-      bool(in_file) and in_file == set(PR._EXPECTED_TEMPLATES) == read and all(isinstance(getattr(loaded, n, None), str) and getattr(loaded, n).strip() for n in in_file),
-      (sorted(in_file), sorted(PR._EXPECTED_TEMPLATES), sorted(read)))
+check("prompts (0372): the file of prompts held the infographic's alone (0345: of the first version's 25) and went with it, with its loader - the host reads no "
+      "prompt of its own; the analyst's are analyst/contract.md and the files beside it",
+      not os.path.exists(os.path.join(ROOT, "bambooai", "messages", "default_prompts.yaml")) and not os.path.exists(os.path.join(ROOT, "bambooai", "messages", "prompts.py"))
+      and not re.search(r"\bprompts\b|PromptManager", HOST), re.findall(r".*\bprompts\b.*", HOST)[:3])
 
 listed = tomllib.loads(source("pyproject.toml"))["project"]["dependencies"] + [line for line in source("requirements.txt").splitlines() if line.strip() and not line.startswith("#")]
 asked_for = {re.split(r"[<>=!;\[ ]", entry.strip(), maxsplit=1)[0].lower() for entry in listed}
