@@ -2,7 +2,8 @@
 // box for it, the dialog's three steps - Pick, Outline, the document - and the document read from Saved workflows.
 // The module driven on the mini DOM with a scripted server: what each step sends and what the person sees of what
 // comes back, the marks and the outline as the person changes them, the writing's progress, the replacement asked
-// before, the chains cited, the box's light on the map. Then the page's hooks, read from the source. The real thing, in
+// before, the chains cited, the box's light on the map, the plots as pictures and full size. Then the page's hooks,
+// read from the source. The real thing, in
 // a real browser on the real page, is in tests/e2e/test_stack.py. An invented field trial.
 // Run: node tests/analyst/test_synthesis.js
 'use strict';
@@ -33,6 +34,9 @@ window.WorkflowGraph = { row: (name, value) => '<div class="wf-info-row"><span>'
 let others = false; window.NextQuestionsUI = { holds: () => others };
 // the stream reader the page shares (architect.js): a line at a time; how a chain's question was made, as the map's box says it: here, typed
 window.ArchitectUI = { readStream: async (r, each) => { (await r.text()).split('\n').filter(l => l.trim()).forEach(l => each(JSON.parse(l))); }, mark: () => '' };
+// the plotting library: a picture of a figure made at once, its address counting the pictures made; a plot full size, as the page's own view shows one
+const images = []; global.Plotly = { toImage: (fig, opts) => { images.push([fig, opts]); return Promise.resolve('data:image/png;base64,' + images.length); } };
+const zoomed = []; global.showPlotFullscreen = (name, fig) => zoomed.push([name, fig]);
 require(path.join(web, 'static', 'js', 'synthesis.js'));
 const S = window.SynthesisUI;
 const tick = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
@@ -44,7 +48,8 @@ const text = el => { const said = n => (n.nodeType === 3 ? n.data : n.children.m
 // ---- a thread of five chains on the page: a line of three, a chain from the first, a chain still running; its plots as its Plots tab holds them
 const fig = (title, ys) => JSON.stringify({ data: [{ type: 'bar', y: ys }], layout: { title: { text: title } } });
 const plotTab = figs => '<div id="content-plot" class="tab-content">' + figs.map(f => '<div class="plot-container"><div data-plotly-json="' + f.replace(/"/g, '&quot;') + '"></div></div>').join('') + '</div>';
-const CHAINS = [{ chain_id: 101, thread_id: 't1', parentChainId: null, queryText: 'Does regime B raise yield over A?', contentOutput: plotTab([fig('Yield by regime', [5, 6]), fig('The gap resampled', [1, 2])]) },
+const sized = (title, ys, width, height) => JSON.stringify({ data: [{ type: 'bar', y: ys }], layout: { title: { text: title }, width, height } });      // a figure made for a size of its own
+const CHAINS = [{ chain_id: 101, thread_id: 't1', parentChainId: null, queryText: 'Does regime B raise yield over A?', contentOutput: plotTab([fig('Yield by regime', [5, 6]), sized('The gap resampled', [1, 2], 900, 380)]) },
                 { chain_id: 102, thread_id: 't1', parentChainId: 101, queryText: 'And regime C?', contentOutput: plotTab([fig('Regime C', [5, 5])]) },
                 { chain_id: 103, thread_id: 't1', parentChainId: 102, queryText: 'Season by season?', contentOutput: '' },
                 { chain_id: 104, thread_id: 't1', parentChainId: 101, queryText: 'Keep the soil types apart.', contentOutput: '<div id="content-plot" class="tab-content"><div class="plot-container"><img class="plot-image" src="data:image/png;base64,AAAA"></div></div>' },
@@ -110,6 +115,25 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     same(opened.nums, [[true, '+0.57 (+0.38 to +0.76) t/ha B - A within soil'], [false, '+120 t/ha Plots compared']]) && same(opened.plots, [['Yield by regime', 'Key'], ['Plot 2', 'Supporting']])
     && same(keyed, ['103', 'chain 3', 'Key', 'key']) && same(S.state.picks.numbers, ['101:1', '102:1', '101:2']) && S.state.picks.plots['101:2'] === 'out'
     && same($$('#synthesisModal .sy-tally span').map(text), ['2 key chains', '2 supporting', '0 left out', '3 numbers', '1 key plots', '2 supporting plots']), [opened, keyed, S.state.picks, $$('#synthesisModal .sy-tally span').map(text)]);
+  await tick();
+  const pic = el => { const i = el && el.querySelector('img'); return i ? [i.getAttribute('src'), i.getAttribute('width')] : null; };
+  const thumbs = $$('#synthesisModal .sy-chain[data-chain="101"] .sy-plot').map(p => [p.querySelector('.th').getAttribute('data-act'), pic(p.querySelector('.th')), p.querySelector('.cap').getAttribute('title')]);
+  const drawnAs = images.map(([f, o]) => [f.layout.title.text, f.layout.width, f.layout.height, o.width, o.height, o.scale, o.format]);
+  click($('#synthesisModal .sy-chain[data-chain="101"] [data-act="mark"][data-mark="supporting"]')); await tick();
+  const again = [images.length, pic($('#synthesisModal .sy-chain[data-chain="101"] .sy-plot .th'))];
+  click($('#synthesisModal .sy-chain[data-chain="101"] [data-act="mark"][data-mark="key"]'));
+  click($('#synthesisModal .sy-chain[data-chain="104"] .txt')); await tick();
+  const png = pic($('#synthesisModal .sy-chain[data-chain="104"] .sy-plot .th'));
+  click($('#synthesisModal .sy-chain[data-chain="101"] .sy-plot .th')); click($('#synthesisModal .sy-chain[data-chain="104"] .sy-plot .th'));
+  click($('#synthesisModal .sy-chain[data-chain="104"] .txt'));
+  check('a chain\'s plots are pictures of the plots (0374): each figure drawn at the size it was made for - its own, else the Plots tab\'s, 1100 by 450 - at twice the pixels, and shrunk '
+    + 'into its card; a picture of the page\'s is itself; a caption whole under the pointer; drawn once, however often the dialog is drawn again. A click opens the plot full size, in the page\'s '
+    + 'own view of one: the figure itself, or the picture, named by its chain and its place',
+    same(thumbs, [['zoom', ['data:image/png;base64,1', '1100'], 'Yield by regime'], ['zoom', ['data:image/png;base64,2', '900'], null]])
+    && same(drawnAs, [['Yield by regime', 1100, 450, 1100, 450, 2, 'png'], ['The gap resampled', 900, 380, 900, 380, 2, 'png']])
+    && same(again, [2, ['data:image/png;base64,1', '1100']]) && same(png, ['data:image/png;base64,AAAA', null])
+    && same(zoomed.map(z => [z[0], z[1].data ? z[1].layout.title.text : z[1].png]), [['chain 1 · plot 1', 'Yield by regime'], ['chain 4 · plot 1', 'data:image/png;base64,AAAA']]),
+    [thumbs, drawnAs, again, png, zoomed]);
   click($('#synthesisModal .sy-chain[data-chain="103"] [data-mark="out"]'));
   const tick4 = $('#synthesisModal .sy-bh input[data-id="104"]'); tick4.checked = false; $('#synthesisModal').dispatch('change', tick4);
   check('a line taken out by its tick: its chains are out of the synthesis, whatever their marks - it says not included, and its rows are folded away; ticked again, they are back',
@@ -127,8 +151,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     + 'name and a purpose to change in place, what each uses as chips -, and what goes in and stands in no section',
     calls.length === 1 && calls[0][0] === '/synthesis/outline' && same(sent.picks, S.state.picks) && sent.again === false && $('#synthesisModal .sy-title').getAttribute('value') === 'B ahead of A; C level'
     && same(cards(), ['(Opening)', '(Key numbers)', '1 B is ahead of A | chain 1 × chain 2 × +0.57 B - A within soil × Yield by regime ×', '2 C is level with A | chain 2 × +0.04 C - A within soil ×',
-                      '(Limitations and open questions)', '(Appendix)']) && text($('#synthesisModal .sy-tray')) === 'Not in a section chain 4 × +120 Plots compared × Regime C × The gap by soil ×',
+                      '(Limitations and open questions)', '(Appendix)']) && text($('#synthesisModal .sy-tray')) === 'Not in a section chain 4 × +120 Plots compared ×',
     [cards(), text($('#synthesisModal .sy-tray'))]);
+  const appendix = () => $$('#synthesisModal .sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.getAttribute('data-id'));
+  check('... the appendix lists the plots it will hold - those kept that stand in no section, in the order of their chains - each a chip with its picture and its caption (0374)',
+    same(appendix(), ['102:1', '104:1']) && text($('#synthesisModal .sy-sec.fixed [data-drop="app"]')) === 'Regime C × The gap by soil ×'
+    && $('#synthesisModal .sy-sec.fixed [data-drop="app"] [data-id="102:1"] .pt-th').getAttribute('data-act') === 'zoom', [appendix(), text($('#synthesisModal .sy-sec.fixed [data-drop="app"]'))]);
   check('... the side says nothing is written yet, how to change the outline, and what the writing takes - on the hosted edition, one query',
     text($('#synthesisModal .sy-side')).includes('About a minute. Counts as one query.') && text($('#synthesisModal .sy-side .ui-side-label')) === 'Nothing is written yet', text($('#synthesisModal .sy-side')));
   const head = $('#synthesisModal .sy-sec[data-sec="0"] [data-edit="heading"]'); head.textContent = '  B is ahead\n of A, on every soil  ';
@@ -144,10 +172,30 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     S.state.outline.title === 'B leads; C does not' && S.state.outline.sections[0].heading === 'B is ahead of A, on every soil' && same(S.state.outline.sections[1].numbers, [])
     && tray.includes('+0.04 C - A within soil ×') && same(S.state.outline.sections[1].chains, ['102', '104']) && S.state.outline.sections.length === 3 && S.state.outline.sections[2].heading === 'New section'
     && text($('#synthesisModal .sy-sec[data-sec="2"] .items')) === 'Drag a chain here: a section without one is not written.', [S.state.outline, tray]);
+  click($('#synthesisModal .sy-tray [data-act="drop-item"][data-kind="n"][data-id="101:2"]'));
+  const unticked = [S.state.picks.numbers.slice(), text($('#synthesisModal .sy-tray'))];
+  click($('#synthesisModal [data-drop="app"] [data-act="drop-item"][data-id="102:1"]'));
+  const leftOut = [S.state.picks.plots['102:1'], appendix()];
+  click($('#synthesisModal .sy-sec[data-sec="0"] [data-act="drop-item"][data-kind="pt"]'));
+  const toAppendix = [S.state.picks.plots['101:1'], S.state.outline.sections[0].plots.slice(), appendix()];
+  $('#synthesisModal').dispatch('dragstart', $('#synthesisModal [data-drop="app"] [data-drag="pt"][data-id="101:1"]'));
+  $('#synthesisModal').dispatch('drop', $('#synthesisModal .sy-sec[data-sec="0"] .items'));
+  $('#synthesisModal').dispatch('dragstart', $('#synthesisModal .sy-sec[data-sec="0"] [data-drag="n"]'));
+  $('#synthesisModal').dispatch('drop', $('#synthesisModal [data-drop="app"]'));
+  check('... × under Not in a section leaves a number out - unticked, as Pick shows it -; × in the appendix leaves a plot out of the synthesis - Leave out -; × on a plot in a section moves it '
+    + 'to the appendix - supporting -, and a plot dragged from the appendix into a section stands in the text - key; a number goes into no appendix (0374)',
+    same(unticked, [['101:1', '102:1'], 'Not in a section +0.04 C - A within soil ×']) && same(leftOut, ['out', ['104:1']]) && same(toAppendix, ['supporting', [], ['101:1', '104:1']])
+    && S.state.picks.plots['101:1'] === 'key' && same(S.state.outline.sections[0].plots, ['101:1']) && same(appendix(), ['104:1']) && same(S.state.outline.sections[0].numbers, ['101:1'])
+    && text($('#synthesisModal .sy-tray')) === 'Not in a section +0.04 C - A within soil ×', [unticked, leftOut, toAppendix, S.state.picks.plots, appendix()]);
   click($('#synthesisModal [data-act="drop-sec"][data-sec="2"]'));
-  click($('#synthesisModal [data-act="back"]')); calls.length = 0;
+  click($('#synthesisModal [data-act="back"]'));
+  const pickShows = (c, p) => ($('#synthesisModal .sy-chain[data-chain="' + c + '"] .sy-plot [data-id="' + p + '"].on') || {}).textContent;
+  click($('#synthesisModal .sy-chain[data-chain="102"] .txt'));
+  const marked = pickShows('102', '102:1');
+  click($('#synthesisModal .sy-chain[data-chain="102"] .txt')); calls.length = 0;
   click($('#synthesisModal [data-act="next"]')); await tick();
-  check('back to Pick and on again with the marks as they were: the outline as the person left it, and no call', calls.length === 0 && S.state.step === 'outline' && S.state.outline.title === 'B leads; C does not', calls);
+  check('back to Pick and on again with the marks as they were - those the outline changed among them: Pick shows a plot left out there as Leave out -: the outline as the person left it, '
+    + 'and no call', calls.length === 0 && S.state.step === 'outline' && S.state.outline.title === 'B leads; C does not' && marked === 'Leave out', [calls, marked]);
 
   // ---- Write: a section at a time, then the document; the thread saved with it
   let release;
@@ -159,7 +207,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const during = [text($('#synthesisModal .sy-working')), $('#synthesisModal [data-act="write"]').hasAttribute('disabled'), S.holds(), toasts.slice(-1)[0]];
   check('Write sends the marks, the outline as the person left it and the plots the document can show - the key and supporting plots of the chains in it, as the page holds them: a figure, or a '
     + 'picture -; while it is written the side says so and nothing starts beside it',
-    calls.length === 1 && calls[0][0] === '/synthesis/write' && same(w.outline, S.state.outline) && same(Object.keys(w.figures).sort(), ['101:1', '102:1', '104:1'])
+    calls.length === 1 && calls[0][0] === '/synthesis/write' && same(w.outline, S.state.outline) && same(Object.keys(w.figures).sort(), ['101:1', '104:1'])
     && w.figures['101:1'].json === fig('Yield by regime', [5, 6]) && same(w.figures['104:1'], { png: 'data:image/png;base64,AAAA' }) && !('101:2' in w.figures)
     && same(during, ['Writing section 1 of 2…', true, true, 'The synthesis is being made. Wait for it.']), [Object.keys(w.figures), during]);
   release(); await tick();
@@ -177,6 +225,22 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same(art.querySelectorAll('figcaption').map(text), ['Figure 1. Yield by regime chain 1', 'A1. Plot 2 chain 1', 'A2. Regime C chain 2'])
     && same($$('#synthesisModal .sy-toc a').map(text), ['Opening', 'Key numbers', '1. B is ahead of A', '2. C is level with A', 'Limitations and open questions', 'Appendix: supporting plots']),
     [text(art.querySelector('.sy-by')), art.querySelectorAll('.sy-cite').map(c => c.getAttribute('data-n')), art.querySelectorAll('figcaption').map(text)]);
+
+  await tick();
+  const figs = art.querySelectorAll('.sy-fig').map(f => [f.className, f.querySelector('.pl').getAttribute('data-act'), pic(f.querySelector('.pl')) || text(f.querySelector('.pl'))]);
+  zoomed.length = 0; click(art.querySelector('.sy-fig .pl'));
+  check('the document\'s figures are pictures of the plots, drawn at their own size and shrunk to the document\'s width - those in the text and the appendix\'s alike, one a row -; a plot the '
+    + 'page did not send says it is not on the page; a click opens the plot full size (0374)',
+    same(figs, [['sy-fig', 'zoom', ['data:image/png;base64,1', '1100']], ['sy-fig', 'zoom', 'This plot is not on the page.'], ['sy-fig', 'zoom', 'This plot is not on the page.']])
+    && !art.querySelector('.sy-app') && same(zoomed.map(z => [z[0], z[1].layout.title.text]), [['chain 1 · plot 1', 'Yield by regime']]), [figs, zoomed]);
+  const printed = []; images.length = 0;
+  global.printLayout = l => Object.assign({}, l, { paper_bgcolor: '#ffffff' }); global.renderPdfHead = m => '<div class="head">' + m.title + '</div>';
+  global.dressForPrint = () => {}; global.printNode = async (box, name) => { printed.push([name, box.querySelectorAll('img').map(i => i.getAttribute('src'))]); };
+  click($('#synthesisModal [data-act="pdf"]')); await tick();
+  check('PDF: the figures as pictures on the print layout - white paper -, at the size the plots were made for (0374); the appendix one a row as on screen',
+    same(printed, [['B ahead of A; C level', ['data:image/png;base64,1']]]) && same(images.map(([f, o]) => [f.layout.paper_bgcolor, f.layout.width, f.layout.height, o.width, o.height, o.scale]), [['#ffffff', 1100, 450, 1100, 450, 2]]),
+    [printed, images]);
+  ['printLayout', 'renderPdfHead', 'dressForPrint', 'printNode'].forEach(k => { delete global[k]; });
 
   // ---- the box written; a cite; the next Write asks first
   const lit = S.head(CHAINS);
@@ -266,10 +330,36 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('a step that fails says why in the side, and the dialog stays; a server that cannot be reached says so',
     failedPick === 'The suggestion could not be made: the model\'s reply could not be read (it marks no chain).' && text($('#synthesisModal .sy-error')) === 'Nothing came back: the server could not be reached.'
     && $('#synthesisModal').style.display === 'flex' && !S.holds(), [failedPick, text($('#synthesisModal .sy-error'))]);
+  const big = doc.createElement('div'); big.id = 'plotFullscreenModal'; big.className = 'plot-fullscreen-modal visible'; doc.body.appendChild(big);
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
+  const underBig = $('#synthesisModal').style.display;
+  big.classList.remove('visible');
   doc.dispatch('keydown', doc.body, { key: 'Escape' });
   single = true;
-  check('Escape shuts the dialog; on the self-hosted edition the writing is no query, and the side does not say it counts', $('#synthesisModal').style.display === 'none'
+  check('Escape shuts the dialog - not while a plot is open full size over it: that view shuts first (0374) -; on the self-hosted edition the writing is no query, and the side does not say it counts',
+    underBig === 'flex' && $('#synthesisModal').style.display === 'none'
     && !S.build.outline.toString().includes('Counts as one query') && S.WORDS.query === ' Counts as one query.', null);
+
+  // ---- × on a chain under Not in a section: out of the synthesis, its plots with it; the outline kept with the marks
+  delete S.records.t1; answers['/synthesis/t1'] = { json: { synthesis: {} } };
+  answers['/synthesis/pick'] = () => ({ lines: [{ synthesis: { chains: MAT, picks: JSON.parse(JSON.stringify(PICKS)), why: WHY } }] });
+  S.head(CHAINS); await tick(); S.head(CHAINS).open(); await tick();
+  click($('#synthesisModal [data-act="next"]')); await tick();
+  click($('#synthesisModal .sy-tray [data-act="drop-item"][data-kind="ch"][data-id="104"]'));
+  click($('#synthesisModal .sy-sec[data-sec="0"] [data-act="drop-item"][data-kind="ch"][data-id="102"]'));
+  const toTray = text($('#synthesisModal .sy-tray'));
+  click($('#synthesisModal .sy-tray [data-act="drop-item"][data-kind="ch"][data-id="102"]'));
+  const chainOut = [S.state.picks.chains['104'], S.state.picks.chains['102'], toTray, text($('#synthesisModal .sy-tray')), appendix(), S.state.outline.sections.map(s => s.numbers),
+                    S.state.outlineFor === JSON.stringify(S.state.picks)];
+  click($('#synthesisModal [data-act="back"]'));
+  const chainShows = [rows()[1], rows()[3]];
+  calls.length = 0; click($('#synthesisModal [data-act="next"]')); await tick();
+  check('... × on a chain in a section takes it out of every section; under Not in a section, × leaves it out - Leave out in Pick - with its numbers and plots; on to the outline again, '
+    + 'it is as the person left it, and no call (0374)',
+    same(chainOut, ['out', 'out', 'Not in a section chain 2 ×', null, ['101:2'], [['101:1'], []], true])
+    && same(chainShows, [['102', 'chain 2', 'Leave out', 'out'], ['104', 'chain 4', 'Leave out', 'out']]) && calls.length === 0 && S.state.step === 'outline',
+    [chainOut, chainShows, calls]);
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
 
   // ---- the lines of a thread
   const L = S.lines([{ chain_id: 1, parentChainId: null }, { chain_id: 2, parentChainId: 1 }, { chain_id: 3, parentChainId: 2 }, { chain_id: 4, parentChainId: 1 }, { chain_id: 5, parentChainId: null },
@@ -298,6 +388,23 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && /#workflowMapModal \.wf-thread \{[^}]*border-color: var\(--chip-kernel-border\);/.test(shellCss) && /#workflowMapModal \.wf-thread--none \{[^}]*border-style: dashed;/.test(shellCss)
     && shellCss.includes('#workflowMapModal .wf-lit .wf-node:not(.wf-node--key):not(.wf-node--sup) { opacity: .38; }') && /#workflowMapModal \.wf-node\.wf-node--sup \{[^}]*border-style: dashed;/.test(shellCss)
     && /#synthesisModal \{[^}]*position: fixed; left: 46px; top: 40px;/.test(dlgCss) && dlgCss.includes('#workflowManagerModal .workflow-card-footer .workflow-card-synthesis { color: var(--c-kernel); border-color: var(--chip-kernel-border); }'), null);
+  const cr = js('content-rendering.js');
+  check('a plot full size is the page\'s own view of one (0374): the Plots tab\'s cards and the synthesis open their plots there; the dialog hears Escape before it, and leaves it to it; '
+    + 'the print\'s appendix is one a row',
+    cr.includes('function showPlotFullscreen(name, fig) {') && cr.includes("showPlotFullscreen(`Plot ${plotNum}`, plotlyDiv && plotlyDiv.data ? { data: plotlyDiv.data, layout: plotlyDiv.layout } : (plotImage ? { png: plotImage.src } : null));")
+    && !cr.includes('fullscreenSourceContainer') && src.includes("showPlotFullscreen(WORDS.plotOf(n, id.split(':')[1]), shown);")
+    && src.includes("document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !fullSize()) { e.stopPropagation(); close(); } }, true);")
+    && !pe.includes('.sy-app') && !/sy-app\b/.test(src) && !src.includes('newPlot'), null);
+  check('the styles of the plots (0374): a thumbnail the whole picture shrunk into its box, its shape kept, a click on it opens the plot; a caption cut to its first lines - two on a chip, '
+    + 'three on a card -; a figure the picture at the size it was drawn, shrunk to the document, which is wider than its text; a chain\'s chip on one line, and the key numbers\' chain column '
+    + 'only as wide as it',
+    dlgCss.includes('#synthesisModal .sy-plot .th img, #synthesisModal .pt-th img { display: block; width: 100%; height: 100%; object-fit: contain; }')
+    && /#synthesisModal \.sy-plot \.th \{[^}]*cursor: zoom-in;/.test(dlgCss) && /#synthesisModal \.pt-th \{[^}]*width: 160px; height: 72px;[^}]*cursor: zoom-in;/.test(dlgCss)
+    && /#synthesisModal \.sy-pt \.t \{[^}]*-webkit-line-clamp: 2;/.test(dlgCss) && /#synthesisModal \.sy-plot \.cap \{[^}]*-webkit-line-clamp: 3;/.test(dlgCss)
+    && dlgCss.includes('#synthesisModal .sy-doc { max-width: 1060px;') && dlgCss.includes('#synthesisModal .sy-doc > :not(.sy-fig) { max-width: 820px; margin-left: auto; margin-right: auto; }')
+    && dlgCss.includes('#synthesisModal .sy-fig .pl img { display: block; max-width: 100%; height: auto; }') && /#synthesisModal \.sy-fig \.pl \{[^}]*width: fit-content; max-width: 100%;[^}]*cursor: zoom-in;/.test(dlgCss)
+    && /#synthesisModal \.sy-cite \{[^}]*white-space: nowrap;/.test(dlgCss) && dlgCss.includes('#synthesisModal .sy-numbers td:last-child { width: 1%; white-space: nowrap; }')
+    && !dlgCss.includes('.sy-app') && !dlgCss.includes('.sy-fig.small'), null);
   const markup = [S.build.pick, S.build.outline, S.build.doc, S.build.head].map(f => f.toString()).join('\n');
   const said = JSON.stringify(S.WORDS) + Object.values(S.WORDS).filter(v => typeof v === 'function').map(f => f(3, 4, 5, 6)).join(' ') + Object.values(S.WORDS.working).concat(Object.values(S.WORDS.box)).filter(v => typeof v === 'function').map(f => f(1, 3)).join(' ');
   check('the module\'s markup has no inline handlers, and what it says is in one place, in plain words - no word of the code\'s',

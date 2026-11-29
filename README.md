@@ -343,15 +343,17 @@ what goes in; the model suggests and writes, and computes nothing. No plot is dr
 
 1. **Pick.** Each chain is **Key**, **Supporting** or **Leave out**. The first time, one model call suggests the
    marks and says why. Open a chain to choose its numbers and plots; a line of the thread can be left out whole.
-2. **Outline.** One call proposes a title and sections. Rename, reorder or remove them, and drag chains, numbers
-   and plots between them.
+2. **Outline.** One call proposes a title and sections. Rename, reorder or remove them, and drag chains, numbers and
+   plots between them. A plot in a section stands in the text; the appendix lists the others, and × there leaves one
+   out.
 3. **Write.** Each section is written from its own chains, then the opening and the limitations. Every number in
    the text must be one you kept: a section with another is written again, and a number that stays is underlined.
 
-The document cites its chains (a click opens one), lists the numbers you kept, shows the plots you chose and
-exports to PDF. Writing it saves the thread, and the thread's card in **Saved workflows** gets a **Synthesis**
-button that opens the document to read. A thread has one synthesis; writing again replaces it, after asking. On
-the hosted service a synthesis counts as one query. See [`docs/SYNTHESIS_DESIGN.md`](docs/SYNTHESIS_DESIGN.md).
+The document cites its chains (a click opens one), lists the numbers you kept, shows the plots you chose - a click
+opens one full size - and exports to PDF. Writing it saves the thread, and the thread's card in **Saved workflows**
+gets a **Synthesis** button that opens the document to read. A thread has one synthesis; writing again replaces it,
+after asking. On the hosted service a synthesis counts as one query. See
+[`docs/SYNTHESIS_DESIGN.md`](docs/SYNTHESIS_DESIGN.md).
 
 ### Saved analyses as memory
 

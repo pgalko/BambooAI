@@ -359,10 +359,8 @@ function injectPrintStyles() {
                 color: #1a1a1a;
             }
             
-            /* a synthesis (synthesis.js): a figure's caption under it, the appendix two figures a row */
+            /* a synthesis (synthesis.js): a figure's caption under it */
             #pdf-print-container .pdf-chart figcaption { margin-top: 2mm; font-size: 9pt; color: #555; }
-            #pdf-print-container .sy-app { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-            #pdf-print-container .sy-app .pdf-chart { margin: 0; }
 
             /* Footer branding */
             #pdf-print-container .pdf-footer {

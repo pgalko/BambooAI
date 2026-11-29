@@ -629,8 +629,6 @@ function attachPlotQueryListeners(element) {
 //  PLOT FULLSCREEN
 //--------------------
 
-let fullscreenSourceContainer = null;
-
 function initializePlotFullscreenModal() {
     const modalHtml = `
     <div id="plotFullscreenModal" class="plot-fullscreen-modal">
@@ -670,49 +668,32 @@ function initializePlotFullscreenModal() {
 }
 
 function openPlotFullscreen(plotContainer) {
-    const modal = document.getElementById('plotFullscreenModal');
-    const body  = document.getElementById('plotFullscreenBody');
-    const title = document.getElementById('plotFullscreenTitle');
-
     const plotId  = plotContainer.dataset.plotId;
     const plotNum = plotId ? plotId.split('_')[1] : '';
-    title.textContent = `Plot ${plotNum}`;
+    const plotlyDiv = plotContainer.querySelector('.js-plotly-plot'), plotImage = plotContainer.querySelector('.plot-image');
+    showPlotFullscreen(`Plot ${plotNum}`, plotlyDiv && plotlyDiv.data ? { data: plotlyDiv.data, layout: plotlyDiv.layout } : (plotImage ? { png: plotImage.src } : null));
+}
 
+// A plot full screen: a Plotly figure - {data, layout} - live, to pan and zoom, filling the screen; or a picture - {png}.
+// The Plots tab's cards open their plots here, and so do a synthesis' (synthesis.js)
+function showPlotFullscreen(name, fig) {
+    const modal = document.getElementById('plotFullscreenModal');
+    const body  = document.getElementById('plotFullscreenBody');
+    document.getElementById('plotFullscreenTitle').textContent = name;
     body.innerHTML = '';
-    fullscreenSourceContainer = plotContainer;
 
-    // ── Plotly (interactive) ──────────────────────────────
-    const plotlyDiv = plotContainer.querySelector('.js-plotly-plot');
-    if (plotlyDiv && plotlyDiv.data) {
+    if (fig && fig.data) {
         const fsDiv = document.createElement('div');
         fsDiv.id = 'plotFullscreenPlotly';
         body.appendChild(fsDiv);
-
-        const layout = Object.assign({}, plotlyDiv.layout, {
-            autosize: true,
-            width:  undefined,
-            height: undefined,
-            dragmode: 'pan'                 // CHANGED: enable pan
-        });
-
+        const layout = Object.assign({}, fig.layout, { autosize: true, width: undefined, height: undefined, dragmode: 'pan' });
         modal.classList.add('visible');
-
         requestAnimationFrame(() => {
-            Plotly.newPlot(fsDiv, plotlyDiv.data, layout, {
-                responsive: true,
-                displayModeBar: true,
-                scrollZoom: true            // CHANGED: enable scroll zoom
-            });
+            Plotly.newPlot(fsDiv, fig.data, layout, { responsive: true, displayModeBar: true, scrollZoom: true });
         });
         return;
     }
-
-    // ── Static PNG ────────────────────────────────────────
-    const plotImage = plotContainer.querySelector('.plot-image');
-    if (plotImage) {
-        body.innerHTML = `<img src="${plotImage.src}" alt="Plot ${plotNum}" class="plot-fullscreen-image">`;
-    }
-
+    if (fig && fig.png) body.innerHTML = `<img src="${fig.png}" alt="${name}" class="plot-fullscreen-image">`;
     modal.classList.add('visible');
 }
 
@@ -728,5 +709,4 @@ function closePlotFullscreen() {
 
     body.innerHTML = '';
     modal.classList.remove('visible');
-    fullscreenSourceContainer = null;
 }

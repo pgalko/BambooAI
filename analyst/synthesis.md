@@ -38,8 +38,8 @@ its title and its sections. You do not analyse, compute or write the sections.
 2. Two to six sections, each one finding or one theme, in the order a reader needs them. A heading states the
    section's finding in at most ten words; a purpose says in one sentence what the section covers.
 3. Every key chain stands in at least one section; a supporting chain in the section it supports.
-4. Each number and each plot in the one section that discusses it. A key plot in the section it shows; a supporting
-   plot may stay out of the sections, and goes to the appendix.
+4. Each number in the one section that discusses it, and each key plot in the one section it shows. Supporting
+   plots go to the appendix: name none of them in a section.
 5. Plan no opening, no table of numbers, no limitations and no appendix: every synthesis has them.
 
 ## What you receive

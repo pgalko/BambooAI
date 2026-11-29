@@ -28,13 +28,13 @@
         verdict: { reproduced: 'reproduced', differed: 'differed', failed: 'replay failed', stopped: 'stopped', asked: 'asked a question' },
         inIt: 'In the synthesis', tallies: ['key chains', 'supporting', 'left out', 'numbers', 'key plots', 'supporting plots'],
         next: 'Next: outline', again: 'Suggest again', pickHelp: 'Suggest marks every chain with one model call, and says why. Change any mark.',
-        noFigure: 'This plot is not on the page.',
+        noFigure: 'This plot is not on the page.', plotOf: (n, k) => 'chain ' + n + ' · plot ' + k,
         opening: ['Opening', 'The answer, in a few sentences. Written last, from the sections.'],
         table: n => ['Key numbers', 'A table of the ' + n + ' numbers you kept, each with its chain.'],
         limits: ['Limitations and open questions', 'From the chains\' own limitations and next steps.'],
-        appendixOf: n => ['Appendix', n ? 'The ' + n + ' supporting ' + (n === 1 ? 'plot' : 'plots') + '.' : 'Supporting plots, where there are any.'],
+        appendixPart: ['Appendix', 'The plots kept that stand in no section. × leaves one out of the synthesis.'], appendixNone: 'No plot goes to the appendix.',
         addSection: '+ Section', newSection: 'New section', notPlaced: 'Not in a section', dropHere: 'Drag a chain here: a section without one is not written.',
-        unwritten: 'Nothing is written yet', outlineHelp: 'Click a name to change it. Drag sections, or the chains, numbers and plots between them. × takes one out.',
+        unwritten: 'Nothing is written yet', outlineHelp: 'Click a name to change it. Drag sections, or the chains, numbers and plots between them. In a section × takes an item out of it; elsewhere × leaves it out of the synthesis.',
         write: 'Write', minute: 'About a minute.', query: ' Counts as one query.', outlineAgain: 'Outline again', back: 'Back to pick',
         replace: when => 'This replaces the synthesis written on ' + when + '.', replaceYes: 'Replace', replaceNo: 'Keep it',
         working: { pick: 'Marking the chains…', outline: 'Making the outline…', write: (d, of) => 'Writing ' + (d < of - 1 ? 'section ' + (d + 1) + ' of ' + (of - 1) : 'the opening') + '…' },
@@ -135,6 +135,8 @@
             return '<div class="sy-head"><div class="l"><span class="title">' + WORDS.title + '</span><span class="sub">' + esc(sub) + '</span></div>' + steps +
                 '<span class="sp"></span>' + out + '<button class="x" data-act="close" aria-label="Close">×</button></div>';
         },
+        // a plot's caption whole under the pointer, where the card or the chip shows only its first lines
+        whole(caption) { return caption ? ' title="' + esc(caption) + '"' : ''; },
         // a chain cited: a chip that brings it on screen - in print, a quiet chip that does nothing
         cite(n, print) { return print ? '<span class="cite fig">' + WORDS.chain(n) + '</span>' : '<span class="sy-cite" data-act="cite" data-n="' + n + '">' + WORDS.chain(n) + '</span>'; },
         // a number as the document and the dialog say it: the estimate, the range, the unit
@@ -146,8 +148,8 @@
             if (open) {
                 const nums = c.numbers.map(x => '<label class="sy-num' + (st.picks.numbers.includes(x.id) ? '' : ' off') + '"><input type="checkbox" data-act="num" data-id="' + esc(x.id) + '"' +
                     (st.picks.numbers.includes(x.id) ? ' checked' : '') + '><span class="est">' + build.value(x) + '</span><span class="t">' + esc(x.what) + '</span></label>').join('');
-                const plots = c.plots.map((p, k) => '<div class="sy-plot' + ((st.picks.plots[p.id] || 'out') === 'out' ? ' off' : '') + '"><div class="th" data-plot="' + esc(p.id) + '"></div>' +
-                    '<div class="cap">' + esc(p.caption || WORDS.noCaption(k + 1)) + '</div>' + build.seg(st.picks.plots[p.id] || 'out', 'plot', p.id, true) + '</div>').join('');
+                const plots = c.plots.map((p, k) => '<div class="sy-plot' + ((st.picks.plots[p.id] || 'out') === 'out' ? ' off' : '') + '"><div class="th" data-act="zoom" data-plot="' + esc(p.id) + '"></div>' +
+                    '<div class="cap"' + build.whole(p.caption) + '>' + esc(p.caption || WORDS.noCaption(k + 1)) + '</div>' + build.seg(st.picks.plots[p.id] || 'out', 'plot', p.id, true) + '</div>').join('');
                 body = '<div class="sy-open">' + (nums ? '<div class="sy-lbl">' + WORDS.numbers + '</div><div class="sy-nums">' + nums + '</div>' : '') +
                     (plots ? '<div class="sy-lbl">' + WORDS.plots + '</div><div class="sy-plots">' + plots + '</div>' : '') + '</div>';
             }
@@ -185,11 +187,14 @@
             if (kind === 'ch') { const c = st.chains.find(x => x.id === id); return c ? build.chip('ch', id, WORDS.chain(c.n), mark(id) === 'key' ? 'key' : 'sup') : ''; }
             if (kind === 'n') { const x = numberOf(id); return x ? build.chip('n', id, '<b>' + esc(x.value) + '</b> ' + esc(x.what)) : ''; }
             const p = plotOf(id);
-            return p ? build.chip('pt', id, '<span class="pt-th" data-plot="' + esc(id) + '"></span>' + esc(p.caption || WORDS.noCaption(id.split(':')[1]))) : '';
+            return p ? build.chip('pt', id, '<span class="pt-th" data-act="zoom" data-plot="' + esc(id) + '"></span><span class="t"' + build.whole(p.caption) + '>' +
+                esc(p.caption || WORDS.noCaption(id.split(':')[1])) + '</span>') : '';
         },
         outline() {
             const o = st.outline, nKept = st.picks.numbers.filter(i => inUse({ id: i.split(':')[0] })).length;
-            const fixed = (h, p) => '<div class="sy-sec fixed"><div class="b"><div class="h">' + esc(h) + '</div><div class="p">' + esc(p) + '</div></div></div>';
+            // a part every synthesis has; the appendix's holds its plots, to drag into a section and out again
+            const fixed = (h, p, items) => '<div class="sy-sec fixed"><div class="b"><div class="h">' + esc(h) + '</div><div class="p">' + esc(p) + '</div>' +
+                (items === undefined ? '' : '<div class="items" data-drop="app">' + (items || '<span class="sy-hint">' + WORDS.appendixNone + '</span>') + '</div>') + '</div></div>';
             const cards = o.sections.map((s, k) => '<div class="sy-sec" draggable="true" data-drag="sec" data-sec="' + k + '"><span class="grip">⋮⋮</span><div class="b">' +
                 '<div class="h"><span class="n">' + (k + 1) + '</span><span class="name" contenteditable="true" data-edit="heading" data-sec="' + k + '">' + esc(s.heading) + '</span></div>' +
                 '<div class="p" contenteditable="true" data-edit="purpose" data-sec="' + k + '">' + esc(s.purpose) + '</div>' +
@@ -197,9 +202,9 @@
                 (s.chains.length ? '' : '<span class="sy-hint">' + WORDS.dropHere + '</span>') + '</div></div><span class="x" data-act="drop-sec" data-sec="' + k + '">×</span></div>').join('');
             const loose = unplaced();
             const tray = loose.length ? '<div class="sy-tray"><div class="sy-lbl">' + WORDS.notPlaced + '</div><div class="items" data-drop="-1">' + loose.map(x => build.item(x[0], x[1])).join('') + '</div></div>' : '';
-            const supporting = Object.keys(st.picks.plots).filter(p => st.picks.plots[p] === 'supporting' && inUse({ id: p.split(':')[0] })).length;
             const body = '<div class="sy-outline"><input class="ui-input sy-title" data-edit="title" value="' + esc(o.title) + '">' + fixed(...WORDS.opening) + fixed(...WORDS.table(nKept)) + cards +
-                '<button class="ui-btn ghost sm sy-add" data-act="add-sec">' + WORDS.addSection + '</button>' + tray + fixed(...WORDS.limits) + fixed(...WORDS.appendixOf(supporting)) + '</div>';
+                '<button class="ui-btn ghost sm sy-add" data-act="add-sec">' + WORDS.addSection + '</button>' + tray + fixed(...WORDS.limits) +
+                fixed(...WORDS.appendixPart, appendixPlots().map(id => build.item('pt', id)).join('')) + '</div>';
             const when = st.record && st.record.document ? day(st.record.document.when) : '';
             const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
                 '<button class="ui-btn sm" data-act="keep">' + WORDS.replaceNo + '</button></span></div>' : '';
@@ -219,9 +224,11 @@
             });
             return html;
         },
-        figure(id, doc, wide, print) {
+        // a figure of the document: in the text after its section - Figure 1 - or in the appendix - A1 -, the same size either way
+        figure(id, doc, inText, print) {
             const p = doc.plots[id];
-            return '<figure class="' + (print ? 'pdf-chart' : 'sy-fig' + (wide ? '' : ' small')) + '"><div class="pl" data-figure="' + esc(id) + '"></div><figcaption><b>' + (wide ? WORDS.figure(p.label) : p.label + '.') + '</b> ' +
+            return '<figure class="' + (print ? 'pdf-chart' : 'sy-fig') + '"><div class="pl" data-figure="' + esc(id) + '"' + (print ? '' : ' data-act="zoom"') + '></div><figcaption><b>' +
+                (inText ? WORDS.figure(p.label) : p.label + '.') + '</b> ' +
                 esc(p.caption || WORDS.noCaption(id.split(':')[1])) + ' ' + build.cite(p.n, print) + '</figcaption></figure>';
         },
         article(doc, print) {
@@ -230,7 +237,7 @@
                 doc.numbers.map(i => { const x = doc.facts[i]; return '<tr><td>' + build.value(x) + '</td><td>' + esc(x.what) + '</td><td>' + build.cite(x.n, print) + '</td></tr>'; }).join('') + '</table>' : '';
             const sections = doc.sections.map((s, k) => '<h2 id="sy-s' + k + '">' + (k + 1) + '. ' + esc(s.heading) + '</h2>' + build.text(s.text, flags[String(k)], print) + s.figures.map(f => build.figure(f, doc, true, print)).join('')).join('');
             const limits = '<h2 id="sy-limits">' + WORDS.limitsHead + '</h2><ul>' + doc.limitations.map(p => '<li>' + build.text(p, flags.closing, print).replace(/^<p>|<\/p>\s*$/g, '') + '</li>').join('') + '</ul>';
-            const appendix = doc.appendix.length ? '<h2 id="sy-appendix">' + WORDS.appendix + '</h2><div class="sy-app">' + doc.appendix.map(f => build.figure(f, doc, false, print)).join('') + '</div>' : '';
+            const appendix = doc.appendix.length ? '<h2 id="sy-appendix">' + WORDS.appendix + '</h2>' + doc.appendix.map(f => build.figure(f, doc, false, print)).join('') : '';
             return build.text(doc.opening, flags.closing, print) + table + sections + limits + appendix;
         },
         // what the document says of itself under its title: how many chains, which kind, when
@@ -248,15 +255,19 @@
     };
     function numberOf(id) { const c = st.chains.find(x => x.id === id.split(':')[0]); return c ? c.numbers.find(x => x.id === id) : null; }
     function plotOf(id) { const c = st.chains.find(x => x.id === id.split(':')[0]); return c ? c.plots.find(x => x.id === id) : null; }
-    // what goes in and stands in no section of the outline: the person can drag it into one. A number and a plot can have
-    // the same id ('<run>:<k>'): each kind is looked for among its own
+    // the chains and numbers that go in and stand in no section of the outline: the person can drag them into one. A number
+    // and a plot can have the same id ('<run>:<k>'): each kind is looked for among its own
     function unplaced() {
         const placed = key => new Set(st.outline.sections.flatMap(s => s[key]));
-        const inSec = { ch: placed('chains'), n: placed('numbers'), pt: placed('plots') };
+        const inSec = { ch: placed('chains'), n: placed('numbers') };
         const use = st.chains.filter(inUse), ids = new Set(use.map(c => c.id));
         return use.filter(c => !inSec.ch.has(c.id)).map(c => ['ch', c.id])
-            .concat(st.picks.numbers.filter(i => ids.has(i.split(':')[0]) && !inSec.n.has(i)).map(i => ['n', i]))
-            .concat(Object.keys(st.picks.plots).filter(p => st.picks.plots[p] !== 'out' && ids.has(p.split(':')[0]) && !inSec.pt.has(p)).map(p => ['pt', p]));
+            .concat(st.picks.numbers.filter(i => ids.has(i.split(':')[0]) && !inSec.n.has(i)).map(i => ['n', i]));
+    }
+    // the plots the appendix will hold: those kept that stand in no section, in the order of their chains (synthesis.py, write)
+    function appendixPlots() {
+        const inSec = new Set(st.outline.sections.flatMap(s => s.plots));
+        return st.chains.filter(inUse).flatMap(c => c.plots.map(p => p.id)).filter(p => (st.picks.plots[p] || 'out') !== 'out' && !inSec.has(p));
     }
 
     // ------------------------------------------------------------ the dialog
@@ -271,7 +282,9 @@
         modal.addEventListener('dragstart', onDrag);
         modal.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('[data-drop], .sy-sec')) e.preventDefault(); });
         modal.addEventListener('drop', onDrop);
-        document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open) { e.stopPropagation(); close(); } });
+        // Escape shuts the dialog, but not while a plot is open full size over it: that view shuts first (content-rendering.js),
+        // so the dialog hears the key before it does
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !fullSize()) { e.stopPropagation(); close(); } }, true);
         return modal;
     }
     function draw() {
@@ -284,26 +297,47 @@
         scrolled.forEach(([cls, top]) => { const el = m.querySelector('.' + cls.split(' ')[0]); if (el && top) el.scrollTop = top; });
         drawPlots(m);
     }
-    // the plots: of the chains in Pick and in the outline, as the page holds them, small and still; of the document, as kept
+    // The plots - of the chains in Pick and in the outline, as the page holds them; of the document, as kept -, each a
+    // picture of the plot drawn at the size it was made for, shrunk where it stands: its words shrink with it, so nothing
+    // overlaps. A click opens the plot itself, full size (zoom())
+    function figureOf(el) {
+        if (el.hasAttribute('data-figure')) return st.figures[el.getAttribute('data-figure')];
+        const id = el.getAttribute('data-plot');
+        return plotsOf(entryOf(id.split(':')[0]))[Number(id.split(':')[1]) - 1];
+    }
     function drawPlots(m) {
-        Array.from(m.querySelectorAll('[data-plot]')).forEach(el => {
-            const id = el.getAttribute('data-plot'), entry = entryOf(id.split(':')[0]);
-            put(el, plotsOf(entry)[Number(id.split(':')[1]) - 1], true);
+        Array.from(m.querySelectorAll('[data-plot], [data-figure]')).forEach(el => {
+            const fig = figureOf(el), none = '<div class="sy-nofig">' + WORDS.noFigure + '</div>';
+            if (!fig) { el.innerHTML = none; return; }
+            if (fig.json && typeof Plotly === 'undefined') return;                   // nothing to draw with: the box stays empty
+            picture(fig, false).then(p => { el.innerHTML = p ? '<img src="' + esc(p.src) + '" alt=""' + (p.width ? ' width="' + p.width + '"' : '') + '>' : none; });
         });
-        Array.from(m.querySelectorAll('[data-figure]')).forEach(el => put(el, st.figures[el.getAttribute('data-figure')], false));
     }
-    function put(el, fig, small) {
-        if (!fig) { el.innerHTML = '<div class="sy-nofig">' + WORDS.noFigure + '</div>'; return; }
-        if (fig.png) { el.innerHTML = '<img src="' + esc(fig.png) + '" alt="">'; return; }
-        if (typeof Plotly === 'undefined') return;
+    // A plot as a picture: a Plotly figure drawn at its own width and height - the Plots tab's where it gives none - at
+    // twice the pixels, on the print layout where it is printed (pdf-export.js); a picture as it is. Drawn once a plot
+    const DRAWN = { width: 1100, height: 450 }, drawn = new WeakMap();
+    function picture(fig, print) {
+        if (fig.png) return Promise.resolve({ src: fig.png, width: 0 });
+        if (!print && drawn.has(fig)) return drawn.get(fig);
+        let out;
         try {
-            const f = JSON.parse(fig.json);
-            const layout = Object.assign({}, f.layout || {}, { autosize: true, width: undefined }, small ? { height: 96, margin: { l: 4, r: 4, t: 4, b: 4 }, showlegend: false, title: '' } : {});
-            if (small && layout.xaxis) layout.xaxis = Object.assign({}, layout.xaxis, { title: '' });
-            if (small && layout.yaxis) layout.yaxis = Object.assign({}, layout.yaxis, { title: '' });
-            Plotly.newPlot(el, f.data || [], layout, small ? { staticPlot: true, displayModeBar: false, responsive: true } : { responsive: true, displayModeBar: true });
-        } catch (e) { el.innerHTML = '<div class="sy-nofig">' + WORDS.noFigure + '</div>'; }
+            const f = JSON.parse(fig.json), lay = f.layout || {}, width = Number(lay.width) || DRAWN.width, height = Number(lay.height) || DRAWN.height;
+            out = Plotly.toImage({ data: f.data || [], layout: Object.assign({}, print ? printLayout(lay) : lay, { width, height }) }, { format: 'png', width, height, scale: 2 })
+                .then(src => (src ? { src, width } : null), () => null);
+        } catch (e) { out = Promise.resolve(null); }
+        if (!print) drawn.set(fig, out);
+        return out;
     }
+    // a plot full size, in the page's own view of one (content-rendering.js): a figure live, to pan and zoom, or the picture
+    function zoom(el) {
+        const fig = figureOf(el), id = el.getAttribute('data-plot') || el.getAttribute('data-figure');
+        if (!fig || typeof showPlotFullscreen !== 'function') return;
+        const doc = st.record && st.record.document, n = el.hasAttribute('data-figure') ? (doc.plots[id] || {}).n : (st.chains.find(c => c.id === id.split(':')[0]) || {}).n;
+        let shown;
+        try { shown = fig.json ? JSON.parse(fig.json) : { png: fig.png }; } catch (e) { return; }
+        showPlotFullscreen(WORDS.plotOf(n, id.split(':')[1]), shown);
+    }
+    function fullSize() { const f = document.getElementById('plotFullscreenModal'); return !!(f && f.classList.contains('visible')); }
     function show() {
         const m = ensureModal();
         opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -422,10 +456,11 @@
         }
         else if (act === 'add-sec') { st.outline.sections.push({ heading: WORDS.newSection, purpose: '', chains: [], numbers: [], plots: [] }); draw(); }
         else if (act === 'drop-sec') { st.outline.sections.splice(Number(b.getAttribute('data-sec')), 1); draw(); }
-        else if (act === 'drop-item') { take(b.getAttribute('data-kind'), id); draw(); }
+        else if (act === 'drop-item') { leave(b.getAttribute('data-kind'), id, !!b.closest('.sy-sec[data-sec]')); draw(); }
         else if (act === 'cite') goTo(b.getAttribute('data-n'));
         else if (act === 'toc') { const to = modal.querySelector('#' + b.getAttribute('data-to')); if (to && to.scrollIntoView) to.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         else if (act === 'pdf') pdf();
+        else if (act === 'zoom') zoom(b);
         else if (act === 'workflow') openWorkflow(null);
     }
     function onChange(e) {
@@ -447,11 +482,25 @@
         if (what === 'title') st.outline.title = String(t.value || '').trim() || st.outline.title;
         else st.outline.sections[Number(t.getAttribute('data-sec'))][what] = String(t.textContent || '').replace(/\s+/g, ' ').trim() || (what === 'heading' ? WORDS.newSection : '');
     }
-    // an item out of every section of the outline: it stands under Not in a section, and can be dragged back
+    // an item out of every section of the outline: a chain or a number then stands under Not in a section, a plot in the
+    // appendix; either can be dragged back
     function take(kind, id) {
         const key = { ch: 'chains', n: 'numbers', pt: 'plots' }[kind];
         st.outline.sections.forEach(s => { s[key] = s[key].filter(x => x !== id); });
     }
+    // × on a chip: in a section, the item out of it - a plot to the appendix -; under Not in a section or in the appendix,
+    // out of the synthesis: a chain or a plot Leave out, a number unticked, as Pick then shows them
+    function leave(kind, id, inSection) {
+        take(kind, id);
+        if (kind === 'pt') { place(id, inSection ? 'supporting' : 'out'); return; }
+        if (inSection) return;
+        if (kind === 'n') st.picks.numbers = st.picks.numbers.filter(x => x !== id);
+        else { st.picks.chains[id] = 'out'; st.outline.sections.forEach(s => { s.numbers = s.numbers.filter(x => x.split(':')[0] !== id); s.plots = s.plots.filter(x => x.split(':')[0] !== id); }); }
+        st.outlineFor = JSON.stringify(st.picks);
+    }
+    // a plot's mark as the outline places it - key in a section, supporting in the appendix, out where it is left out -;
+    // the outline is kept with the marks it now stands for, and not made again from them
+    function place(id, m) { st.picks.plots[id] = m; st.outlineFor = JSON.stringify(st.picks); }
     let dragged = null;
     function onDrag(e) {
         const el = e.target.closest ? e.target.closest('[data-drag]') : null;
@@ -470,10 +519,12 @@
             const from = Number(d.sec), to = Number(card.getAttribute('data-sec')), s = st.outline.sections.splice(from, 1)[0];
             st.outline.sections.splice(to, 0, s);
         } else {
-            const into = e.target.closest ? e.target.closest('[data-drop]') : null, at = into ? Number(into.getAttribute('data-drop')) : (card ? Number(card.getAttribute('data-sec')) : NaN);
-            if (Number.isNaN(at)) return;
+            const into = e.target.closest ? e.target.closest('[data-drop]') : null, where = into ? into.getAttribute('data-drop') : (card ? card.getAttribute('data-sec') : null);
+            if (where === null || (where === 'app' && d.kind !== 'pt')) return;          // the appendix holds plots alone
+            const at = Number(where);
             take(d.kind, d.id);
             if (at >= 0) st.outline.sections[at][{ ch: 'chains', n: 'numbers', pt: 'plots' }[d.kind]].push(d.id);
+            if (d.kind === 'pt') place(d.id, at >= 0 ? 'key' : 'supporting');            // in a section a plot stands in the text; out of them, in the appendix
         }
         draw();
     }
@@ -514,12 +565,8 @@
             rows: [[WORDS.pdfChains, build.by(doc)], [WORDS.pdfPrepared, new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) + ' with BambooAI']] }) +
             '</div><div class="markdown-content">' + build.article(doc, true) + '</div><div class="pdf-footer">Generated by BambooAI</div>';
         for (const el of Array.from(box.querySelectorAll('[data-figure]'))) {
-            const fig = st.figures[el.getAttribute('data-figure')];
-            let src = fig && fig.png;
-            if (fig && fig.json && typeof Plotly !== 'undefined') {
-                try { const f = JSON.parse(fig.json); src = await Plotly.toImage({ data: f.data || [], layout: printLayout(f.layout || {}) }, { format: 'png', width: 1000, height: 560, scale: 2 }); } catch (e) { src = null; }
-            }
-            el.innerHTML = src ? '<img src="' + esc(src) + '" alt="">' : '';
+            const fig = st.figures[el.getAttribute('data-figure')], p = fig && (fig.png || typeof Plotly !== 'undefined') ? await picture(fig, true) : null;
+            el.innerHTML = p ? '<img src="' + esc(p.src) + '" alt="">' : '';
         }
         dressForPrint(box);
         await printNode(box, doc.title, null);

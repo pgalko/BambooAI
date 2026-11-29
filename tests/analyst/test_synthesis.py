@@ -82,6 +82,8 @@ check("the instructions: one file, four parts - the marks suggested, the outline
 check("... a section and the closing may write a number only as one of the numbers given, and cite the chain a statement comes from as [chain N]; the marks are key, supporting or out",
       all("Every number you write is one of NUMBERS, as written there." in S.PROMPTS[n] and "[chain 4]" in S.PROMPTS[n] for n in ("section", "closing"))
       and all("`" + m + "`" in S.PROMPTS["suggest"] for m in S.MARKS), None)
+check("... the outline places each key plot in the section it shows, and no supporting plot: the appendix holds those",
+      "each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section." in " ".join(S.PROMPTS["outline"].split()), None)
 _DOMAIN = re.compile(r"\b(athletes?|altitude|sea.level|heart.rate|HR|HRmax|hr_max|pace|runners?|race|marathon|venues?|surfaces?|terrain|km|laps?|weekly load|gap years|site name|F1|Formula|drivers?)\b", re.I)
 _said = {f"synthesis.md {n}": t for n, t in S.PROMPTS.items()}
 _said.update({f"synthesis.py {k}": v for k, v in vars(S).items() if k.isupper() and isinstance(v, str)})
@@ -190,16 +192,20 @@ check("plan: one call that reads the chains that go in, each with its mark, and 
       and "chain 3" not in user4 and "chain 5" not in user4 and "ENDED:" not in user4 and "- 1.2: Plots compared" not in user4
       and "NUMBERS:\n- 1.4: B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha\n- 1.5: B - A on clay" in user4
       and "PLOTS:\n- 1.1: Yield by regime and soil type [key]\n- 1.2: The gap resampled 2,000 times [supporting]" in user4 and "- 2.1: (no caption) [supporting]" in user4, user4[-900:])
-check("... the outline held to the marks: a chain, number or plot that does not go in is dropped; a number or a plot stands in the first section that names it; a section without a chain "
-      "that goes in is dropped; a heading that is empty is Untitled; a number and a plot that have the same id are each kept where they are named",
+KEYED = dict(PICKS, plots=dict(PICKS["plots"], **{"r2:1": "key"}))
+check("... the outline held to the marks: a chain, number or plot that does not go in is dropped, and so is a supporting plot - the appendix's (0374) -; a number or a key plot stands "
+      "in the first section that names it; a section without a chain that goes in is dropped; a heading that is empty is Untitled; a number and a plot that have the same id are each "
+      "kept where they are named",
       planned["outline"] == {"title": "Regime B ahead of A; C level with A", "sections": [
           {"heading": "B is ahead of A on the same soil", "purpose": "The main comparison.", "chains": ["r1"], "numbers": ["r1:4", "r2:1"], "plots": ["r1:1"]},
-          {"heading": "Where it is widest", "purpose": "By soil.", "chains": ["r1"], "numbers": ["r1:5"], "plots": ["r2:1"]},
-          {"heading": "Untitled", "purpose": "", "chains": ["r2"], "numbers": [], "plots": []}]}, planned)
-check("... the page's outline, changed by the person, is held the same way, by ids; a section of a chain taken out of the marks since goes, and the outline has eight sections at most",
+          {"heading": "Where it is widest", "purpose": "By soil.", "chains": ["r1"], "numbers": ["r1:5"], "plots": []},
+          {"heading": "Untitled", "purpose": "", "chains": ["r2"], "numbers": [], "plots": []}]}
+      and S.plan(Model(json.dumps(OUTLINED)), MAT, KEYED, "q")["outline"]["sections"][1]["plots"] == ["r2:1"], planned)
+check("... the page's outline, changed by the person, is held the same way, by ids - a supporting plot in no section -; a section of a chain taken out of the marks since goes, and "
+      "the outline has eight sections at most",
       S.held({"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2", "r3"], "numbers": ["r2:1", "r1:2"], "plots": ["r2:1", "r1:1"]},
                                          {"heading": "g", "purpose": "", "chains": ["r5"], "numbers": [], "plots": []}]}, MAT, PICKS)
-      == {"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2"], "numbers": ["r2:1"], "plots": ["r2:1", "r1:1"]}]}
+      == {"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2"], "numbers": ["r2:1"], "plots": ["r1:1"]}]}
       and len(S.held({"sections": [{"heading": str(k), "chains": ["r1"]} for k in range(12)]}, MAT, PICKS)["sections"]) == S.SECTIONS
       and S.held("x", MAT, PICKS) == {"title": "", "sections": []}, None)
 m5 = Model('{"title": "T", "sections": [{"heading": "h", "chains": [3]}]}', '{"sections": []}')

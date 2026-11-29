@@ -17,7 +17,7 @@ instructions), `web_app/synthesis_routes.py`, `bambooai/bambooai.py` (`synthesis
 | Step | The person | The model |
 |---|---|---|
 | **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers and marks its plots; takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
-| **Outline** | renames, reorders, adds and removes sections; drags chains, numbers and plots between them | one call proposes the title and the sections, and what each uses |
+| **Outline** | renames, reorders, adds and removes sections; drags chains, numbers and plots between them - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out, × under Not in a section a chain or a number | one call proposes the title and the sections, and what each uses: key plots only |
 | **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations |
 
 Pick shows the thread as lines. A line follows each chain's first follow-up; any other follow-up starts a line of
@@ -25,11 +25,12 @@ its own, named for the chain it goes on from ("From chain 4"). The lines stand i
 asked. A chain is listed by its number on the Workflow map, as the map's box says it ("chain 4").
 
 The outline is kept while the marks stay as they were: back to Pick and on again, the person's changes are still
-there. Marks changed since the outline was made bring a new one.
+there. Marks changed since the outline was made bring a new one - but not those the outline changes itself (0374): a
+plot moved into a section or out of the sections, an item left out.
 
 Every synthesis has an opening, a table of the key numbers, the sections, the limitations and open questions, and an
-appendix of the supporting plots that stand in no section. The outline shows these as fixed parts; the model plans
-none of them.
+appendix of the plots kept that stand in no section. The outline shows these as fixed parts - the appendix with its
+plots -; the model plans none of them.
 
 ## A chain, as the synthesis reads it
 
@@ -58,7 +59,8 @@ Four, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, 
   mark is left out.
 - **outline** reads the chains that go in, each with its mark, and only the numbers and plots chosen. It replies with
   the title and two to six sections. The reply is held to the marks: a section without a chain that goes in is
-  dropped, a number or a plot stands in the first section that names it, eight sections at most.
+  dropped, a number or a key plot stands in the first section that names it - a supporting plot in none -, eight
+  sections at most.
 - **section** reads the title and every heading (this one marked), its chains, the numbers chosen (its own first) and
   the figures that will stand after it, numbered. It writes two or three paragraphs and cites chains as `[chain 4]`.
 - **closing** reads the sections, the chains' own limitations and the numbers, and writes the opening (three to five
@@ -122,14 +124,20 @@ share the instance's stream.
   chain boxes' look (`wf-thread`); it is no chain box. The page asks for the thread's record once; when it comes, the
   drawer is drawn again only where it shows the Workflow map (`maps.js`, `follow(level)`). The map's foot and its two
   buttons are gone.
+- **Plots** are pictures (0374): each drawn at the size it was made for (its own width and height, else 1100 by 450)
+  at twice the pixels, and shrunk where it stands, so its words shrink with it and nothing overlaps; made once a
+  plot. A thumbnail in Pick and in the outline, its caption cut to a few lines and whole under the pointer; a figure
+  in the document as wide as the document, wider than its text, and the appendix one a row. A click on one opens the
+  plot full size, in the page's own view of one (`showPlotFullscreen`, content-rendering.js): the figure live, to pan
+  and zoom. Escape shuts that view before the dialog.
 - **The dialog** covers the page past the rail and the top bar, as the code trace does. In the document a chain
   cited is a chip; a click shuts the dialog and the drawer and brings that chain on screen. Change goes back to Pick.
   A bar says how many chains were added since it was written.
 - **Saved workflows**: the card of a thread with a synthesis has a Synthesis button beside Routine. It opens the
   document to read - no steps; Open the workflow, PDF -, the thread not loaded. A chain cited there opens the
   workflow at that chain.
-- **PDF**: the export's own head, styles and print (`renderPdfHead`, `dressForPrint`, `printNode`), the figures on
-  the print layout, the citations as quiet chips.
+- **PDF**: the export's own head, styles and print (`renderPdfHead`, `dressForPrint`, `printNode`), the figures as
+  the same pictures on the print layout, one a row, the citations as quiet chips.
 
 ## Not done
 

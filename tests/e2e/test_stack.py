@@ -209,16 +209,18 @@ def walk_simplify(page, wa, edition, user):
 
 def synthesis_on_screen(page):
     """The synthesis dialog as the person sees it (0373): the step on screen and what the head says; in Pick the lines and the chains - each its number, its question, its mark and why -, the
-    tallies; in the outline the title and the sections - each its name and what it uses -, and the side; the document's title, what it says of itself, its headings, the chains it cites,
-    its figures - each its caption and whether it is drawn -, the rows of its numbers' table; what is being done, or what went wrong. None while it is shut."""
+    tallies; in the outline the title and the sections - each its name and what it uses -, the plots its appendix holds, and the side; the document's title, what it says of itself, its
+    headings, the chains it cites, its figures - each its caption and whether its picture has loaded (0374) -, the rows of its numbers' table; what is being done, or what went wrong. None
+    while it is shut."""
     return page.evaluate("""() => { const m = document.getElementById('synthesisModal'); if (!m || getComputedStyle(m).display === 'none') return null;
         const t = e => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''), all = s => [...m.querySelectorAll(s)];
         return { step: m.querySelector('.sy-dlg').dataset.step, sub: t(m.querySelector('.sy-head .sub')), lines: all('.sy-bh b').map(t),
                  rows: all('.sy-chain').map(c => [t(c.querySelector('.no')), t(c.querySelector('.q')), t(c.querySelector('.sy-seg .on')), t(c.querySelector('.why'))]),
                  tally: all('.sy-tally span').map(s => t(s.querySelector('b')) + ' ' + t(s.lastChild)), title: (m.querySelector('.sy-title') || {}).value || '', side: t(m.querySelector('.sy-side')),
                  sections: all('.sy-sec:not(.fixed)').map(s => [t(s.querySelector('[data-edit="heading"]')), [...s.querySelectorAll('.items > [data-drag]')].map(i => i.dataset.drag)]),
+                 appendix: all('.sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.dataset.id),
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
-                                                     figures: all('.sy-doc figure').map(f => [t(f.querySelector('figcaption')), !!f.querySelector('.pl .js-plotly-plot, .pl img, .pl svg')]),
+                                                     figures: all('.sy-doc figure').map(f => [t(f.querySelector('figcaption')), (i => !!(i && i.complete && i.naturalWidth > 0))(f.querySelector('.pl img'))]),
                                                      numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-out button, .sy-docbar button').map(t) } : null,
                  working: t(m.querySelector('.sy-working')), error: t(m.querySelector('.sy-error')), steps: !!m.querySelector('.sy-steps') }; }""")
 
@@ -259,6 +261,14 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.keyboard.type("What the trial found")
     page.keyboard.press("Enter")
     renamed = page.evaluate("() => SynthesisUI.state.outline.sections[0].heading")
+    left = outline["appendix"][-1:]
+    for p in left:                                         # a plot of the appendix left out by its ×: the synthesis goes on without it (0374)
+        page.click(f"#synthesisModal [data-drop='app'] [data-act='drop-item'][data-id='{p}']")
+    after = synthesis_on_screen(page)["appendix"]
+    left_mark = page.evaluate("(p) => p ? SynthesisUI.state.picks.plots[p] : null", left[0] if left else None)
+    check("... the outline's appendix lists the plots kept that stand in no section - the supporting ones; × on one leaves it out of the synthesis: it is gone from the appendix and marked "
+          "Leave out (0374)",
+          len(outline["appendix"]) >= 2 and after == outline["appendix"][:-1] and left_mark == "out", (outline["appendix"], after, left_mark))
     check("Next: the outline the call proposed - its title, one section for the key chain with the supporting chains in it, its chips -; a section renamed in place, and kept; the side says "
           "what the writing takes" + (" - one query, on the hosted edition" if edition == "hosted" else " - and, on the self-hosted edition, no word of a query"),
           outline["title"] == mod.SYNTHESIS_TITLE and len(outline["sections"]) == 1 and outline["sections"][0][0] == "What chain 1 found"
@@ -266,7 +276,7 @@ def walk_synthesis(page, mod, wa, edition, user):
           and ("About a minute. Counts as one query." in outline["side"]) == (edition == "hosted") and "About a minute." in outline["side"], (outline, renamed))
     page.click("#synthesisModal [data-act='write']")
     page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'doc'", timeout=120000)
-    page.wait_for_function("() => [...document.querySelectorAll('#synthesisModal .sy-doc figure')].every(f => f.querySelector('.pl .js-plotly-plot, .pl img, .pl svg'))", timeout=30000)
+    page.wait_for_function("() => [...document.querySelectorAll('#synthesisModal .sy-doc figure')].every(f => { const i = f.querySelector('.pl img'); return i && i.complete && i.naturalWidth > 0; })", timeout=30000)
     doc = synthesis_on_screen(page)["doc"]
     page.wait_for_function("() => responses.filter(r => r.chain_id != null).every(r => r.bookmark_type)", timeout=90000)      # the save behind the writing: the page marks the chains when the server has them
     fav_dir = os.path.join(wa, "storage", user, "favourites", tid)
@@ -281,12 +291,24 @@ def walk_synthesis(page, mod, wa, edition, user):
           and doc["h2"][:2] == ["Key numbers", "1. What the trial found"] and "Limitations and open questions" in doc["h2"] and "1" in doc["cites"] and doc["numbers"] >= 1
           and doc["figures"] and all(f[1] for f in doc["figures"]) and doc["figures"][0][0].startswith("Figure 1.") and doc["ways"] == ["Change", "PDF"]
           and kept["document"]["title"] == mod.SYNTHESIS_TITLE and kept["document"]["sections"][0]["heading"] == "What the trial found" and set(shown) == set(kept["document"]["plots"])
+          and not set(left) & set(kept["document"]["plots"])
           and len(favs) == 4 and all(d.get("bookmark_type") == "trajectory" for d in favs)
           and page.evaluate("() => responses.filter(r => r.chain_id != null).map(r => r.bookmark_type)") == ["trajectory"] * 4, (doc, sorted(shown), [d.get("bookmark_type") for d in favs]))
     check("... every call of the synthesis - the marks, the outline, the section, the opening - on the Synthesis seat, under one chain of its own, which is no chain of the thread; the "
           "writing was the one query of the month's" + (" (the self-hosted edition counts none)" if edition != "hosted" else ""),
           [r["agent"] for r in new] == ["Synthesis"] * 4 and len({str(r["chain_id"]) for r in new}) == 1 and not thread_run(wa, user, tid, new[0]["chain_id"])
           and month_queries(page) == month0 + (1 if edition == "hosted" else 0), ([(r["agent"], r["chain_id"]) for r in new], month0))
+    page.click("#synthesisModal .sy-doc .sy-fig .pl")
+    page.wait_for_function("() => document.getElementById('plotFullscreenModal').classList.contains('visible')", timeout=10000)
+    page.wait_for_timeout(300)
+    big = page.evaluate("() => { const m = document.getElementById('plotFullscreenModal'); return [m.querySelector('#plotFullscreenTitle').textContent, "
+                        "!!m.querySelector('#plotFullscreenPlotly svg, img.plot-fullscreen-image'), Number(getComputedStyle(m).zIndex) > Number(getComputedStyle(document.getElementById('synthesisModal')).zIndex)]; }")
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => !document.getElementById('plotFullscreenModal').classList.contains('visible')", timeout=10000)
+    still = page.evaluate("() => getComputedStyle(document.getElementById('synthesisModal')).display")
+    check("a figure clicked opens the plot full size over the dialog - the page's own view of one, the plot drawn in it, named by its chain and its place -; Escape shuts that view and leaves "
+          "the dialog open (0374)",
+          big == ["chain 1 · plot 1", True, True] and still == "flex", (big, still))
     page.keyboard.press("Escape")
     page.wait_for_function("() => (document.querySelector('#workflowMapModal .wf-thread .wf-node-chain') || {}).textContent !== 'not written yet'", timeout=15000)
     page.hover("#workflowMapModal .wf-thread")

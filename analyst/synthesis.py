@@ -274,8 +274,9 @@ def suggest(llm: Callable, chains: List[dict], question: str) -> dict:
 
 def _outline(obj: dict, chains: List[dict], picks: dict, by_model: bool) -> dict:
     """An outline held to the marks: its title and sections, each with a heading, a purpose, and the chains, numbers
-    and plots it uses - only what goes in, a number and a plot in one section at most, a section without a chain
-    dropped, SECTIONS at most. `by_model`: the items are named as the model reads them (4, '4.2'), else by their ids."""
+    and key plots it uses - only what goes in; a number and a plot in one section at most, and a supporting plot in none:
+    it is the appendix's -, a section without a chain dropped, SECTIONS at most. `by_model`: the items are named as the
+    model reads them (4, '4.2'), else by their ids."""
     use = kept(picks, chains)
     if by_model:
         chain_of = {c["n"]: c["id"] for c in chains}
@@ -286,7 +287,7 @@ def _outline(obj: dict, chains: List[dict], picks: dict, by_model: bool) -> dict
         chain_ref = num_ref = plot_ref = (lambda v: str(v))
     owner = {x["id"]: c["id"] for c in chains for x in c["numbers"] + c["plots"]}
     nums_in = {i for i in picks["numbers"] if owner.get(i) in use}
-    plots_in = {i for i, m in picks["plots"].items() if m in ("key", "supporting") and owner.get(i) in use}
+    plots_in = {i for i, m in picks["plots"].items() if m == "key" and owner.get(i) in use}
     seen, sections = {"numbers": set(), "plots": set()}, []
     for s in obj.get("sections") if isinstance(obj.get("sections"), list) else []:
         if not isinstance(s, dict):

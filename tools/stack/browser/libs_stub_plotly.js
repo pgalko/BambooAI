@@ -2,6 +2,7 @@
 // box to a box trace - a panel to each pair of axes the traces name - under the figure's title, with the names of its
 // traces and the words a layout puts across it. Enough to see that a figure was drawn and what it holds; nothing of the
 // real library is here (2026-11-18: a JSON figure had been an empty box). PNG figures do not need Plotly.
+// A picture of a figure (toImage) is the same drawing, as an SVG at the size asked.
 // The figure stands in the boxes the library builds for one - div.plot-container.plotly, then div.svg-container: the
 // first carries the class the page gives its own plot cards, and code that looks for the cards meets it (2026-11-28:
 // explain.js took it for a card, and no suite had such a box). The library's rule for its boxes - no margin, no
@@ -70,5 +71,11 @@
         if (el.classList) el.classList.add('js-plotly-plot');
         return Promise.resolve(el);
     }
-    window.Plotly = { newPlot: draw, react: draw, relayout() {}, purge(el) { if (el) el.innerHTML = ''; }, toImage: () => Promise.resolve(''), Plots: { resize() {} } };
+    function toImage(fig, opts) {
+        const box = { clientWidth: Number(opts && opts.width) || 640, innerHTML: '' }, layout = Object.assign({}, (fig && fig.layout) || {}, { height: Number(opts && opts.height) || 360 });
+        draw(box, (fig && fig.data) || [], layout);
+        const svg = box.innerHTML.slice(box.innerHTML.indexOf('<svg'), box.innerHTML.lastIndexOf('</svg>') + 6).replace('width="100%"', 'width="' + box.clientWidth + '"');
+        return Promise.resolve('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+    }
+    window.Plotly = { newPlot: draw, react: draw, relayout() {}, purge(el) { if (el) el.innerHTML = ''; }, toImage, Plots: { resize() {} } };
 })();

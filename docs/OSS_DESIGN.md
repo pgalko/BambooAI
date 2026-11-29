@@ -316,7 +316,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-11-29: after 2.9.5, not yet released (patches 0370-0373; executor image v79 stands).** Dictation: the
+- **Status 2026-11-29: after 2.9.5, not yet released (patches 0370-0374; executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
   Dictation seat's speech model - OpenAI's GPT Transcribe on OpenRouter as shipped, and where a configuration has no
   such seat - and put into the box as spoken, after anything typed; nothing is sent until the person sends it. A take
@@ -329,8 +329,9 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   thread takes its place: the person picks the chains, numbers and plots that go in, a model call suggests the marks
   and outlines the document, which is written a section at a time from those alone, nothing computed or drawn again,
   and kept with the thread - the Workflow map's box at its top and a button on the thread's card in Saved workflows
-  open it (`analyst/synthesis.py`, `web_app/static/js/synthesis.js`; docs/SYNTHESIS_DESIGN.md). No image change, no
-  migration.
+  open it (`analyst/synthesis.py`, `web_app/static/js/synthesis.js`; docs/SYNTHESIS_DESIGN.md); its plots are
+  pictures drawn at the size they were made for and shrunk as a whole, a click opening one full size, and a plot is
+  left out from the outline's appendix as from Pick. No image change, no migration.
 - **Status 2026-11-28: 2.9.5 (patches 0361-0369; executor image v79 stands).** Asking about a
   selection: text selected in the content pane gets a small bar - Ask, Copy - that takes no focus, so the selection
   stays and copies as on any page. Ask puts it on the query box as a quote, and the question typed there is answered
