@@ -2578,15 +2578,18 @@ check("brief.normalise, the figures (0309-0311): a figure is its title - without
 _mk = briefs.normalise({"figures": [{"title": "A", "kind": " Scatter ", "must_show": "a fitted curve per group"},
                                     {"title": "B", "kind": "Violin plot", "must_show": ["a band", " A  BAND ", "", {"x": 1}, 7, "the peaks marked", "m" * 100, "five", "six"]},
                                     {"title": "C", "kind": "k" * 60, "must_show": []}]})["figures"]
+_mt = briefs.normalise({"figures": [{"title": "T", "kind": "bar", "series": ["a"], "must_show": ["labels on the bars"], "note": "n"}]})
 check("brief.normalise and brief.figure_lines, a figure's kind and what else it must show (0376): any kind is kept - one the engine knows by its own word, whatever its case and spacing, any "
       "other as given, bounded; what else a figure must show is a list of a few words each - a bare text is one -, four at most, none twice whatever its case, each bounded. A figure's line "
-      "says it after what the figure holds, and a kind the engine does not know in the words it was given (0309: a kind not among the seven was dropped)",
+      "says it after what the figure holds, and a kind the engine does not know in the words it was given (0309: a kind not among the seven was dropped). Without its note, the line is "
+      "what the step that draws is given (0377)",
       _mk == [{"title": "A", "kind": "scatter", "must_show": ["a fitted curve per group"]}, {"title": "B", "kind": "Violin plot", "must_show": ["a band", "7", "the peaks marked", "m" * 80]},
               {"title": "C", "kind": "k" * 40}] and briefs.normalise({"figures": [{"title": "D", "kind": "  ", "must_show": {"a": 1}}]})["figures"] == [{"title": "D"}]
       and (briefs.MUST_SHOW, briefs.FIGURE_CHARS["kind"], briefs.FIGURE_CHARS["must"]) == (4, 40, 80)
       and briefs.figure_lines({"figures": _mk[:2]}) == ['"A" - a scatter of points; must show: a fitted curve per group', '"B" - Violin plot; must show: a band, 7, the peaks marked, ' + "m" * 80]
-      and briefs.figure_lines(briefs.normalise({"figures": [{"title": "T", "kind": "bar", "series": ["a"], "must_show": ["labels on the bars"], "note": "n"}]}))
-      == ['"T" - bars; holds: a; must show: labels on the bars; to make clear: n'], _mk)
+      and briefs.figure_lines(_mt) == ['"T" - bars; holds: a; must show: labels on the bars; to make clear: n']
+      and briefs.figure_lines(_mt, note=False) == ['"T" - bars; holds: a; must show: labels on the bars'] and briefs.figure_lines({"figures": [{"title": "U", "note": "n"}]}, note=False) == ['"U"'],
+      _mk)
 _s0 = {"question": "q", "decision": "d"}
 _s1, _c1s = briefs.sketch(_s0, [_FIG, {"title": "Spread", "kind": "box", "series": ["a", "b"]}])
 _s2, _c2s = briefs.sketch(_s1, [2, 1])
@@ -2651,7 +2654,7 @@ check("architect.exchange, the figures (0309): a reply's `figures` are the brief
       and "BRIEF (version 2):" in _gseen[4][1] and '- [1] "Two paths on the curve" - ' in _gseen[4][1] and '- [2] "Spread" - box plots' in _gseen[4][1] and '- [2] "New" - bars' in _gseen[5][1],
       ([v["changed"] for v in _g6["versions"]], [f["title"] for f in briefs.latest(_g5).get("figures", [])]))
 # the step that draws is given the agreed figures; a reply that leaves one out is asked again once, before anything runs; the report says where one was not drawn
-from analyst.session import FIGURES_SYSTEM as _FSYS, FIGURES_AGREED as _FAGREED, FIGURES_PANELS as _FPANELS
+from analyst.session import FIGURES_SYSTEM as _FSYS, FIGURES_AGREED as _FAGREED
 from analyst import draft as drafts, tools
 _carries = briefs.carries
 _under = lambda *pairs: ("```python\nimport plotly.graph_objects as go\n" + "\n".join(f"t{k} = {agreed!r}\nf{k} = go.Figure(go.Bar(x=[1], y=[float(pct)])); f{k}.update_layout(title={title!r}); f{k}.show()"      # noqa: E731
@@ -2702,25 +2705,20 @@ try:
     _fn, _fn_seen = _fig_run([_plt("After against before")], _fgb)
     _fq, _fq_seen = _fig_run([_under(("After against before", "After against before"), ("The rise in percent", "Another title"))], _fgb)
     _fp, _fp_seen = _fig_run([_draws("One of its own"), _draws("One of its own", "And another")], _fgb)
-    _rich = {"data": json.dumps({"data": [{"type": "bar", "name": "before", "y": [1]}, {"type": "bar", "name": "after", "y": [2]}, {"type": "scatter", "mode": "markers", "name": "each part", "y": [1, 2]}],
-                                 "layout": {"title": {"text": "After against before"}, "meta": "computed", "xaxis": {"title": {"text": "part"}}, "yaxis": {"title": {"text": "y"}},
-                                            "colorway": ["#3b6ea8"]}}), "format": "json"}      # a draft with names, axes and colours of its own
-    _fr, _fr_seen = _fig_run([_draws("After against before", "The rise in percent")], _fgb, [_rich, _plot("The rise in percent")])
-    _ft, _ft_seen = _fig_run([_draws("After against before", "The rise in percent")], _fgb, [_plot("The rise in percent")])
+    _fr, _fr_seen = _fig_run([_draws("After against before", "The rise in percent")], _fgb, [_plot("After against before", "computed"), _plot("The rise in percent")])
 finally:
     if _pp9 is None: os.environ.pop("PYTHONPATH", None)
     else: os.environ["PYTHONPATH"] = _pp9
 _fsteps = lambda run: [(x.kind, x.cell_no, x.stdout.strip()[:90], [f.get("title") for f in x.figures]) for x in run.turns if x.step == "figures"]      # noqa: E731
-_agreed_block = (_FAGREED + '\n1. "After against before" - bars; x: part; y: y; holds: before, after; to make clear: How far apart the two stand.\n2. "The rise in percent" - a line chart; holds: rise')
+_agreed_block = (_FAGREED + '\n1. "After against before" - bars; x: part; y: y; holds: before, after\n2. "The rise in percent" - a line chart; holds: rise')      # no note (0377)
 check("the figures agreed in the brief (0309), in a run: the analyst reads them in its BRIEF block and its contract says they are drawn after the report from what the kernel holds; the step that "
       "draws is given them under its question, numbered, in words, and its instructions put them first, take NONE for no reply and leave it two figures of its own (0310: there were three in all, "
       "so three agreed figures left the report none of its own). A run without agreed figures reads none of it",
       all("\nFigures agreed with the person:\n1. \"After against before\" - bars; x: part; " in u for _, u in _fa_seen["analyst"])
       and "- The figures agreed with the person are drawn after your report, by a step that sees only what the kernel holds:\n  compute what each one needs, and keep it in a variable.\n" in _fa_seen["analyst"][0][0]
-      and _fa_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _agreed_block + "\n\nTHE REPORT, AS WRITTEN:\n") and _FPANELS not in _fa_seen["figures"][0]
-      and ("\n\nWhere the prompt lists THE FIGURES AGREED WITH THE PERSON, NONE is no reply: draw each of them first, in the order given, under its title, word for word, with all its line "
-           "says - its kind, what is on each axis, what it holds, what it must show and what it is to make clear; add a figure of your own only where the report needs one the list does not "
-           "have, two at most. Where a figure's line is followed by ") in _FSYS
+      and _fa_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _agreed_block + "\n\nTHE REPORT, AS WRITTEN:\n") and "How far apart" not in _fa_seen["figures"][0]
+      and ("\n\nWhere the prompt lists THE FIGURES AGREED WITH THE PERSON, NONE is no reply: draw each of them first, in the order given, under its title, word for word, as the kind of plot it "
+           "names, with what its line puts on each axis, what it holds and what it must show; add a figure of your own only where the report needs one the list does not have, two at most. ") in _FSYS
       and "three figures in all" not in _FSYS
       and _FAGREED == "THE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):"
       and _fe_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\nTHE REPORT, AS WRITTEN:\n") and "Figures agreed" not in _fe_seen["analyst"][0][1] and len(_fe_seen["figures"]) == 1
@@ -2751,24 +2749,20 @@ check("the figures step, NONE where figures were agreed (0309): it is asked agai
       and '\n\n> Figures agreed in the brief were not drawn: "After against before"; "The rise in percent".' in _fp.report
       and _carries("fig.update_layout(title='After  AGAINST before')", "after against  before") and not _carries("title='After against'", "After against before") and not _carries("anything", " ")
       and not _carries(None, "t"), (_fsteps(_fc), _fc.report[-200:], _fsteps(_fd)))
-check("the figures step and the draft (0376): where the brief's figures were drafted before the run, the step is given, under each agreed figure's line, how its draft was laid out - its "
-      "panels, what each draws with its names, its axes - and nothing else of the draft: not its cell, its colours or its numbers. Its instructions: the words and the panels are the least a "
-      "figure carries, none of it dropped or changed, a `?` in a name the value printed; the look, and what more the report supports, are the step's own. A figure whose draft was not drawn "
-      "has no such line; a run whose figures had no draft is given none (0310 gave it the cell and had it draw as the draft did - colours and all)",
-      _fr_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _FAGREED + '\n1. "After against before" - bars; x: part; y: y; holds: before, after; to make clear: How far apart the two '
-                                        "stand.\n   " + _FPANELS + " one panel - bars: before, after; points: each part; x: part; y: y\n2. \"The rise in percent\" - a line chart; holds: rise\n   "
-                                        + _FPANELS + " one panel - bars\n\nTHE REPORT, AS WRITTEN:\n")
-      and _FPANELS == "Its draft's panels:" and _DRAFT_CELL not in _fr_seen["figures"][0] and "#3b6ea8" not in _fr_seen["figures"][0] and "on made-up numbers" not in _fr_seen["figures"][0]
-      and "- [fig 2] After against before\n- [fig 2] The rise in percent" in _fr.report
-      and ("Where a figure's line is followed by its draft's panels, draw it in those panels, in their places, each with its kind of plot, its axes and the names it holds - where the two differ, the line holds; where a name holds "
-           "`?`, the figure prints the value. That is the least an agreed figure carries, and none of it is dropped or changed. The rest is yours: the draft was a quick sketch on no data, and "
-           "its look was not agreed - choose the colours, lines, markers and shading, unless the figure's line says how it is to look, and add what the report supports and its reader needs: "
-           "a fitted line, a band, a grouping, a layer, a label.\n") in _FSYS
-      and "THE DRAFT THE PERSON SAW" not in _FSYS and "colours and names" not in _FSYS
-      and ('\n1. "After against before" - bars; x: part; y: y; holds: before, after; to make clear: How far apart the two stand.\n2. "The rise in percent" - a line chart; holds: rise\n   '
-           + _FPANELS + " one panel - bars\n\nTHE REPORT, AS WRITTEN:\n") in _ft_seen["figures"][0]
-      and [d["keys"] for d in _fr.drafts] == [_fr.framing["versions"][0]["keys"]] and _fr.status == "answered" and _fr.framing["turns"][-1]["who"] == "draft"
-      and len(_fa.drafts) == 0, (_fr_seen["figures"][0][:900], _ft_seen["figures"][0][:600]))
+_tpl = json.load(open(os.path.join(ROOT, "web_app", "LLM_CONFIG_template.json"), encoding="utf-8"))
+_smp = json.load(open(os.path.join(ROOT, "LLM_CONFIG_sample.json"), encoding="utf-8"))
+_fseat = lambda seats: next(s["details"].get("reasoning_effort") for s in seats if s["agent"] == "Figures")      # noqa: E731
+check("the Figures seat designs the figures (0377): where the brief's figures were drafted before the run, the step that draws is given each agreed figure's basics - its title, kind, axes "
+      "and what it holds; not the note - and nothing of the draft: its prompt is the one a run without drafts gives. Its instructions: draw each as the kind it names, with what its line "
+      "says, under its title, and design the rest - the draft is not shown and need not be followed. The seat runs at medium effort in the template's four levels and the sample (0310 gave "
+      "the step the draft's cell and had it draw as the draft did; 0376 gave it the draft's panels as the least it drew - the figures still followed their drafts)",
+      _fr_seen["figures"][0] == _fa_seen["figures"][0] and _DRAFT_CELL not in _fr_seen["figures"][0] and "- [fig 2] After against before\n- [fig 2] The rise in percent" in _fr.report
+      and ("The rest of each figure is yours to design. The person saw a quick draft before the run; you are not shown it, and the figure need not resemble it. Design for the report's reader: "
+           "choose the encodings, colours, line weights, layers, reference marks and annotations that make what the report found clearest.\n") in _FSYS
+      and "THE DRAFT THE PERSON SAW" not in _FSYS and "panels" not in _FSYS and not any(hasattr(drafts, n) for n in ("agreed", "panels", "layouts"))
+      and [d["keys"] for d in _fr.drafts] == [_fr.framing["versions"][0]["keys"]] and _fr.status == "answered" and _fr.framing["turns"][-1]["who"] == "draft" and len(_fa.drafts) == 0
+      and [_fseat(seats) for g, seats in _tpl.items() if g.endswith("_agent_configs")] == ["medium"] * 4 and _fseat(_smp["agent_configs"]) == "medium",
+      (_fr_seen["figures"][0][:900], [_fseat(seats) for g, seats in _tpl.items() if g.endswith("_agent_configs")]))
 
 # ---- 0310 (docs/ARCHITECT_DESIGN.md §2.20): the draft of the figures - a model writes one cell, the host runs it where no data is, and what it drew is kept, a plot to a figure
 _dq, (_df1, _df2) = "Did it work?", briefs.normalise(_fgb)["figures"]      # the figures as a brief holds them
@@ -2919,77 +2913,23 @@ _due1 = drafts.due(_rd.framing)
 drafts.settle(_rd, _due1, drafts.lost("the sandbox did not answer"), 20.04)
 _t2 = _rd.framing["turns"][-1]
 drafts.settle(_ra, drafts.due(_ra.framing), _ma, 3)
-check("draft.settle and draft.line (0310): a round taken into its run - the framing says of each figure what its draft is: its basis and how it is laid out (0376), or why there is none and how often it was tried; the round is "
+check("draft.settle and draft.line (0310): a round taken into its run - the framing says of each figure what its draft is: its basis, or why there is none and how often it was tried; the round is "
       "the conversation's last turn, with the figures drawn, the ones without a draft and why, the version, the seconds, the cost and the number of its last call; the cells that drew stand on "
       "the run's record, after the ones before. A figure without a draft is due once more, and after a second round that came to nothing - a round that could not be made at all counts - no "
       "longer. The Pathfinder reads a round as one line of CONVERSATION: what was drawn, on what numbers, and what was not, with why",
-      _rd.framing["drafts"] == {_k1: {"basis": "made up", "panels": "one panel - bars"}, _k2: {"failed": "the sandbox did not answer", "tries": 2}} and _rd.framing["draft_calls"] == 2 and _rd.drafts == [{"code": "c1", "keys": [_k1]}]
+      _rd.framing["drafts"] == {_k1: {"basis": "made up"}, _k2: {"failed": "the sandbox did not answer", "tries": 2}} and _rd.framing["draft_calls"] == 2 and _rd.drafts == [{"code": "c1", "keys": [_k1]}]
       and _t1 == {"who": "draft", "drawn": [{"title": "After against before", "basis": "made up"}], "missing": ["The rise in percent"], "failed": "the cell failed: ValueError: bad", "v": 2, "secs": 7.3,
                   "cost": 0.004, "call": 2}
       and _due1 == [(_k2, _df2)] and _t2 == {"who": "draft", "drawn": [], "missing": ["The rise in percent"], "failed": "the sandbox did not answer", "v": 2, "secs": 20.0, "cost": 0.0}
       and drafts.due(_rd.framing) == [] and [t["who"] for t in _rd.framing["turns"]] == ["draft", "draft"] and json.loads(_was)["versions"] == _rd.framing["versions"]
       and [(x["k"], x["turns"]) for x in _rd.framing.get("steps", [])] == [(1, 0), (2, 2)] and _rd.framing.get("step") == 2      # each round is counted into the step in use (0316)
-      and _ra.framing["drafts"] == {_k1: {"basis": "computed", "panels": "one panel - bars"}, _k2: {"basis": "made up", "panels": "one panel - bars"}} and [d["code"] for d in _ra.drafts] == ["an old cell", "the cell before", "c1"]
+      and _ra.framing["drafts"] == {_k1: {"basis": "computed"}, _k2: {"basis": "made up"}} and [d["code"] for d in _ra.drafts] == ["an old cell", "the cell before", "c1"]
       and _ra.framing["turns"][-1] == {"who": "draft", "drawn": [{"title": "After against before", "basis": "computed"}, {"title": "The rise in percent", "basis": "made up"}], "v": 2, "secs": 3, "cost": 0.002, "call": 1}
       and drafts.line(_t1) == 'Draft of the figures: drawn - "After against before" (on made-up numbers); not drawn - "The rise in percent": the cell failed: ValueError: bad'
       and drafts.line(_ra.framing["turns"][-1]) == 'Draft of the figures: drawn - "After against before" (computed), "The rise in percent" (on made-up numbers)'
       and drafts.line(_t2) == 'Draft of the figures: not drawn - "The rise in percent": the sandbox did not answer'
       and arch.conversation([{"who": "architect", "text": "A draft is being drawn."}, _t1]) == "CONVERSATION:\nPathfinder: A draft is being drawn.\n" + drafts.line(_t1)
       and drafts.lost("why") == {"drawn": {}, "cells": [], "failed": "why", "calls": 0, "cost": 0.0} and drafts.lost("why", 2)["calls"] == 2, (_rd.framing["drafts"], _t1, _t2))
-_ra.brief = briefs.agreed(briefs.latest(_ra.framing))
-drafts.settle(_re2, drafts.due(_re2.framing), _me)
-_re2.brief = briefs.agreed(briefs.latest(_re2.framing))
-_rd.brief = briefs.agreed(briefs.latest(_rd.framing))
-_newer = Notebook("n").new_run(_dq); _newer.framing, _newer.brief, _newer.drafts = _ra.framing, _ra.brief, _ra.drafts + [{"code": "a later cell", "keys": [_k2]}]
-_other = Notebook("n").new_run(_dq); _other.framing, _other.drafts, _other.brief = _ra.framing, _ra.drafts, {**_ra.brief, "question": "Did it work at all?"}
-_bare = Notebook("n").new_run(_dq); _bare.framing, _bare.drafts, _bare.brief = {**_ra.framing, "drafts": {}}, _ra.drafts, _ra.brief
-check("draft.layouts (0376): what the step that draws the figures is given of their drafts - the panels of each, in the order of the figures the brief holds; '' for a figure without a "
-      "draft, or under another question than the one the drafts were drawn for, and nothing for a run without a brief. Not a cell: one drawn after changes nothing of it, and draft.agreed, "
-      "which gave the step the cells, is gone",
-      drafts.layouts(_ra) == ["one panel - bars", "one panel - bars"] == drafts.layouts(_re2) == drafts.layouts(_newer) and drafts.layouts(_rd) == ["one panel - bars", ""]
-      and drafts.layouts(_other) == ["", ""] and drafts.layouts(_bare) == ["", ""] and drafts.layouts(Notebook("n").new_run("q")) == [] and not hasattr(drafts, "agreed")
-      and drafts.layouts(_fr) == ["one panel - bars: before, after; points: each part; x: part; y: y", "one panel - bars"],
-      (drafts.layouts(_ra), drafts.layouts(_rd), drafts.layouts(_fr)))
-_ax = lambda a: {"domain": a}      # noqa: E731
-_sub3 = {"data": [{"type": "scatter", "mode": "markers", "name": n, "xaxis": "x" + a, "yaxis": "y" + a} for a in ("", "2", "3") for n in ("regime A", "regime B")]
-                 + [{"type": "scatter", "mode": "lines", "name": "trend", "xaxis": "x" + a, "yaxis": "y" + a, "showlegend": False} for a in ("", "2", "3")],
-         "layout": {"annotations": [{"text": "on the data", "x": 0.5, "y": 1.0, "xref": "x2", "yref": "y2"}, {"text": "a note", "x": 0.5, "y": 0.5, "xref": "paper", "yref": "paper"}]
-                                   + [{"text": t, "x": x, "y": 1.0, "xref": "paper", "yref": "paper", "showarrow": False} for t, x in (("Loam", 0.14444444444444446), ("Clay", 0.5), ("Sand", 0.8555555555555556))],
-                    "xaxis": {"domain": [0.0, 0.2888888888888889], "title": {"text": "rainfall, mm"}}, "xaxis2": _ax([0.35555555555555557, 0.6444444444444445]), "xaxis3": _ax([0.7111111111111111, 1.0]),
-                    "yaxis": {"domain": [0.0, 1.0], "title": {"text": "yield, t/ha"}, "type": "log"}, "yaxis2": _ax([0.0, 1.0]), "yaxis3": _ax([0.0, 1.0]),
-                    "colorway": ["#3b6ea8"], "template": {"layout": {"font": {"family": "Inter"}}}}}
-_grid = {"data": [{"type": "bar", "name": "share"}, {"type": "box", "xaxis": "x2", "yaxis": "y2"}, {"type": "histogram", "xaxis": "x3", "yaxis": "y3"}, {"type": "heatmap", "xaxis": "x4", "yaxis": "y4"},
-                  {"type": "heatmap", "xaxis": "x4", "yaxis": "y4", "colorbar": {"title": {"text": "yield"}}}],
-         "layout": {"xaxis": _ax([0, 0.45]), "xaxis2": _ax([0.55, 1]), "xaxis3": _ax([0, 0.45]), "xaxis4": _ax([0.55, 1]), "yaxis": _ax([0.55, 1]), "yaxis2": _ax([0.55, 1]),
-                    "yaxis3": _ax([0, 0.45]), "yaxis4": _ax([0, 0.45]), "barmode": "stack"}}
-_stack = {"data": [{"type": "scatter", "name": "rain", "fill": "tozeroy"}, {"type": "scatter", "mode": "lines+markers", "name": "yield", "xaxis": "x2", "yaxis": "y2"}],
-          "layout": {"xaxis": _ax([0, 1]), "yaxis": _ax([0.55, 1]), "xaxis2": {"domain": [0, 1], "title": "season"}, "yaxis2": _ax([0, 0.45])}}
-_dual = {"data": [{"type": "bar", "name": "rain"}, {"type": "scatter", "mode": "markers+text", "name": "<b>yield</b>", "yaxis": "y2", "marker": {"colorbar": {"title": "plots"}}}],
-         "layout": {"xaxis": {"title": {"text": "season"}}, "yaxis": {"title": {"text": "rain, mm"}}, "yaxis2": {"overlaying": "y", "side": "right", "title": {"text": "yield<br>t/ha"}},
-                    "annotations": [{"text": "a heading", "x": 0.5, "y": 1.0, "xref": "paper", "yref": "paper"}]}}      # one panel: a note over it is no panel's title
-_three = {"data": [{"type": "scatter3d", "mode": "lines", "name": "start A"}, {"type": "scatter3d", "mode": "lines", "name": "start B", "scene": "scene"}],
-          "layout": {"scene": {"xaxis": {"title": {"text": "x"}}, "zaxis": {"title": {"text": "z"}}}}}
-_pies = {"data": [{"type": "pie", "name": "first", "domain": {"x": [0, 0.45], "y": [0, 1]}}, {"type": "pie", "name": "second", "domain": {"x": [0.55, 1], "y": [0, 1]}}], "layout": {}}
-_many = {"data": [{"type": "scatter", "name": f"s{k}"} for k in range(8)] + [{"type": "scatter", "name": "s0"}, {"type": "violin", "name": "spread"}, {"type": "sankey"}]}
-_ten = {"data": [{"type": "scatter", "xaxis": f"x{k + 1}" if k else "x", "yaxis": f"y{k + 1}" if k else "y"} for k in range(10)],
-        "layout": {f"xaxis{k + 1 if k else ''}": _ax([k / 10, k / 10 + 0.08]) for k in range(10)}}
-check("draft.panels (0376): how a draft is laid out, in words - one panel, or how many and where: side by side, one above the other, in rows, in reading order, each under the title the plot "
-      "gives it over its middle (a note elsewhere, or one on the data, is none); in each, what it draws - points, lines, both, a filled area, stacked bars, a kind by its own word - with the "
-      "names it holds, a name once, six said and the rest counted; its axes, with their titles and a log scale, a second y axis, the three of a scene, and what a colour bar shows. Nothing of "
-      "its look - its colours, its template - and none of its numbers; markup in a name or a title is dropped. Nine panels are said and the rest counted; a plot with nothing drawn, and "
-      "what does not parse, give nothing",
-      drafts.panels(_sub3) == ('3 panels side by side, from the left: (1) "Loam" - points: regime A, regime B; lines: trend; x: rainfall, mm; y: yield, t/ha, log scale (2) "Clay" - points: '
-                               'regime A, regime B; lines: trend (3) "Sand" - points: regime A, regime B; lines: trend') == drafts.panels(json.dumps(_sub3))
-      and drafts.panels(_grid) == "4 panels in 2 rows of 2, row by row from the top left: (1) stacked bars: share (2) box plots (3) a histogram (4) a heat map; colour: yield"
-      and drafts.panels(_stack) == "2 panels one above the other, from the top: (1) a filled area: rain (2) lines with points: yield; x: season"
-      and drafts.panels(_dual) == "one panel - bars: rain; points: yield; x: season; y: rain, mm; second y: yield t/ha; colour: plots"
-      and drafts.panels(_three) == "one panel - lines in three dimensions: start A, start B; x: x; z: z"
-      and drafts.panels(_pies) == "2 panels side by side, from the left: (1) a pie: first (2) a pie: second"
-      and drafts.panels(_many) == "one panel - lines: s0, s1, s2, s3, s4, s5 and 2 more; violins: spread; sankey"
-      and drafts.panels(_ten) == "10 panels side by side, from the left: " + " ".join(f"({k}) lines" for k in range(1, 10)) + " - and 1 more"
-      and drafts.panels(_plot("T")["data"]) == "one panel - bars" and (drafts.PANELS, drafts.PANEL_NAMES) == (9, 6)
-      and drafts.panels("{not json") == drafts.panels('{"data": []}') == drafts.panels(None) == drafts.panels("[1]") == drafts.panels({"data": [1, "x"]}) == drafts.panels({"data": {"x": 1}}) == "",
-      [drafts.panels(p) for p in (_sub3, _grid, _stack, _dual, _three, _pies, _many)])
 _cn = Notebook("c"); _c1 = _cn.new_run("q1"); _c1.status = "answered"
 _c1.turns = [Turn(kind="cell", code="a = 1\n", cell_no=1), Turn(kind="cell", code="1/0", error="boom"), Turn(kind="cell", code="fig = draw(a)\n", cell_no=2, step="figures", figures=[{"plotly": True, "title": "T"}])]
 _c2 = _cn.new_run("q2", _c1.id); _c2.status = "answered"; _c2.turns = [Turn(kind="cell", code="b = a + 1", cell_no=3), Turn(kind="cell", code="c = b * 2", cell_no=4)]
@@ -3028,10 +2968,7 @@ check("draft.lineage and Plots.carry (0331): a run and the chains it went on fro
       and _ps.carry("7", [_la.id], "..") == 0, (_carried, drafts.lineage(_ln, _lc.id)))
 _dsys = " ".join(drafts.SYSTEM.split())
 _dtexts = {"the draft's instructions": drafts.SYSTEM, **{f"analyst/draft.py string {k}": t for k, t in enumerate(_authored_strings("analyst/draft.py"))}}
-_dsaid = {"what it is": "You draw a draft of the figures a person asked to see, before their question is analysed.",
-          "a sketch": "The draft is a sketch of what they will get - the kind of plot, its panels, its axes, its lines and their names - so that they can say what to change.",
-          "no result": "It is not a result: the analysis draws each figure afterwards, in full and in a look of its own.",
-          "what it must show, and Plotly's own look": "It draws what a figure must show where a few lines can, and keeps Plotly's own look - its colours, lines and markers - unless the figure's line says how it is to look.",
+_dsaid = {"what it is": "You draw a draft of the figures a person asked to see, before their question is analysed.", "no result": "It is not a result.",
           "the reply": "Reply with one Python cell, as a ```python block, and nothing else.",
           "every figure, under its title": "It draws every figure under FIGURES TO DRAW, in the order given, with Plotly: one `fig.show()` for each, under its title, word for word.",
           "no data": "It has no data. Nothing is loaded, and it reads no file and no address.",
@@ -3352,8 +3289,8 @@ _said10 = {"when it describes": "When the person asks for a figure, or asks to s
            "the kinds": "| `kind` | `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap`, `line3d`, or another in a word or two |",
            "the axes": "| `x`, `y` | what is on each axis; `z` too for `line3d`, and for `heatmap` what the colour shows |",
            "what it holds": '| `series` | the lines, the groups of points, the bars or the boxes it holds, four at most: `[{"name": "..."}]` |',
-           "what else it must show": '| `must_show` | what else it must have, four at most, a few words each: `["a fitted curve per group"]` |',
-           "the note: short, the layout and the look, and no result": "| `note` | in a sentence or two: how it is laid out and is to look, where the person said, and what it is to make clear - never what will be found |",
+           "what the person wants it to have": '| `must_show` | what else the person wants it to have - a layout or a look they asked for, too - four at most, a few words each: `["a fitted curve per group"]` |',
+           "the note: short, what it is to make clear, and no result": "| `note` | in a sentence or two: what it is to make clear - never what will be found |",
            "a draft follows": "Right after your reply a draft of each figure is drawn from QUESTION and your description, and the person sees it in the brief.",
            "what a draft's numbers are": "A shape that follows from a rule alone is computed. One that only the data can give is drawn on made-up numbers, and marked so.",
            "it does not see the draft": "You do not see the draft: CONVERSATION says what came of it.",
@@ -3361,14 +3298,14 @@ _said10 = {"when it describes": "When the person asks for a figure, or asks to s
            "all out": '`"figures": []` takes every figure out.',
            "the message": "In your message say that a draft is being drawn, and ask whether it is what they want to see. Say nothing of how the draft looks.",
            "another way": "When they want it another way, change the description, or the wording where the change is to what is computed: the draft is drawn again.",
-           "the least it will have": "After the report the analysis draws each figure with all you describe, in the panels of its draft: that much at least. Its look, and more that the data supports, are its own. What is to be computed for it belongs in the wording.",
+           "the design the analysis's own": "After the report the analysis draws each figure as its kind, with its axes, what it holds and what it must show; the rest of its design is its own. What is to be computed for it belongs in the wording.",
            "what it receives": "`figures` lists the figures described, each under its number."}
 check("the Pathfinder's instructions, 0310: it describes a figure when the person asks for one or asks to see the result, and not otherwise; a figure's keys - the kinds the engine knows, the bounds the "
-      "engine keeps, the note for how a figure of several panels is laid out, what else it must show (0376); a draft is drawn after its reply, computed where a rule gives the shape and on made-up numbers where only the data "
+      "engine keeps, what else the person wants it to have, a layout or a look included, and the note for what it is to make clear (0377); a draft is drawn after its reply, computed where a rule gives the shape and on made-up numbers where only the data "
       "can, and the Pathfinder says so without describing a draft it has not seen; `figures` is every figure as it is to stand, one that stays by its number; a change is made to the description "
       "or the wording; nothing is left of the points a model wrote (0309), nor of the word for them",
       not [k for k, s in _said10.items() if s not in _asys] and all(f"`{k}`" in _said10["the kinds"] for k in briefs.KINDS) and briefs.MAX["figures"] == 3 and briefs.SERIES == 4
-      and "four at most" in _said10["what else it must show"] and briefs.MUST_SHOW == 4 and "as its draft drew it" not in arch.SYSTEM
+      and briefs.MUST_SHOW == 4 and "as its draft drew it" not in arch.SYSTEM and "is to look, where the person said" not in arch.SYSTEM
       and "`points`" not in arch.SYSTEM and "sketch" not in arch.SYSTEM.lower() and len(arch.SYSTEM) < 17500, ([k for k, s in _said10.items() if s not in _asys], len(arch.SYSTEM)))
 
 # ---- lookups (0298, docs/ARCHITECT_DESIGN.md §2.4, §2.13): what the brief rests on is checked against the data - a count, a list or a
@@ -4367,16 +4304,16 @@ from analyst.notebook import same_load, kept_turns
 from analyst import draft as _draft_mod
 _fig = {"title": "B against A", "kind": "bar", "x": "regime", "y": "yield"}
 _nbr = Notebook("tbr"); _src = _nbr.new_run("q"); _src.brief = {"question": "q", "expects": "B above A", "figures": [_fig]}; _src.budget = _asdict(_BUDGET); _src.mode = "Quick"
-_src.framing = {"versions": [{"n": 1, "by": "person", "changed": [], "brief": dict(_src.brief)}], "drafts": {_draft_mod.key("q", _fig): {"basis": _draft_mod.COMPUTED, "panels": "one panel - bars"}}}
+_src.framing = {"versions": [{"n": 1, "by": "person", "changed": [], "brief": dict(_src.brief)}], "drafts": {_draft_mod.key("q", _fig): {"basis": _draft_mod.COMPUTED}}}
 _src.drafts = [{"code": "c1", "keys": [_draft_mod.key("q", _fig)]}]
 _src.data = {"df_id": "f1", "name": "trial.csv", "aux": []}
 _src.turns = [Turn(kind="cell", cell_no=1, code="x = 1", carry={"turn": 1}), Turn(kind="review", text="after turn 1"), Turn(kind="cell", cell_no=2, code="y = 2", carry={"turn": 2}), Turn(kind="report", text="r")]
 _br = _nbr.branch(_src.id, 2, "hint")
-check("branch: the brief the person agreed stays - the branch runs under a copy of it, with the conversation that made it and the drafts of its figures, so the "
-      "step that draws them is given the same panels (0376) - and so do the mode and the data record; the turns it keeps are those up to the turn, a review between "
+check("branch: the brief the person agreed stays - the branch runs under a copy of it, with the conversation that made it and the drafts of its figures, which "
+      "its Brief tab shows - and so do the mode and the data record; the turns it keeps are those up to the turn, a review between "
       "them included, the report never",
       _br.brief == _src.brief and _br.brief is not _src.brief and _br.framing == _src.framing and _br.framing is not _src.framing and _br.drafts == _src.drafts
-      and _br.drafts is not _src.drafts and _draft_mod.layouts(_br) == ["one panel - bars"]
+      and _br.drafts is not _src.drafts
       and _br.mode == "Quick" and _br.data == _src.data and _br.data is not _src.data
       and [t.kind for t in _br.turns] == ["cell", "review", "cell"] and [t.kind for t in kept_turns(_src, 1)] == ["cell"] and len(_src.turns) == 4, [t.kind for t in _br.turns])
 _load = {"df_id": "f1", "name": "trial.csv", "rows": 92, "columns": [{"name": "plot"}, {"name": "yield_t"}]}

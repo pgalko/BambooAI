@@ -787,10 +787,10 @@ class Scenario:
         estimate the cells left) - a matplotlib figure and a Plotly one, as the executor captures both; a caption for
         each. The follow-ups need none: a number answers, or the earlier chain's figure is cited.
 
-        Where the prompt lists the figures agreed with the person (docs/ARCHITECT_DESIGN.md §2.19), each - with the
-        panels of its draft under it (§2.26) - is drawn from the data under its title, word for word. With two or more
-        agreed, the first reply leaves the last one out: the step is asked again, and then draws them all."""
-        agreed = re.search(r"^THE FIGURES AGREED WITH THE PERSON[^\n]*\n((?:\d+\. .*\n(?: {3}.*\n)?)+)", user, re.M)
+        Where the prompt lists the figures agreed with the person (docs/ARCHITECT_DESIGN.md §2.19), each is drawn from
+        the data under its title, word for word. With two or more agreed, the first reply leaves the last one out: the
+        step is asked again, and then draws them all."""
+        agreed = re.search(r"^THE FIGURES AGREED WITH THE PERSON[^\n]*\n((?:\d+\. .*\n)+)", user, re.M)
         if agreed:
             titles = re.findall(r'^\d+\. "(.*?)"(?: - .*)?$', agreed.group(1), re.M)
             draw = titles if len(titles) < 2 or "YOUR LAST REPLY LEFT OUT" in user else titles[:-1]

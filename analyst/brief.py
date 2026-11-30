@@ -23,8 +23,8 @@ nothing checked it. An explanation the Pathfinder proposed says so, and whether 
 person's own carries neither. The passages under `saved` are those of the saved analyses the person chose to build
 on, as the reader found them (gather(), build_on()). A figure is one the person asked to see, as the Pathfinder
 describes it (sketch()): a draft of it is drawn before the run (analyst/draft.py), the analyst computes for it and
-the step that draws is given it in words (figure_lines()), with the panels of its draft - what is described is the
-least the figure carries, not the most (0376). normalise() brings what a caller sends into this shape,
+the step that draws is given its basics in words (figure_lines(note=False)) and designs the rest (0377).
+normalise() brings what a caller sends into this shape,
 agreed() is the brief as the analyst receives it, render() writes the BRIEF block of the prompt, held() says
 whether the report is to answer to it, and outcome() reads back what a report says against the brief. While a brief
 is being written it is kept as versions on its run: version() adds one, latest() is the one in use - the last, or
@@ -233,16 +233,17 @@ def sketch(brief, given) -> tuple:
     return working({**out, "figures": now}), changed
 
 
-def figure_lines(brief) -> list:
+def figure_lines(brief, note: bool = True) -> list:
     """The figures of a brief in words, a line each, for the analyst, for the model that drafts them and for the step
     that draws them: the title, the kind - as the analyst reads it, or as given -, what is on each axis, what the
-    figure holds by name, what else it must show, and its note."""
+    figure holds by name, what else it must show, and its note. The step that draws reads them without the note: the
+    rest of a figure is its own design (0377)."""
     lines = []
     for f in (brief or {}).get("figures", []):
         parts = ([KINDS.get(f["kind"], f["kind"])] if f.get("kind") else []) + [f"{axis}: {f[axis]}" for axis in ("x", "y", "z") if f.get(axis)]
         parts += ["holds: " + ", ".join(s["name"] for s in f["series"])] if f.get("series") else []
         parts += ["must show: " + ", ".join(f["must_show"])] if f.get("must_show") else []
-        parts += [f"to make clear: {f['note']}"] if f.get("note") else []
+        parts += [f"to make clear: {f['note']}"] if note and f.get("note") else []
         lines.append(f"\"{f['title']}\"" + (" - " + "; ".join(parts) if parts else ""))
     return lines
 

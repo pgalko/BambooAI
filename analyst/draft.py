@@ -6,12 +6,10 @@ of the brief in use that has no draft is due one (due()): a model writes one cel
 cell()), the host runs it where no data is, and what it drew is read, a plot to a figure (read()). draw() is that
 round - the cell asked for once more where it was not run or left a figure without a plot - and settle() takes it into
 the run: what the page shows of each draft, found by the keys beside the brief's versions (keyed(), the framing's
-`drafts`), with how it is laid out (panels()); the round as a turn of the conversation (line()); and the cell on the
-run's record, where the next round finds the cell before.
-
-The step that draws the figures of the analysis is given the panels of each draft (layouts()) and nothing else of it:
-not its code, its look or its numbers. A draft is a sketch, and what was agreed is the least a figure carries (0376:
-the step was given the cell and drew as it did, the draft's colours and all).
+`drafts`); the round as a turn of the conversation (line()); and the cell on the run's record, where the next round
+finds the cell before. A draft is a sketch for the person: the step that draws the figures of the analysis is given
+nothing of it, and the Figures seat designs each figure from what was agreed (0377; until then the step was given the
+cell and drew as it did).
 
 Two things are held in code. The cell is screened before it runs (screen()): it imports nothing a draft has no use
 for and reads no file - a draft is computed from a rule or drawn on made-up numbers, and the host gives its cell
@@ -55,13 +53,6 @@ DECLINED = "the model declined to reply ({category})"
 LEFT_OUT = "the cell drew no figure under {titles}"
 TOO_LONG = "a figure the cell drew is too large to keep: it takes fewer points"
 AGAIN = "YOUR LAST REPLY DID NOT GIVE THE DRAFT: {why}.{shown}\nReply with the whole cell again, corrected."
-# how a draft is laid out, in words (panels()): what a trace draws, of the types that are not a scatter - another is named by
-# its type -, the types drawn in a scene of their own where the trace names none, and how much is said
-MARKS = {"bar": "bars", "histogram": "a histogram", "box": "box plots", "violin": "violins", "heatmap": "a heat map", "contour": "contours",
-         "histogram2d": "a two-dimensional histogram", "histogram2dcontour": "density contours", "mesh3d": "a mesh", "pie": "a pie"}
-THREE_D = ("scatter3d", "mesh3d")
-PANELS = 9                       # of a draft, the panels said; any more are counted
-PANEL_NAMES = 6                  # of a panel, the names said of what it draws; any more are counted
 
 
 def key(question: str, figure: dict) -> str:
@@ -146,107 +137,6 @@ def _title(layout: dict) -> str:
     return str(title.get("text") or "") if isinstance(title, dict) else title if isinstance(title, str) else ""
 
 
-def _words(value, chars: int) -> str:
-    """A text of a plot - a name, a title - on one line and without markup (a title may hold <br> or <b>), bounded."""
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", value if isinstance(value, str) else "")).strip()[:chars]
-
-
-def _axis_of(layout: dict, name: str) -> dict:
-    """The layout of the axis a trace names: "x2" is `xaxis2`."""
-    axis = layout.get(name[:1] + "axis" + name[1:])
-    return axis if isinstance(axis, dict) else {}
-
-
-def _place(i: int, t: dict, layout: dict) -> tuple:
-    """The panel a trace is drawn in, and where it stands: (a key, (left, right, bottom, top) as parts of the figure).
-    A trace on axes is in the panel of its x axis and its y axis - one that overlays another is that one's -; a trace
-    in three dimensions, on a map or on polar axes, in the scene or the subplot it names; one with a place of its own
-    (`domain`: a pie, a table) on its own."""
-    sub = str(t.get("scene") or t.get("geo") or t.get("subplot") or ("scene" if t.get("type") in THREE_D else ""))
-    if sub or isinstance(t.get("domain"), dict):
-        own = layout.get(sub) if sub and isinstance(layout.get(sub), dict) else t
-        key, box = sub or f"place {i}", own.get("domain")
-    else:
-        x, y = str(t.get("xaxis") or "x"), str(t.get("yaxis") or "y")
-        y = str(_axis_of(layout, y).get("overlaying") or y)
-        key, box = (x, y), {"x": _axis_of(layout, x).get("domain"), "y": _axis_of(layout, y).get("domain")}
-    box = box if isinstance(box, dict) else {}
-    span = lambda v: v if isinstance(v, list) and len(v) == 2 and all(isinstance(n, (int, float)) for n in v) else [0, 1]      # noqa: E731
-    return key, tuple(round(float(n), 3) for n in span(box.get("x")) + span(box.get("y")))
-
-
-def _marks(t: dict, layout: dict) -> str:
-    """What a trace draws, in a word or two: of a scatter, lines, points, both, a filled area or text, by its mode - and
-    where, off the plane -; bars, stacked where the layout stacks them; any other by MARKS, or by its type."""
-    kind = str(t.get("type") or "scatter")
-    if kind.startswith("scatter"):
-        mode = str(t.get("mode") or "lines")
-        what = ("a filled area" if t.get("fill") not in (None, "none") else "lines with points" if "lines" in mode and "markers" in mode
-                else "points" if "markers" in mode else "text" if mode == "text" else "lines")
-        return what + (" in three dimensions" if kind == "scatter3d" else " on polar axes" if "polar" in kind else " on a map" if "geo" in kind or "map" in kind else "")
-    return "stacked bars" if kind == "bar" and layout.get("barmode") in ("stack", "relative") else MARKS.get(kind, kind)
-
-
-def _axis(word: str, axis) -> str:
-    """An axis in words: its title, and that it is a log scale where it is one - '' where it has neither."""
-    axis = axis if isinstance(axis, dict) else {}
-    said = [x for x in (_words(_title(axis), briefs.FIGURE_CHARS["axis"]), "log scale" if axis.get("type") == "log" else "") if x]
-    return f"{word}: {', '.join(said)}" if said else ""
-
-
-def _panel(key, traces: list, layout: dict) -> str:
-    """One panel in words: what it draws, each with the names it holds; its axes - of a panel on axes x, y and a second
-    y, of a scene x, y and z -; and what its colour shows, where a colour bar says."""
-    drawn = {}
-    for t in traces:
-        names, name = drawn.setdefault(_marks(t, layout), []), _words(t.get("name"), briefs.FIGURE_CHARS["name"])
-        names += [name] if name and name not in names else []
-    held = lambda names: ": " + ", ".join(names[:PANEL_NAMES]) + (f" and {len(names) - PANEL_NAMES} more" if len(names) > PANEL_NAMES else "") if names else ""      # noqa: E731
-    parts = [what + held(names) for what, names in drawn.items()]
-    if isinstance(key, tuple):
-        second = [a for a in dict.fromkeys(str(t.get("yaxis") or "y") for t in traces) if a != key[1]]
-        parts += [_axis(word, _axis_of(layout, name)) for word, name in [("x", key[0]), ("y", key[1])] + [("second y", a) for a in second]]
-    else:
-        scene = layout.get(key) if isinstance(layout.get(key), dict) else {}
-        parts += [_axis(a, scene.get(a + "axis")) for a in ("x", "y", "z")]
-    scales = [c for t in traces for c in (t.get("colorbar"), (t.get("marker") or {}).get("colorbar") if isinstance(t.get("marker"), dict) else None) if isinstance(c, dict)]
-    parts += [_axis("colour", next((c for c in scales if _title(c)), None))]
-    return "; ".join(p for p in parts if p)
-
-
-def panels(plot) -> str:
-    """How a draft is laid out, in words (0376): one panel, or how many and where - side by side, one above another, in
-    rows -, and in each, its title where the plot gives its panels titles, what it draws with the names it holds, and its
-    axes, each with its title and, where it is one, its log scale. Not its look - its colours, lines and markers - and
-    none of its numbers: the draft was a sketch. `plot`: a plot as the executor gave it, or parsed. '' where it holds
-    nothing drawn."""
-    try:
-        fig = json.loads(plot) if isinstance(plot, str) else plot
-    except ValueError:
-        return ""
-    fig = fig if isinstance(fig, dict) else {}
-    layout = fig.get("layout") if isinstance(fig.get("layout"), dict) else {}
-    held = {}
-    for i, t in enumerate(t for t in (fig.get("data") if isinstance(fig.get("data"), list) else []) if isinstance(t, dict)):
-        key, box = _place(i, t, layout)
-        held.setdefault(key, (box, []))[1].append(t)
-    if not held:
-        return ""
-    boxes, n = [box for box, _ in held.values()], len(held)
-    titles = [a for a in layout.get("annotations") or [] if isinstance(a, dict) and a.get("xref") == "paper" and a.get("yref") == "paper"
-              and all(isinstance(a.get(c), (int, float)) for c in ("x", "y"))] if n > 1 else []      # a panel's title, as make_subplots places it: over its middle
-    said = []
-    for key, (box, traces) in sorted(held.items(), key=lambda kv: (-kv[1][0][3], kv[1][0][0]))[:PANELS]:
-        title = next((_words(a.get("text"), briefs.FIGURE_CHARS["title"]) for a in titles if abs(a["x"] - (box[0] + box[1]) / 2) < 0.01 and abs(a["y"] - box[3]) < 0.01), "")
-        said.append((f'"{title}" - ' if title else "") + _panel(key, traces, layout))
-    if n == 1:
-        return "one panel - " + said[0]
-    rows, cols = len({b[3] for b in boxes}), len({b[0] for b in boxes})
-    head = (f"{n} panels side by side, from the left" if rows == 1 else f"{n} panels one above the other, from the top" if cols == 1
-            else f"{n} panels in {rows} rows of {cols}, row by row from the top left")
-    return head + ": " + " ".join(f"({k}) {s}" for k, s in enumerate(said, 1)) + (f" - and {n - PANELS} more" if n > PANELS else "")
-
-
 def read(plots: list, figures: list) -> tuple:
     """What a cell drew, a plot to a figure: {a figure's place among `figures`: {"plot": the plot as the executor
     gave it, "basis": COMPUTED where the cell said so, else MADE_UP}}, and how many plots were too long to keep.
@@ -326,16 +216,13 @@ def lost(why: str, calls: int = 0) -> dict:
 
 
 def settle(run: Run, figures: list, made: dict, secs: float = 0.0) -> None:
-    """A round taken into its run. The framing says of each figure what its draft is (`drafts`, by key: its basis and
-    how it is laid out - its panels, where it drew any -, or why there is none and how often it was tried), and the
-    round is the conversation's last turn: the figures drawn, each with its basis, the ones left without a draft and
-    why, the seconds, the cost and the number of its last call among the draft's. The cells that drew stand on the
-    run's record."""
+    """A round taken into its run. The framing says of each figure what its draft is (`drafts`, by key: its basis -
+    or why there is none, and how often it was tried), and the round is the conversation's last turn: the figures
+    drawn, each with its basis, the ones left without a draft and why, the seconds, the cost and the number of its
+    last call among the draft's. The cells that drew stand on the run's record."""
     framing, kept = run.framing or {}, dict((run.framing or {}).get("drafts") or {})
     for k, _ in figures:
-        got = made["drawn"].get(k)
-        laid = panels(got["plot"]) if got else ""
-        kept[k] = {"basis": got["basis"], **({"panels": laid} if laid else {})} if got else {"failed": made["failed"], "tries": int((kept.get(k) or {}).get("tries") or 0) + 1}
+        kept[k] = {"basis": made["drawn"][k]["basis"]} if k in made["drawn"] else {"failed": made["failed"], "tries": int((kept.get(k) or {}).get("tries") or 0) + 1}
     calls = int(framing.get("draft_calls") or 0) + made["calls"]
     missing = [f["title"] for k, f in figures if k not in made["drawn"]]
     turn = {"who": "draft", "drawn": [{"title": f["title"], "basis": made["drawn"][k]["basis"]} for k, f in figures if k in made["drawn"]],
@@ -352,14 +239,6 @@ def line(turn: dict) -> str:
     drawn = [f"\"{d['title']}\" ({'computed' if d.get('basis') == COMPUTED else 'on made-up numbers'})" for d in turn.get("drawn", [])]
     missing = ", ".join(f'"{t}"' for t in turn.get("missing", []))
     return "Draft of the figures: " + "; ".join((["drawn - " + ", ".join(drawn)] if drawn else []) + ([f"not drawn - {missing}: {turn.get('failed', '')}"] if missing else []))
-
-
-def layouts(run: Run) -> list:
-    """What the step that draws the figures after the report is given of their drafts: the panels of each (panels()),
-    in the order of the figures the run's brief holds - '' for one without a draft, or with none under the question
-    the brief asks. The draft's code, its look and its numbers are not given (0376)."""
-    kept, brief = (run.framing or {}).get("drafts") or {}, run.brief or {}
-    return [(kept.get(key(brief.get("question") or run.question, f)) or {}).get("panels", "") for f in brief.get("figures", [])]
 
 
 def saved_code(nb: Notebook, run_id: str, chars: int = SAVED_CHARS) -> str:

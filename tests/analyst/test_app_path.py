@@ -2767,8 +2767,7 @@ try:
           and {k: v for k, v in _ff["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "draft", "drawn": [{"title": "Hours of each arm", "basis": "made up"}, {"title": "The rule given", "basis": "computed"},
                                                                                                            {"title": "Hours by month", "basis": "made up"}], "v": 2, "call": 1}
           and _ff["turns"][-1]["secs"] > 0 and _ff["turns"][-1]["cost"] > 0
-          and _ff["drafts"] == {_kf[0]: {"basis": "made up", "panels": "one panel - bars"}, _kf[1]: {"basis": "computed", "panels": "one panel - lines"},
-                                _kf[2]: {"basis": "made up", "panels": "one panel - lines"}} and _ff["draft_calls"] == 1, (_ff["turns"][-1], _ff.get("drafts"), _kf))
+          and _ff["drafts"] == {_kf[0]: {"basis": "made up"}, _kf[1]: {"basis": "computed"}, _kf[2]: {"basis": "made up"}} and _ff["draft_calls"] == 1, (_ff["turns"][-1], _ff.get("drafts"), _kf))
     import re as _re_r
     _routes_src = open(os.path.join(ROOT, "web_app", "architect_routes.py"), encoding="utf-8").read()
     _routes = _re_r.findall(r"@architect_bp\.route\('([^']+)'[^\n]*\)\n(@requires_auth\n)?", _routes_src)      # this suite's sign-in is a stand-in: that each route asks for one is read off the source
@@ -2817,7 +2816,7 @@ try:
           _fx1["versions"][-1]["keys"][0] == _kf[0] and _kx not in _kf and [t["who"] for t in _fx1["turns"]][-3:] == ["person", "architect", "draft"]
           and {k: v for k, v in _fx1["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "draft", "drawn": [], "missing": ["The rule given"], "v": 4, "call": 3,
               "failed": "the cell was not run: it imports os: a draft imports numpy, scipy, pandas, plotly and the standard maths modules, and nothing else"}
-          and _fx1["drafts"][_kx] == {"failed": _fx1["turns"][-1]["failed"], "tries": 1} and _fx1["drafts"][_kf[0]] == {"basis": "made up", "panels": "one panel - bars"} and "1. \"The rule given\" - a scatter of points; x: x; y: y\n" in state["draft_seen"][1][3]
+          and _fx1["drafts"][_kx] == {"failed": _fx1["turns"][-1]["failed"], "tries": 1} and _fx1["drafts"][_kf[0]] == {"basis": "made up"} and "1. \"The rule given\" - a scatter of points; x: x; y: y\n" in state["draft_seen"][1][3]
           and "Hours of each arm" not in state["draft_seen"][1][3].split("THE DRAFT BEFORE")[0] and "\n\nTHE DRAFT BEFORE:\n```python\n" + _cell_f + "\n```\n\n" in state["draft_seen"][1][3]
           and _fx2["drafts"][_kx] == {"failed": "the cell failed: ValueError: still wrong", "tries": 2} and _fx2["turns"][-1]["call"] == 5 and _fx2["draft_calls"] == 5 and len(state["draft_seen"]) == 5
           and [t["who"] for t in _fx3["turns"]][-2:] == ["person", "architect"] and _fx3["drafts"] == _fx2["drafts"] and len(state["draft_seen"]) == 5 and not os.path.exists(_plotf(_kx)),
@@ -2849,7 +2848,7 @@ try:
           len(_kh) == 1 and _kh[0] not in _fx3["drafts"] and _fh["drafts"] == _fx3["drafts"] and _kh[0] == _draft.key("Chart the hours of each arm, in all.", _bx["figures"][0])
           and {k: v for k, v in _fh1["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "draft", "drawn": [], "missing": ["Hours of each arm"], "failed": "it could not be drawn: it did not answer", "v": 5, "call": 6}
           and _fh1["drafts"][_kh[0]] == {"failed": "it could not be drawn: it did not answer", "tries": 1}
-          and _fh2["drafts"][_kh[0]] == {"basis": "made up", "panels": "one panel - bars"} and _fh2["turns"][-1]["call"] == 7 and _fh2["turns"][-1]["drawn"] == [{"title": "Hours of each arm", "basis": "made up"}]
+          and _fh2["drafts"][_kh[0]] == {"basis": "made up"} and _fh2["turns"][-1]["call"] == 7 and _fh2["turns"][-1]["drawn"] == [{"title": "Hours of each arm", "basis": "made up"}]
           and os.path.isfile(_plotf(_kh[0])) and state["draft_seen"][-1][3].startswith("QUESTION:\nChart the hours of each arm, in all.\n\nFIGURES TO DRAW:\n1. \"Hours of each arm\" - bars;")
           and (state["draft_seen"][-1][0], state["architect_seen"][-1][0]) == ("Figures", "Pathfinder") and "\n\nA SAVED ANALYSIS THE QUESTION BUILDS ON:\n--- cell 9 ---\n\n" in state["draft_seen"][-1][3]
           and _on_disk == [len(_fh2["turns"]) - 1] and _fh2["turns"][-2]["who"] == "architect",
@@ -3023,14 +3022,13 @@ try:
     _dprompts = [u for a, u in state["calls"][_nf:] if "THE REPORT, AS WRITTEN:" in u and u.startswith("QUESTION:")]
     _frun = BAMBOO.notebook.runs[str(_cf)]
     _lines2 = '1. "Hours of each arm" - bars; x: arm; y: hours; holds: A, B; to make clear: Which arm works more.\n'
-    check("Start analysis under a brief with figures (0309, 0376): the Analyst reads the figure that stands in its BRIEF block, and the step that draws reads the same line under its question, to "
-          "draw first and under its title - and under it the panels of the figure's draft, and nothing else of the draft: not its cell; the figures taken out are in neither. The run keeps "
+    check("Start analysis under a brief with figures (0309, 0377): the Analyst reads the figure that stands in its BRIEF block, and the step that draws reads its basics under its question - "
+          "its kind, axes and what it holds, not its note - to draw first and under its title, and nothing of its draft; the figures taken out are in neither. The run keeps "
           "the brief, its framing and the draft's cells, and the report holds the figure and no line about a missing one",
           ("\nFigures agreed with the person:\n" + _lines2) in _aprompt and len(_dprompts) == 1
           and _dprompts[0].startswith("QUESTION:\nChart the hours of each arm, in all.\n\nTHE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):\n"
-                                      + _lines2 + "   Its draft's panels: one panel - bars\n\nTHE REPORT, AS WRITTEN:\n")
+                                      + '1. "Hours of each arm" - bars; x: arm; y: hours; holds: A, B\n\nTHE REPORT, AS WRITTEN:\n')
           and all("Hours by month" not in u and "The rule given" not in u for u in (_aprompt, _dprompts[0])) and _cell_f not in _dprompts[0]
-          and "Its draft's panels" not in _aprompt
           and _frun.status == "answered" and [f["title"] for f in _frun.brief["figures"]] == ["Hours of each arm"] and [d["keys"] for d in _frun.drafts] == [_kf, _kh]
           and _frun.framing["drafts"] == _fh2["drafts"]
           and "## Figures\n\n- [fig 2] the hours of each arm" in _frun.report and "not drawn" not in _frun.report, (_aprompt[:700], [u[:900] for u in _dprompts], _frun.report[-300:]))

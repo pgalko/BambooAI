@@ -1914,8 +1914,10 @@ def walk_draft(page, st, mod, wa, edition, user):
     want = mod.described("C", "A")
     line, boxes, target = (f["title"] for f in want)
     made = "The numbers are made up. The analysis puts in the real ones."
-    lines_of = lambda *figs: "".join(f'{k}. "{f["title"]}" - {"a line chart" if f["kind"] == "line" else "box plots"}; x: {f["x"]}; y: {f["y"]}; holds: {", ".join(s["name"] for s in f["series"])}; '      # noqa: E731
-                                     + (f'must show: {", ".join(f["must_show"])}; ' if f.get("must_show") else "") + f'to make clear: {f["note"]}\n' for k, f in enumerate(figs, 1))
+    lines_of = lambda *figs, note=True: "".join(f'{k}. "{f["title"]}" - ' + "; ".join(["a line chart" if f["kind"] == "line" else "box plots", f'x: {f["x"]}', f'y: {f["y"]}',      # noqa: E731
+                                                                                        "holds: " + ", ".join(s["name"] for s in f["series"])]
+                                                                                       + ([f'must show: {", ".join(f["must_show"])}'] if f.get("must_show") else [])
+                                                                                       + ([f'to make clear: {f["note"]}'] if note else [])) + "\n" for k, f in enumerate(figs, 1))
     f0, rows0 = figures_on_screen(page), len(usage_rows(wa, edition, user))
     # what stands between the reply and its drafts: the first the page shows of the figures, taken as it is drawn
     page.evaluate("""() => { window.__drawing = null;
@@ -1963,13 +1965,12 @@ def walk_draft(page, st, mod, wa, edition, user):
           and len(f1["rows"]) == 1 and f1["rows"][0][:2] == ["FIGURES", "3 drawn"] and bool(re.fullmatch(r"\d+ s", f1["rows"][0][2])) and f1["rows"][0][3:] == ["⌘"]
           and t1["said"][-2:] == [["You", mod.ARCHITECT_SHOW], ["Pathfinder", mod.ARCHITECT_DRAFTING]] and t1["choices"] == mod.ARCHITECT_YES and (b1["v"], n1) == ("2 of 2", 3), (f0, f1, t1["said"][-2:], t1["choices"], b1["v"]))
     check("the draft on the record and on disk: the figures are one more version of the Pathfinder's, each named as changed, each a description and no more, with its key beside the version; "
-          "the framing says of each key what its draft is - made up, made up, computed - and how it is laid out (0376), and the round is the conversation's last turn. The cell that drew stands on the run's record with "
+          "the framing says of each key what its draft is - made up, made up, computed - and the round is the conversation's last turn. The cell that drew stands on the run's record with "
           "the keys it drew; each plot is a file of its own beside the thread's record, the target's with its rule's numbers and the word that it is computed. The page is served a plot by "
           "its key, and none under a key that has no draft. Two calls were made and logged: the Pathfinder's and the draft's",
           (v1.get("by"), v1.get("why"), v1.get("changed")) == ("architect", "answer", ["figures.0", "figures.1", "figures.2"]) and len(set(keys[:3])) == 3 and None not in keys[:3]
           and [f["title"] for f in v1.get("brief", {}).get("figures", [])] == [line, boxes, target] and "points" not in json.dumps(v1.get("brief", {}))
-          and rec1.get("drafts") == {keys[0]: {"basis": "made up", "panels": "one panel - lines: regime C, regime A"}, keys[1]: {"basis": "made up", "panels": "one panel - box plots: regime C, regime A"},
-                                     keys[2]: {"basis": "computed", "panels": f"one panel - lines: {mod.TARGET}"}} and rec1.get("draft_calls") == 1
+          and rec1.get("drafts") == {keys[0]: {"basis": "made up"}, keys[1]: {"basis": "made up"}, keys[2]: {"basis": "computed"}} and rec1.get("draft_calls") == 1
           and {k: v for k, v in rec1.get("turns", [{}])[-1].items() if k not in ("secs", "cost")}
           == {"who": "draft", "drawn": [{"title": line, "basis": "made up"}, {"title": boxes, "basis": "made up"}, {"title": target, "basis": "computed"}], "v": n1, "call": 1}
           and ran1.get("drafts") == [{"code": mod.draft_cell([line, boxes, target]), "keys": keys[:3]}]
@@ -2023,7 +2024,7 @@ def walk_draft(page, st, mod, wa, edition, user):
           and [(f["title"], f["drawn"]) for f in f4["figs"]] == [(boxes, True), (line, True), (target, True)] and b4["v"] == "3 of 4" and b4["start"] == "Start analysis from step 3"
           and [f["title"] for f in f5["figs"]] == [boxes, line], (f3, v3, b4["v"], b4["start"]))
 
-    # Start analysis: the Analyst reads the figures that stand, the step that draws reads them and the panels of their drafts
+    # Start analysis: the Analyst reads the figures that stand, the step that draws reads their basics and nothing of their drafts
     page.evaluate("setMode('deep')")
     page.click('#content-brief [data-ar="start"]')
     wait_run_end(page, 1)
@@ -2036,20 +2037,18 @@ def walk_draft(page, st, mod, wa, edition, user):
         page.wait_for_timeout(200)
     steps = [(t["kind"], t.get("cell_no"), (t.get("stdout") or "").strip()[:120], [f.get("title") for f in t.get("figures", []) if isinstance(f, dict)]) for t in ran.get("turns", []) if t.get("step") == "figures"]
     lines = lines_of(want[1], want[0])
-    laid = "".join(ln + f"Its draft's panels: one panel - {'lines' if f['kind'] == 'line' else 'box plots'}: regime C, regime A\n"      # the prompt's view trims a line of data: no indent
-                   for ln, f in zip(lines.splitlines(True), (want[1], want[0])))
     answer = page.inner_text("#content-answer")
     page.click("#tab-brief")
     drawn(2)
     f6, b6 = figures_on_screen(page), brief_on_screen(page)
     check("Start analysis under a brief with figures: the Analyst reads the two that stand in its BRIEF block, numbered, in words - what the boxes must show among them -; the one taken out "
-          "is not in its prompt, nor the drafts' panels. The step that draws reads the same lines under its question, to draw first and under their titles, each with the panels of its draft "
-          "under it, and nothing else of the draft: not its cell (0376). Its first reply left the second figure out: nothing ran, the attempt is on the record with what was left out, and it was asked again with that title; "
+          "is not in its prompt, nor anything of the drafts. The step that draws reads their basics under its question - the kind, the axes, what each holds and must show, not the note - to "
+          "draw first and under their titles, and nothing of their drafts (0377). Its first reply left the second figure out: nothing ran, the attempt is on the record with what was left out, and it was asked again with that title; "
           "its next cell drew both from the data, each under its agreed title. The report's Figures part holds the two, with no line about a figure not drawn. The Brief tab, read after "
           "the run, still shows the two drafts - with no cross - and the run keeps the cell that drew them",
-          ("\nFigures agreed with the person:\n" + lines) in prompt and target not in prompt and "Its draft's panels" not in prompt and "; must show: every plot as a point beside its box; " in lines
+          ("\nFigures agreed with the person:\n" + lines) in prompt and target not in prompt and "; must show: every plot as a point beside its box; " in lines
           and len(drew) == 2 and drew[0].startswith(f"QUESTION:\n{mod.FIGURES_QUESTION}\n\nTHE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):\n"
-                                                    f"{laid}\nTHE REPORT, AS WRITTEN:\n")
+                                                    f"{lines_of(want[1], want[0], note=False)}\nTHE REPORT, AS WRITTEN:\n")
           and "YOUR LAST REPLY LEFT OUT" not in drew[0] and "# A draft of the figures" not in drew[0]
           and f'YOUR LAST REPLY LEFT OUT a figure agreed with the person (attempt 1 of 4): "{line}". Nothing was run.' in drew[1]
           and [s[0] for s in steps] == ["error", "cell"] and steps[0][2] == f'the reply left out a figure agreed with the person: "{line}"' and steps[1][1] is not None and steps[1][3] == [boxes, line]

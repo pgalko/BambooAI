@@ -13,7 +13,7 @@
     {
       "agent": "Figures",
       "details": {
-        "reasoning_effort": "low",
+        "reasoning_effort": "medium",
         "model": "deepseek/deepseek-v4.1-flash",
         "provider": "openrouter",
         "temperature": 0,
