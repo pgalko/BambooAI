@@ -275,8 +275,9 @@ through with you in the left pane, and the brief builds up on its own tab.
   Any line can be changed in place.
 - **Checks.** What the brief rests on is looked up in the data and marked *holds*, *does not hold* or *cannot be
   checked*. The Pathfinder may also propose up to two other explanations; you tick the ones to test.
-- **Figures.** Ask for a figure and a draft appears in the brief, so you see what you will get. A draft drawn on
-  made-up numbers is marked so.
+- **Figures.** Ask for a figure and a draft appears in the brief: a quick sketch of the plot, its panels and what it
+  holds. A draft drawn on made-up numbers is marked so. The analysis then draws the figure from your data with
+  everything agreed, and a look and detail of its own.
 - **Going back.** Each message or change is a step. Go back to any step and continue from there: the conversation
   branches, and the path you left stays on the **Pathfinding map** (see [Branching](#branching)).
 - **Start analysis.** The question is first read without the conversation, as the Analyst will read it. If it

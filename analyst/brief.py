@@ -13,7 +13,7 @@ something, and one the person did not state is the analyst's to choose.
      "also_check": [{"text": "...", "shows": "...", "source": "architect", "accepted": false}],     other explanations, and what each would show
      "fixed": {"comparison": "...", "measure": "...", "period": "..."},             fixed before the run
      "figures": [{"title": "...", "kind": "line", "x": "...", "y": "...", "z": "...", "note": "...",
-                  "series": [{"name": "..."}]}],                                    the figures the person asked to see, each as it is described
+                  "series": [{"name": "..."}], "must_show": ["..."]}],             the figures the person asked to see, each as it is described
      "saved": [{"thread": "...", "run": "...", "when": "...", "question": "...", "passage": "...", "where": "...", "note": "...", "marks": "...", "data": "...", "period": "...",
                 "person": "...", "other": true, "accepted": true}],                  passages of the saved analyses it builds on; `other`: of another person's data than the one loaded
      "set_aside": ["..."]}       considered and dropped
@@ -23,7 +23,8 @@ nothing checked it. An explanation the Pathfinder proposed says so, and whether 
 person's own carries neither. The passages under `saved` are those of the saved analyses the person chose to build
 on, as the reader found them (gather(), build_on()). A figure is one the person asked to see, as the Pathfinder
 describes it (sketch()): a draft of it is drawn before the run (analyst/draft.py), the analyst computes for it and
-the step that draws is given it in words (figure_lines()). normalise() brings what a caller sends into this shape,
+the step that draws is given it in words (figure_lines()), with the panels of its draft - what is described is the
+least the figure carries, not the most (0376). normalise() brings what a caller sends into this shape,
 agreed() is the brief as the analyst receives it, render() writes the BRIEF block of the prompt, held() says
 whether the report is to answer to it, and outcome() reads back what a report says against the brief. While a brief
 is being written it is kept as versions on its run: version() adds one, latest() is the one in use - the last, or
@@ -46,8 +47,9 @@ MAX = {"rests_on": 6, "also_check": 4, "saved": 10, "set_aside": 8, "figures": 3
 # the kinds of figure a description names, each as the analyst reads it
 KINDS = {"line": "a line chart", "scatter": "a scatter of points", "bar": "bars", "histogram": "a histogram", "box": "box plots", "heatmap": "a heat map",
          "line3d": "a line in three dimensions"}
-FIGURE_CHARS = {"title": 120, "axis": 80, "name": 60, "note": TEXT_CHARS}      # the note: a line of the brief - how the figure is laid out, and what it is to make clear
+FIGURE_CHARS = {"title": 120, "kind": 40, "axis": 80, "name": 60, "must": 80, "note": TEXT_CHARS}      # the note: a line of the brief - how the figure is laid out, and what it is to make clear
 SERIES = 4                       # the lines or groups one figure holds by name
+MUST_SHOW = 4                    # what else one figure must have, a few words each (0376)
 COUNTS = {"rests_on": 4, "also_check": 2}                               # the design's counts (§2.2): what the Pathfinder writes a brief with
 ALWAYS = ("chance", "measurement error", "how the cases compared came to be chosen")      # checked in every briefed run on data
 VERDICTS = ("not met", "cannot tell", "met")                     # read in this order: "not met" holds "met"
@@ -67,12 +69,14 @@ def wording(value) -> str:
 
 
 def _figure(f) -> dict:
-    """One figure in its known shape: its title - without one it is no figure - its kind where it is one of KINDS,
-    what is on each axis, the lines or groups it holds by name, and its note: how it is laid out and what it is to
-    make clear."""
+    """One figure in its known shape: its title - without one it is no figure -, its kind - one of KINDS, or another
+    in a word or two, as given (0376: another was dropped) -, what is on each axis, the lines or groups it holds by
+    name, what else it must show, and its note: how it is laid out and what it is to make clear."""
     if not isinstance(f, dict) or not _text(f.get("title")):
         return {}
-    out = {"title": _text(f["title"])[:FIGURE_CHARS["title"]], **({"kind": f["kind"]} if isinstance(f.get("kind"), str) and f["kind"] in KINDS else {})}
+    kind = _text(f["kind"]) if isinstance(f.get("kind"), str) else ""
+    kind = kind.casefold() if kind.casefold() in KINDS else kind[:FIGURE_CHARS["kind"]]
+    out = {"title": _text(f["title"])[:FIGURE_CHARS["title"]], **({"kind": kind} if kind else {})}
     out.update({axis: _text(f[axis])[:FIGURE_CHARS["axis"]] for axis in ("x", "y", "z") if _text(f.get(axis))})
     series = []
     for s in f.get("series") if isinstance(f.get("series"), list) else []:
@@ -82,6 +86,13 @@ def _figure(f) -> dict:
             series.append({"name": name})
     if series:
         out["series"] = series[:SERIES]
+    must, given = [], f.get("must_show")
+    for m in [given] if isinstance(given, str) else given if isinstance(given, list) else []:
+        m = _text(m)[:FIGURE_CHARS["must"]]
+        if m and m.casefold() not in [x.casefold() for x in must]:
+            must.append(m)
+    if must:
+        out["must_show"] = must[:MUST_SHOW]
     if _text(f.get("note")):
         out["note"] = _text(f["note"])[:FIGURE_CHARS["note"]]
     return out
@@ -224,11 +235,13 @@ def sketch(brief, given) -> tuple:
 
 def figure_lines(brief) -> list:
     """The figures of a brief in words, a line each, for the analyst, for the model that drafts them and for the step
-    that draws them: the title, the kind, what is on each axis, what the figure holds by name, and its note."""
+    that draws them: the title, the kind - as the analyst reads it, or as given -, what is on each axis, what the
+    figure holds by name, what else it must show, and its note."""
     lines = []
     for f in (brief or {}).get("figures", []):
-        parts = ([KINDS[f["kind"]]] if f.get("kind") else []) + [f"{axis}: {f[axis]}" for axis in ("x", "y", "z") if f.get(axis)]
+        parts = ([KINDS.get(f["kind"], f["kind"])] if f.get("kind") else []) + [f"{axis}: {f[axis]}" for axis in ("x", "y", "z") if f.get(axis)]
         parts += ["holds: " + ", ".join(s["name"] for s in f["series"])] if f.get("series") else []
+        parts += ["must show: " + ", ".join(f["must_show"])] if f.get("must_show") else []
         parts += [f"to make clear: {f['note']}"] if f.get("note") else []
         lines.append(f"\"{f['title']}\"" + (" - " + "; ".join(parts) if parts else ""))
     return lines

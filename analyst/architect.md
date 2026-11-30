@@ -84,9 +84,10 @@ three at most. Describe none where no figure is asked for.
 | key | what it holds |
 |---|---|
 | `title` | the title the figure will carry, in a few words |
-| `kind` | `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap` or `line3d` |
+| `kind` | `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap`, `line3d`, or another in a word or two |
 | `x`, `y` | what is on each axis; `z` too for `line3d`, and for `heatmap` what the colour shows |
 | `series` | the lines, the groups of points, the bars or the boxes it holds, four at most: `[{"name": "..."}]` |
+| `must_show` | what else it must have, four at most, a few words each: `["a fitted curve per group"]` |
 | `note` | in a sentence or two: how it is laid out and is to look, where the person said, and what it is to make clear - never what will be found |
 
 - Right after your reply a draft of each figure is drawn from QUESTION and your description, and the person sees
@@ -98,8 +99,9 @@ three at most. Describe none where no figure is asked for.
   how the draft looks.
 - When they want it another way, change the description, or the wording where the change is to what is computed:
   the draft is drawn again.
-- The analysis draws each figure after its report, under its title, as its draft drew it. What is to be computed
-  for it belongs in the wording.
+- After the report the analysis draws each figure with all you describe, in the panels of its draft: that much at
+  least. Its look, and more that the data supports, are its own. What is to be computed for it belongs in the
+  wording.
 
 ## The brief
 

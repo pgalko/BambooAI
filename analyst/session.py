@@ -199,7 +199,7 @@ Reply with one of two things and nothing else:
 - the single word NONE, when a number, a table or a definition answers the question and a figure would add nothing;
 - one Python cell, as a ```python block, that draws the one to three figures the report's reader needs - the figure the question asks for, or the estimate and its uncertainty, first; each further figure shows something the others do not; nothing the report does not say - from what the kernel holds, with Plotly and one fig.show() per figure; then, after the block, one line per figure in the order drawn: CAPTION: what the figure shows, in the reader's words.
 
-Where the prompt lists THE FIGURES AGREED WITH THE PERSON, NONE is no reply: draw each of them first, in the order given, as it is described - its kind, what is on each axis, what it holds - and under its title, word for word; add a figure of your own only where the report needs one the list does not have, two at most. Where the prompt gives THE DRAFT THE PERSON SAW, it is the cell that drew those figures before the run, where no data was: draw each as the draft drew it - the same traces, panels, axes, colours and names - from what the kernel holds. No number comes from the draft, and where the draft prints `?` the figure prints the value.
+Where the prompt lists THE FIGURES AGREED WITH THE PERSON, NONE is no reply: draw each of them first, in the order given, under its title, word for word, with all its line says - its kind, what is on each axis, what it holds, what it must show and what it is to make clear; add a figure of your own only where the report needs one the list does not have, two at most. Where a figure's line is followed by its draft's panels, draw it in those panels, in their places, each with its kind of plot, its axes and the names it holds - where the two differ, the line holds; where a name holds `?`, the figure prints the value. That is the least an agreed figure carries, and none of it is dropped or changed. The rest is yours: the draft was a quick sketch on no data, and its look was not agreed - choose the colours, lines, markers and shading, unless the figure's line says how it is to look, and add what the report supports and its reader needs: a fitted line, a band, a grouping, a layer, a label.
 
 The drawing's own arithmetic - bins, positions, a smoothed line - is the cell's to compute; the numbers the report states are not recomputed but read from the objects that hold them. Every number drawn or written - a point, a bar, an interval, a title (an f-string) - comes from a variable, never typed: a figure of typed numbers is a picture of this run alone, wrong the day the method runs on other data. The kernel has no display: you see nothing; the cell's figures are captured and shown to the reader with the report. A cell that fails comes back to you with its error for a corrected cell, three times at most; then the report stands without figures."""
 FIGURES_CUT = ("YOUR LAST REPLY WAS CUT OFF at the length limit before a cell arrived (attempt {k} of {n}). Write the cell now, "
@@ -207,15 +207,15 @@ FIGURES_CUT = ("YOUR LAST REPLY WAS CUT OFF at the length limit before a cell ar
 FIGURES_NO_BLOCK = ("YOUR LAST REPLY carried no python block and was not NONE (attempt {k} of {n}). Reply with one ```python block "
                     "and its CAPTION lines, or the word NONE.")
 FIGURES_FAILED = ("YOUR LAST CELL FAILED - it was rolled back (attempt {k} of {n}); write a corrected cell:\n```python\n{code}\n```\nERROR:\n{error}")
-# the figures the person agreed in the brief (docs/ARCHITECT_DESIGN.md §2.19, §2.20): the step is given them - and the
-# cell that drew their draft, where one was drawn -, a reply that leaves one out is asked again once - before anything
-# runs - and the report says where one was not drawn
+# the figures the person agreed in the brief (docs/ARCHITECT_DESIGN.md §2.19, §2.26): the step is given them - each with
+# the panels of its draft, where one was drawn: the least it carries -, a reply that leaves one out is asked again once -
+# before anything runs - and the report says where one was not drawn
 FIGURES_AGREED = "THE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):"
 # in a branch the hint is the person's later word: it holds where it asks for another drawing, and a figure it takes out is
 # not asked for again (docs/BRANCH_DESIGN.md, decision 15)
 FIGURES_AGREED_HINT = FIGURES_AGREED[:-2] + "; where the hint asks for another drawing, of these or of their draft, the hint holds):"
 FIGURES_LEFT_OUT_HINT = " A figure the hint takes out stays out."
-FIGURES_DRAFT = "THE DRAFT THE PERSON SAW"
+FIGURES_PANELS = "Its draft's panels:"
 FIGURES_LEFT_OUT = ("YOUR LAST REPLY LEFT OUT a figure agreed with the person (attempt {k} of {n}): {titles}. Nothing was run. Write the "
                     "cell again with every agreed figure in it, each under its title, word for word.")
 DIGEST_VIEW_CHARS = 12_000   # a search or read digest rides into the next prompt whole, like the newest cell's output; a longer one
@@ -1546,12 +1546,10 @@ class Session:
         cells = self.nb.computed_cells(run.id)        # the cells whose variables are in the kernel (2026-10-12)
         code = "\n\n".join(f"--- cell {t.cell_no} ---\n```python\n{t.code.rstrip()}\n```" for t in cells)
         results = result_lines(run)
-        agreed = [f"{k}. {line}" for k, line in enumerate(briefs.figure_lines(run.brief), 1)]
+        agreed = [f"{k}. {line}" + (f"\n   {FIGURES_PANELS} {laid}" if laid else "")      # under each, how its draft was laid out: no code (0376)
+                  for k, (line, laid) in enumerate(zip(briefs.figure_lines(run.brief), drafts.layouts(run)), 1)]
         parts = ([f"QUESTION:\n{run.question.strip()}"] + ([hint_block(run)] if run.hints else [])      # a hint may be about the drawing
                  + ([(FIGURES_AGREED_HINT if run.hints else FIGURES_AGREED) + "\n" + "\n".join(agreed)] if agreed else []))
-        for d in drafts.agreed(run):                  # the cell that drew them before the run: the figure follows its draft
-            drew = ", ".join(f'"{t}"' for t in d["titles"]) + (" - on made-up numbers: " + ", ".join(f'"{t}"' for t in d["made_up"]) if d["made_up"] else "")
-            parts.append(f"{FIGURES_DRAFT} (it drew {drew}):\n```python\n{d['code'].rstrip()}\n```")
         parts += ["THE REPORT, AS WRITTEN:\n" + (report_text or "").strip(),
                   "THE CELLS (their code; the variables they define are in the kernel):\n" + code]
         if results:
