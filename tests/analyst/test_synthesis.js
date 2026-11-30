@@ -79,20 +79,20 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   answers['/synthesis/t1'] = { json: { synthesis: {} } };
   const first = S.head(CHAINS);
   await tick();
-  const dashed = S.head(CHAINS), fewer = S.head(CHAINS.slice(0, 1).concat(CHAINS.slice(4)));
-  check('the map\'s box: the thread\'s synthesis is asked of the server once, and the drawer drawn again when it comes - where it shows the Workflow map alone -, meanwhile no box; none is '
-    + 'written, and two chains have ended: the box is dashed, it says so, and its panel says what a synthesis is, its button Start; with fewer than two chains ended, no box',
-    first === null && calls.filter(c => c[0] === '/synthesis/t1').length === 1 && same(follows, ['workflow']) && dashed && dashed.written === false && dashed.sub === 'not written yet'
-    && dashed.panel.title === 'Synthesis' && dashed.panel.go === 'Start' && /nothing is computed or drawn again/.test(dashed.panel.said) && /<svg/.test(dashed.icon) && fewer === null
-    && calls.filter(c => c[0] === '/synthesis/t1').length === 1, [first, dashed, fewer, calls]);
+  const startBar = S.head(CHAINS), fewer = S.head(CHAINS.slice(0, 1).concat(CHAINS.slice(4)));
+  check('the map\'s part (0375): the thread\'s synthesis is asked of the server once, and the drawer drawn again when it comes - where it shows the Workflow map alone -, meanwhile nothing; '
+    + 'none is written, and two chains have ended: no box but the bar that starts one, in the product owner\'s words, its button Create Synthesis; with fewer than two chains ended, nothing',
+    first === null && calls.filter(c => c[0] === '/synthesis/t1').length === 1 && same(follows, ['workflow']) && startBar && startBar.written === false
+    && startBar.said === 'No synthesis yet: synthesise all chains into single document' && startBar.go === 'Create Synthesis' && !('panel' in startBar) && !('sub' in startBar)
+    && /<svg/.test(startBar.icon) && fewer === null && calls.filter(c => c[0] === '/synthesis/t1').length === 1, [first, startBar, fewer, calls]);
 
   // ---- Start: Pick, the marks suggested at once
   answers['/synthesis/pick'] = body => ({ lines: [{ text: 'a token' }, { synthesis: { chains: MAT, picks: JSON.parse(JSON.stringify(PICKS)), why: WHY } }] });
   calls.length = 0;
-  dashed.open(); await tick();
+  startBar.open(); await tick();
   const rows = () => $$('#synthesisModal .sy-chain').map(c => [c.getAttribute('data-chain'), text(c.querySelector('.no')), (c.querySelector('.sy-seg .on') || {}).textContent || '', c.className.split(' ')[1]]);
   const lines = () => $$('#synthesisModal .sy-bh').map(b => text(b));
-  check('Start opens the dialog on Pick and asks for the marks at once: the chains that ended, each by its number on the map, the run its box stands for and how many plots the page holds of it - '
+  check('Create Synthesis opens the dialog on Pick and asks for the marks at once: the chains that ended, each by its number on the map, the run its box stands for and how many plots the page holds of it - '
     + 'a chain running is none -; nothing else is asked',
     same(calls, [['/synthesis/pick', { thread_id: 't1', chains: [{ n: 1, id: '101', plots: 2 }, { n: 2, id: '102', plots: 1 }, { n: 3, id: '103', plots: 0 }, { n: 4, id: '104', plots: 1 }], again: false }]])
     && $('#synthesisModal').style.display === 'flex' && $('#synthesisModal .sy-dlg').getAttribute('data-step') === 'pick', calls);
@@ -260,23 +260,34 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const shown = CHAINS.slice(0, 4), openings = [];
   realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, Object.assign({}, lit, { open: () => openings.push('open') }));
   const wrap = doc.querySelector('#workflowMapContainer .wf-graph'), thBox = wrap.querySelector('.wf-thread'), chainBoxes = wrap.querySelectorAll('.wf-node');
-  const drawn = { cls: thBox.className, said: text(thBox), top: thBox.style.top, first: parseFloat(chainBoxes[0].style.top), chains: chainBoxes.length, joined: wrap.querySelectorAll('.wf-edge').length };
+  const span = [Math.min(...chainBoxes.map(b => parseFloat(b.style.left))), Math.max(...chainBoxes.map(b => parseFloat(b.style.left) + parseFloat(b.style.width)))];
+  const drawn = { cls: thBox.className, said: text(thBox), top: thBox.style.top, first: parseFloat(chainBoxes[0].style.top), chains: chainBoxes.length, joined: wrap.querySelectorAll('.wf-edge').length,
+                  centre: parseFloat(thBox.style.left) + parseFloat(thBox.style.width) / 2 - (span[0] + span[1]) / 2, bar: doc.querySelectorAll('#workflowMapContainer .wf-bar').length };
   thBox.dispatch('mouseenter');
   const over = { lit: wrap.className, key: chainBoxes.map((b, i) => (b.classList.contains('wf-node--key') ? i : -1)).filter(i => i >= 0), sup: chainBoxes.map((b, i) => (b.classList.contains('wf-node--sup') ? i : -1)).filter(i => i >= 0),
                  panel: text(doc.getElementById('nodeTaskContent').querySelector('.wf-title')), go: text(doc.getElementById('nodeTaskContent').querySelector('.wf-go')) };
   thBox.dispatch('mouseleave');
   const after = [wrap.className, chainBoxes.filter(b => /wf-node--(key|sup)/.test(b.className)).length];
   thBox.dispatch('click'); doc.getElementById('nodeTaskContent').querySelector('.wf-go').dispatch('click'); thBox.dispatch('dblclick');
-  check('the map draws the box: at the top, joined to no chain - no chain box of its own -, the chains moved down under it; the pointer on it lights the boxes it names, key and supporting '
-    + 'apart, and the panel says it with its button; the pointer gone, nothing is lit; a click picks it, and its button - or a double click - opens it',
+  check('the map draws the box: at the top, over the chains and centred on them (0375; at the right until then), joined to no chain - no chain box of its own -, the chains moved down '
+    + 'under it, and no bar; the pointer on it lights the boxes it names, key and supporting apart, and the panel says it with its button; the pointer gone, nothing is lit; a click picks it, '
+    + 'and its button - or a double click - opens it',
     drawn.cls === 'wf-thread' && drawn.said === 'Synthesis 3 chains · ' + lit.sub.split(' · ')[1] && drawn.top === '30px' && drawn.first >= 30 + 82 && drawn.chains === 4 && drawn.joined === 3
+    && drawn.centre === 0 && drawn.bar === 0
     && over.lit === 'wf-graph wf-lit' && same(over.key, [0]) && same(over.sup, [1, 3]) && over.panel === 'Synthesis' && over.go === 'Open' && same(after, ['wf-graph', 0])
     && thBox.classList.contains('wf-node--picked') && same(openings, ['open', 'open']), [drawn, over, after, openings]);
   realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, null);
-  const none = doc.querySelector('#workflowMapContainer .wf-thread');
-  realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, dashed);
-  check('... a map given none has no thBox, and its chains stand from the top; one not written yet is dashed and says so', !none && doc.querySelector('#workflowMapContainer .wf-thread').className === 'wf-thread wf-thread--none'
-    && text(doc.querySelector('#workflowMapContainer .wf-thread')) === 'Synthesis not written yet', null);
+  const none = [doc.querySelectorAll('#workflowMapContainer .wf-thread, #workflowMapContainer .wf-bar').length, parseFloat(doc.querySelector('#workflowMapContainer .wf-node').style.top)];
+  realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, Object.assign({}, startBar, { open: () => openings.push('start') }));
+  const frame = doc.getElementById('workflowMapContainer'), barEl = frame.querySelector('.wf-bar');
+  const barDrawn = { kids: frame.elements.map(e => e.className), said: text(barEl), button: barEl.querySelector('button').getAttribute('type'), box: frame.querySelectorAll('.wf-thread').length,
+                     top: parseFloat(frame.querySelector('.wf-node').style.top), panel: text(doc.getElementById('nodeTaskContent').querySelector('.wf-title')) };
+  barEl.querySelector('.wf-bar-go').dispatch('click');
+  check('... a map given none has no box and no bar, its chains standing from the top. None written yet (0375): a bar over the drawing - in the frame, before the drawing and none of '
+    + 'it, so the zoom leaves it as it is - with the icon, the words and its button, Create Synthesis, which opens the dialog; no box, the chains standing from the top as with none; the panel '
+    + 'holds the chain in use',
+    same(none, [0, 30]) && same(barDrawn, { kids: ['wf-bar', 'wf-graph'], said: 'No synthesis yet: synthesise all chains into single document Create Synthesis', button: 'button', box: 0, top: 30, panel: 'Chain 1' })
+    && /^<svg/.test(barEl.innerHTML) && same(openings.slice(-1), ['start']), [none, barDrawn, openings]);
 
   calls.length = 0;
   click($('#synthesisModal [data-act="change"]'));
@@ -374,18 +385,23 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('the page loads the module after dictation\'s; the Workflow map is given its box, a saved thread\'s card its button; nothing starts beside a synthesis being made - not a question, a set '
     + 'of next questions, nor a plain version -; the map\'s own buttons are gone',
     html.indexOf("js/synthesis.js') }}") > html.indexOf("js/dictation.js') }}") && html.indexOf("js/dictation.js') }}") > 0
-    && wm.includes("window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex, null,\n                                 window.SynthesisUI ? window.SynthesisUI.head(boxes) : null);")
+    && wm.includes("WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, at(), null, window.SynthesisUI ? window.SynthesisUI.head(boxes) : null, at(entry));")
     && wmo.includes('if (window.SynthesisUI) window.SynthesisUI.dressCard(card, thread);') && qp.includes('if (window.SynthesisUI && window.SynthesisUI.holds()) return;')
     && nq.includes('if (window.SynthesisUI && window.SynthesisUI.holds()) return Promise.resolve(false);') && sp.includes('(window.SynthesisUI && window.SynthesisUI.holds())')
     && !html.includes('trajectoryButton') && !html.includes('map-drawer-foot') && !/saveTrajectory|updateTrajectoryButtonState/.test(wm), null);
-  check('the box is the map\'s own: drawn at the top, joined to none, with the icon the module gives it; the print is the export\'s - its head, its styles inline, its print', wg.includes('function render(container, responses, activeIndex, of, head) {')
-    && wg.includes("hb.className = 'wf-thread' + (head.written ? '' : ' wf-thread--none');") && wg.includes('hb.innerHTML = head.icon +')
+  check('the box is the map\'s own: drawn at the top, over the chains, centred, joined to none, with the icon the module gives it; the bar is the frame\'s, before the drawing (0375); the '
+    + 'print is the export\'s - its head, its styles inline, its print', wg.includes('function render(container, responses, activeIndex, of, head, chosen) {')
+    && wg.includes("var box = head && head.written ? head : null;") && wg.includes("hb.style.left = ((info.width || 0) - HEAD_WIDE) / 2 + 'px';") && wg.includes('hb.innerHTML = box.icon +')
+    && wg.includes("bar.className = 'wf-bar';") && wg.includes('container.appendChild(bar);') && !wg.includes('wf-thread--none')
     && src.includes('dressForPrint(box);') && src.includes('await printNode(box, doc.title, null);') && src.includes('renderPdfHead({') && pe.includes('await printNode(printContainer, headModel.title, button);'), null);
   const shellCss = fs.readFileSync(path.join(web, 'static', 'css', 'shell.css'), 'utf8'), dlgCss = fs.readFileSync(path.join(web, 'static', 'css', 'dialogs.css'), 'utf8');
-  check('the styles: the box has the chain boxes\' look, in the colour of the chains it cites, dashed and grey before it is written; the pointer on it dims the boxes it does not name; '
+  check('the styles: the box has the chain boxes\' look, in the colour of the chains it cites; before it is written the bar - dashed, in that colour, as wide as its words, its button on '
+    + 'one line (0375); the pointer on the box dims the boxes it does not name; '
     + 'the dialog lies over the page past the rail and the top bar; a card\'s button is in the box\'s colour',
     shellCss.includes('#workflowMapModal .wf-node, #workflowMapModal .wf-thread { position: absolute;') && shellCss.includes('#workflowMapModal .wf-node:hover, #workflowMapModal .wf-thread:hover {')
-    && /#workflowMapModal \.wf-thread \{[^}]*border-color: var\(--chip-kernel-border\);/.test(shellCss) && /#workflowMapModal \.wf-thread--none \{[^}]*border-style: dashed;/.test(shellCss)
+    && /#workflowMapModal \.wf-thread \{[^}]*border-color: var\(--chip-kernel-border\);/.test(shellCss) && !shellCss.includes('wf-thread--none')
+    && /#workflowMapModal \.wf-bar \{[^}]*width: fit-content; max-width: 100%;[^}]*border: 1px dashed var\(--chip-kernel-border\);/.test(shellCss)
+    && /#workflowMapModal \.wf-bar-go \{[^}]*color: var\(--c-kernel\);[^}]*white-space: nowrap;/.test(shellCss)
     && shellCss.includes('#workflowMapModal .wf-lit .wf-node:not(.wf-node--key):not(.wf-node--sup) { opacity: .38; }') && /#workflowMapModal \.wf-node\.wf-node--sup \{[^}]*border-style: dashed;/.test(shellCss)
     && /#synthesisModal \{[^}]*position: fixed; left: 46px; top: 40px;/.test(dlgCss) && dlgCss.includes('#workflowManagerModal .workflow-card-footer .workflow-card-synthesis { color: var(--c-kernel); border-color: var(--chip-kernel-border); }'), null);
   const cr = js('content-rendering.js');

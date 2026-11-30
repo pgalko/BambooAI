@@ -1359,7 +1359,10 @@ command to branch.
   goes there; then what was said, *Follows*, *Followed by* and the Pathfinder's reply, whole (0330). From the first
   it says so of the step on screen (0332). A click picks a box; its button, or a double click, goes to the step and
   shuts the drawer. While the drawer is open the map follows its brief - an arrow pressed, a step added - and, when
-  another chain comes on screen, shows that chain's steps or goes to the Workflow map.
+  another chain comes on screen, shows that chain's steps or goes to the Workflow map. The map is of the chain the
+  drawer is of - the one on screen, or the one picked on the Workflow map (0375; docs/BRANCH_DESIGN.md, decision 24).
+  Of a chain not on screen, a brief not yet run is read from its versions and a run's from the tab its chain keeps;
+  no step of it says *on screen*, and a step gone to brings the chain on screen first, on its Brief tab.
 - **The button on a card** (0325, 2.9; decision 58). In the pane, the Architect's card of a step carries the Git
   branch mark in its head, before the button of its prompt - *Branch from step 3*, the step as the arrows count it.
   A click goes to the step as the map's button for it does: the pane ends at that card, the tab is the brief as it

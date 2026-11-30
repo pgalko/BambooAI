@@ -11,14 +11,15 @@
 //      show(item, i)   what the drawer's foot says of the box under the pointer
 //      pick(item, i)   a box clicked
 //      tag(item, i)    a mark on a box's corner, where the map has one
-//  and has the way to the box in use lit while no box is under the pointer. The Workflow map has a box of the thread's
-//  own besides, the synthesis's (synthesis.js, head()): at the top, joined to none. The thread's boxes are analyses: where
-//  one has branches its box says how many (`branches`), and a click brings the chain of it the box stands for on
-//  screen (BranchUI.open) - the drawer stays open, and follows.
+//  and has the way to the box in use lit while no box is under the pointer. The Workflow map has the thread's
+//  synthesis besides (synthesis.js, head()): once it is written, a box of its own over the chains, centred and joined
+//  to none; until then, a bar at the top of the map that starts one. The thread's boxes are analyses: where one has
+//  branches its box says how many (`branches`). A click on one picks it, and the drawer's other two maps are those of
+//  its chain (MapsUI.choose, 0375); its button - or a double click - brings that chain on screen (BranchUI.open) and
+//  shuts the drawer.
 //
 //  The three are the levels of one drawer, whose head is the switch between them (maps.js): render() puts zoom and
-//  full screen into the head, before its close, and rest() writes what the drawer's foot says until a box is under
-//  the pointer.
+//  full screen into the head, before its close, and foot() writes what the drawer's panel says of a box.
 //--------------------
 
 window.WorkflowGraph = (function () {
@@ -27,7 +28,7 @@ window.WorkflowGraph = (function () {
     var fitZoom = 1;               // the scale at which the whole graph fits the frame
     var fitObserver = null;
     function fitToFrame(wrapper, frame, W, H) {
-        var cw = frame.clientWidth - 28, ch = frame.clientHeight - 28;
+        var cw = frame.clientWidth - 28, ch = frame.clientHeight - 14 - (wrapper.offsetTop || 14);      // the frame's padding, and the bar over the drawing where render() put one
         if (cw <= 0 || ch <= 0) return;
         fitZoom = Math.max(MIN_ZOOM, Math.min(1, cw / W, ch / H));
         applyZoom(wrapper, fitZoom);
@@ -155,10 +156,11 @@ window.WorkflowGraph = (function () {
 
     // ── Layout ──────────────────────────────────────────────
 
-    // the box of the thread's own (render's `head`) stands in the drawing's first row: the others move down by it
+    // the box of the thread's synthesis, written (render's `head`), stands in the drawing's first row: the others move
+    // down by it
     var HEAD = -1, HEAD_ROW = 82, HEAD_WIDE = 210;
 
-    function computeLayout(responses, of, head) {
+    function computeLayout(responses, of, box) {
         var g = new dagre.graphlib.Graph();
         g.setGraph({
             rankdir: 'TB',
@@ -196,7 +198,7 @@ window.WorkflowGraph = (function () {
         });
 
         dagre.layout(g);
-        if (head) {
+        if (box) {
             g.nodes().forEach(function (id) { g.node(id).y += HEAD_ROW; });
             g.graph().height = (g.graph().height || 0) + HEAD_ROW;
         }
@@ -212,9 +214,11 @@ window.WorkflowGraph = (function () {
 
     // ── Render ──────────────────────────────────────────────
 
-    // head: the box of the thread's own, on the Workflow map - {written, icon, sub, lit: {key, sup} - the boxes it lights,
-    // by their places -, panel: what the panel says of it (foot()), open()} - or none
-    function render(container, responses, activeIndex, of, head) {
+    // head: the thread's synthesis, on the Workflow map - written, its box: {written: true, icon, sub, lit: {key,
+    // sup} - the boxes it lights, by their places -, panel: what the panel says of it (foot()), open()}; not yet, the
+    // bar that starts one: {written: false, icon, said, go, open()} - or none. chosen: the box picked on the Workflow
+    // map (maps.js), which the panel holds from the first
+    function render(container, responses, activeIndex, of, head, chosen) {
         var tools = document.getElementById('mapDrawerTools');       // zoom and full screen stand in the drawer's head (2.9); a map with nothing on it has neither
         container.innerHTML = '';
         tools.innerHTML = '';
@@ -226,7 +230,8 @@ window.WorkflowGraph = (function () {
             return;
         }
 
-        var graph = computeLayout(responses, of, head);
+        var box = head && head.written ? head : null;
+        var graph = computeLayout(responses, of, box);
         var info = graph.graph();
         var W = (info.width || 400) + 60;
         var H = (info.height || 300) + 60;
@@ -305,23 +310,26 @@ window.WorkflowGraph = (function () {
         var chainIndex = buildChainIndex(responses);
         var nodeContents = of ? [] : responses.map(function (r) { return extractTaskFromResponse(r); });
         var nodePlots    = of ? [] : responses.map(function (r) { return extractPlotDataFromResponse(r); });
-        // the box the panel holds (0333): from the first the one in use - the chain, turn or step on screen -, else the
-        // last; a click picks another. While the pointer is on a box the panel holds that one, the picked one again after
-        var picked = responses[activeIndex] ? activeIndex : responses.length - 1;
+        // the box the panel holds (0333): from the first the one picked on the Workflow map (0375), else the one in use -
+        // the chain, turn or step on screen -, else the last; a click picks another. While the pointer is on a box the
+        // panel holds that one, the picked one again after
+        var picked = responses[chosen] ? chosen : responses[activeIndex] ? activeIndex : responses.length - 1;
         // another map's way to the picked box, lit while no box is under the pointer
         var atRest = function () { if (of && responses[picked]) highlightPath(wrapper, getAncestorPath(picked, responses, chainIndex)); };
         // what a box is, in the drawer's panel: another map's own words, or the chain's; its button goes there - the map
         // gives it one where going there changes something
         var tell = function (i) {
-            if (i === HEAD) foot(head.panel);
+            if (i === HEAD) foot(box.panel);
             else if (of) of.show(responses[i], i); else updateDetailPane(i, responses[i], nodeContents, nodePlots, responses, activeIndex);
             var button = document.querySelector('#nodeTaskContent .wf-go');
-            if (button) button.addEventListener('click', function () { if (i === HEAD) head.open(); else goTo(i); });
+            if (button) button.addEventListener('click', function () { if (i === HEAD) box.open(); else goTo(i); });
         };
-        // a box's own place (until 0333, a click on the box): the chain comes on screen and the drawer stays open, so its
-        // other maps are a click away (2.9); on another map, that map's own way there
+        // a box's own place: on the Workflow map the chain comes on screen, in the workspace, and the drawer over it shuts
+        // (0375; from 2.9 it stayed open for the chain's other maps, which a click on its box now gives); on another map,
+        // that map's own way there
         var goTo = function (i) {
             if (of) { of.pick(responses[i], i); return; }
+            if (window.MapsUI) window.MapsUI.shut();
             if (window.BranchUI) window.BranchUI.open(responses[i]);       // the box stands for a chain of its analysis: that chain opens
             else {
                 currentResponseIndex = i;
@@ -382,7 +390,8 @@ window.WorkflowGraph = (function () {
                 div.appendChild(branchSpan);
             }
 
-            // ── The pointer lights a box's way and shows it in the panel; a click picks it; a double click goes there ──
+            // ── The pointer lights a box's way and shows it in the panel; a click picks it - on the Workflow map, the chain
+            // of the drawer's other maps with it -; a double click goes there ──
             div.addEventListener('mouseenter', function () {
                 clearHighlight(wrapper);
                 highlightPath(wrapper, getAncestorPath(idx, responses, chainIndex));
@@ -393,25 +402,34 @@ window.WorkflowGraph = (function () {
                 atRest();
                 tell(picked);
             });
-            div.addEventListener('click', function () { pick(idx); });
+            div.addEventListener('click', function () { pick(idx); if (!of && window.MapsUI) window.MapsUI.choose(idx); });
             div.addEventListener('dblclick', function () { goTo(idx); });
 
             wrapper.appendChild(div);
         });
 
-        // ── The thread's own box: at the top, joined to no box. The pointer on it lights the boxes it names, the panel says
-        // what it is; a click picks it, a double click - or the panel's button - opens it ──
-        if (head) {
+        // ── The thread's synthesis, written: its box over the chains, centred, joined to no box. The pointer on it lights
+        // the boxes it names, the panel says what it is; a click picks it, a double click - or the panel's button - opens it ──
+        if (box) {
             var hb = document.createElement('div');
-            hb.className = 'wf-thread' + (head.written ? '' : ' wf-thread--none');      // a box as a chain's is, and none of the chains'
-            hb.style.left = Math.max(30, (info.width || 0) - 30 - HEAD_WIDE) + 'px';
+            hb.className = 'wf-thread';                                      // a box as a chain's is, and none of the chains'
+            hb.style.left = ((info.width || 0) - HEAD_WIDE) / 2 + 'px';
             hb.style.top = '30px'; hb.style.width = HEAD_WIDE + 'px'; hb.style.height = '52px';
-            hb.innerHTML = head.icon + '<span class="wf-thread-t"><span class="wf-node-label">' + esc(head.panel.title) + '</span><span class="wf-node-chain">' + esc(head.sub) + '</span></span>';
-            hb.addEventListener('mouseenter', function () { clearHighlight(wrapper); lightUp(wrapper, head.lit); tell(HEAD); });
+            hb.innerHTML = box.icon + '<span class="wf-thread-t"><span class="wf-node-label">' + esc(box.panel.title) + '</span><span class="wf-node-chain">' + esc(box.sub) + '</span></span>';
+            hb.addEventListener('mouseenter', function () { clearHighlight(wrapper); lightUp(wrapper, box.lit); tell(HEAD); });
             hb.addEventListener('mouseleave', function () { clearHighlight(wrapper); atRest(); tell(picked); });
             hb.addEventListener('click', function () { pick(HEAD); });
-            hb.addEventListener('dblclick', function () { head.open(); });
+            hb.addEventListener('dblclick', function () { box.open(); });
             wrapper.appendChild(hb);
+        }
+        // ── None written yet: the bar at the top of the map that starts one - over the drawing and none of it, so it keeps
+        // its size as the drawing is zoomed ──
+        if (head && !head.written) {
+            var bar = document.createElement('div');
+            bar.className = 'wf-bar';
+            bar.innerHTML = head.icon + '<span class="wf-bar-t">' + esc(head.said) + '</span><button type="button" class="wf-bar-go">' + esc(head.go) + '</button>';
+            bar.querySelector('.wf-bar-go').addEventListener('click', function () { head.open(); });
+            container.appendChild(bar);
         }
 
         container.appendChild(wrapper);

@@ -78,6 +78,11 @@ the step; going back to turn 5 keeps the step and has it corrected. It is one mo
     beside the map, as tall as the drawer - the maps run top to bottom, and the panel at their foot took the height
     they are drawn in -; one panel for the three maps, in one type size; a click picks a box, the panel's button or
     a double click goes there.
+24. The chain the drawer is of (2026-11-30, 0375; the product owner: Pathfinding and Analysis followed a chain
+    clicked on the Workflow map only after Go to chain, and the drawer then stayed open - confusing): a chain's box
+    clicked on the Workflow map is the chain whose Pathfinding and Analysis maps the drawer shows, the switch naming
+    it; the chain on screen stays. Go to chain is for the workspace: it brings the chain on screen and shuts the
+    drawer. The drawer opens on the chain on screen.
 
 Not in the first version: a routine's run; an analysis that was given a picture (until 0363 a plot's chat button started one); branching while the
 analysis runs (a stopped analysis can be gone on from). The data the analysis ran on must be loaded.
@@ -251,8 +256,9 @@ branch's chain too, before the chain is announced - the page asks for them under
 it went on from. Where the server starts no branch, nothing of the request stays: the chain is back at its turn, the
 hint is in the composer again, and the server's sentence is shown.
 
-**Moving between branches.** On the map a turn on the way of the chain on screen keeps that chain; a turn of
-another branch brings that branch on screen, tabs and pane.
+**Moving between branches.** On the map a turn on the way of the map's chain - the one on screen, or the one picked
+on the Workflow map (decision 24) - goes to that chain; a turn of another branch brings that branch on screen, tabs
+and pane.
 
 **The Workflow map and the arrows** count analyses. A box, or a step of the arrows, is an analysis, shown as the
 chain of it that was last on screen (the newest where none was). The box says how many branches it has; a chain
@@ -276,8 +282,9 @@ a switch (decision 18):
 
 - **The way in.** The button on the left bar, *Maps*, and Ctrl/Cmd+M open the drawer and shut it. It opens on the
   map it was left on, Workflow the first time.
-- **The switch.** *Workflow*, then the chain on screen by its place in the thread (*Chain 2*), then that chain's
-  two levels as one control: *Pathfinding* and *Analysis*. Each level has the number of boxes on its map, and says
+- **The switch.** *Workflow*, then a chain by its place in the thread (*Chain 2*) - the one on screen when the
+  drawer opens, then the one whose box is clicked on the Workflow map (decision 24) -, then that chain's two levels
+  as one control: *Pathfinding* and *Analysis*. Each level has the number of boxes on its map, and says
   in words what the map holds under the pointer (*3 chains · 1 branch*, *5 steps · 1 branch*, *11 turns · 2
   branches*). The left and right arrow keys go round the levels while the drawer is open, unless the focus is on
   something outside it.
@@ -286,15 +293,21 @@ a switch (decision 18):
   *Chain 1 has no turns to go back to*; *An analysis is running*. With no chain on screen - a new thread, a
   routine's run - the switch is Workflow alone.
 - **Following.** The drawer shows what is on screen: when another chain comes on screen, or the one there changes,
-  the map is drawn again. On a level the chain now on screen does not have, the drawer goes to the Workflow map and
-  stays there. An analysis that starts shuts the drawer: it lies over the pane the run is shown in.
-- **Clicks.** A click on a box picks it: the panel holds it (0333). Its button in the panel - or a double click on
-  the box - goes there: a chain's box on the Workflow map brings the chain on screen and leaves the drawer open, so
-  its other maps are one click away; a step or a turn gone to shuts the drawer, which lies over the pane the person
-  then works in.
+  the map is drawn again - of the chain picked on the Workflow map, where one is. On a level its chain does not
+  have, the drawer goes to the Workflow map and stays there. An analysis that starts shuts the drawer: it lies over
+  the pane the run is shown in.
+- **Clicks.** A click on a box picks it: the panel holds it (0333), and on the Workflow map its chain is the one
+  of the drawer's other two maps (decision 24) - the switch alone is drawn again, so the map keeps its zoom. Its
+  button in the panel - or a double click on the box - goes there and shuts the drawer, which lies over the pane
+  the person then works in: a chain's box brings the chain on screen (until 0375 the drawer stayed open, so its
+  other maps were one click away); a step or a turn of a chain not on screen brings that chain on screen first, a
+  step on its Brief tab.
 - **In the code.** A level is what its module gives the drawer when asked - how many boxes, that in words, why it
-  cannot be shown, and its drawing: `workflowMap()` (`workflow-management.js`), `ArchitectUI.map` and
-  `BranchUI.map`. The drawer says which level it holds in `data-level`. `MapsUI.follow()` is called at the end of
+  cannot be shown, and its drawing -, given the chain it is of: `workflowMap(entry)` (`workflow-management.js`; the
+  chain's box the one its panel holds), `ArchitectUI.map(n, entry)` and `BranchUI.map(n, entry)`. Of a chain not on
+  screen, a brief not yet run is read from its versions and a run's from the tab its chain keeps; a turn from its
+  pane, as always. `MapsUI.choose(i)` is told of a chain's box clicked on the Workflow map; the drawer forgets it when
+  it opens. The drawer says which level it holds in `data-level`. `MapsUI.follow()` is called at the end of
   the page's hook for a chain on screen, when a brief is drawn again, when a turn is gone back to or left, and when
   a routine's run comes on screen. A pane or a Brief tab kept by an earlier build still has its button to a map in
   its markup: the button is hidden, and in a pane it still says the analysis can be gone on from.
@@ -345,7 +358,8 @@ a switch (decision 18):
   when the pointer leaves (0330 kept the box last under the pointer, so the pane could be scrolled to). The button -
   or a double click on the box - goes there, as a click did; the chain or the step on screen and the turn gone back
   to are there already and have no button, nor has the last turn of the chain on screen where it cannot be gone on
-  from. A map starts from the box in use.
+  from; of a chain picked on the Workflow map nothing is on screen, and every box has its button (0375). A map starts
+  from the box in use.
 - **No way into the Code trace on a box** (0330, decision 21). The label 0329 put on a chain's box of the Workflow
   map cluttered the boxes; the closing card's button, a report's `[cell n]` and a cell's name in the Investigation
   tab are the ways in.

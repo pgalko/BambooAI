@@ -9,8 +9,8 @@ suggests and writes; it computes nothing, and no plot is drawn again.
 
 Code: `analyst/synthesis.py` (the record, the four calls, the store), `analyst/synthesis.md` (the four calls'
 instructions), `web_app/synthesis_routes.py`, `bambooai/bambooai.py` (`synthesis`, `_synthesis_seat`),
-`web_app/static/js/synthesis.js` (the dialog, the map's box, the card's button), `workflowGraph.js` (the box),
-`pdf-export.js` (the print both use).
+`web_app/static/js/synthesis.js` (the dialog, the map's bar and box, the card's button), `workflowGraph.js` (the bar
+and the box), `pdf-export.js` (the print both use).
 
 ## The three steps
 
@@ -117,13 +117,17 @@ share the instance's stream.
 
 ## The page
 
-- **The Workflow map** has the thread's own box at its top, joined to no chain, once two chains have ended. It is
-  dashed until a synthesis is written ("not written yet"; its panel button Start), then says how many chains and the
-  day (Open). The pointer on it lights the chains it is written from: key ones solid, supporting ones dashed, the
-  others dimmed. Its panel names them and says how many plots and numbers it has. The box is the map's own, with the
-  chain boxes' look (`wf-thread`); it is no chain box. The page asks for the thread's record once; when it comes, the
-  drawer is drawn again only where it shows the Workflow map (`maps.js`, `follow(level)`). The map's foot and its two
-  buttons are gone.
+- **The Workflow map** (0375; the product owner chose B of four mockups: one dashed box that both started a
+  synthesis and stood for it said little of what it was for). Once two chains have ended, and while no synthesis is
+  written, a bar at the top of the map says "No synthesis yet: synthesise all chains into single document", with its
+  button **Create Synthesis**, which opens Pick. The bar is the frame's, before the drawing and none of it, so
+  zooming leaves it as it is (`wf-bar`). Once one is written the bar is gone, and the synthesis is a box over the
+  chains, centred on them and joined to none, saying how many chains and the day (Open); writing it again stays in
+  the dialog (Change). The pointer on the box lights the chains it is written from: key ones solid, supporting ones
+  dashed, the others dimmed. Its panel names them and says how many plots and numbers it has. The box is the map's
+  own, with the chain boxes' look (`wf-thread`); it is no chain box. The page asks for the thread's record once;
+  when it comes, the drawer is drawn again only where it shows the Workflow map (`maps.js`, `follow(level)`). The
+  map's foot and its two buttons are gone.
 - **Plots** are pictures (0374): each drawn at the size it was made for (its own width and height, else 1100 by 450)
   at twice the pixels, and shrunk where it stands, so its words shrink with it and nothing overlaps; made once a
   plot. A thumbnail in Pick and in the outline, its caption cut to a few lines and whole under the pointer; a figure
@@ -150,4 +154,4 @@ share the instance's stream.
 `tests/analyst/test_synthesis.py` (the record, the calls, the store), `test_synthesis.js` (the page module on the
 mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), `test_documents_app.py` (the
 cleanup); the stack walk writes a synthesis of a thread of four chains in a real browser, and the gallery has its
-states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_read`, `synthesis_map`).
+states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_read`, `synthesis_bar`, `synthesis_map`).

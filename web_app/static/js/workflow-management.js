@@ -550,8 +550,9 @@ function initializeWorkflowMap() {
 // The Workflow map - the first level of the maps drawer (maps.js): the thread's chains. A box to an analysis: a branch
 // is its analysis's, and the box shows the chain of it that was last on screen (branch.js). What the drawer asks: how
 // many chains; that in words, with how many branches their analyses have between them; and the drawing, with the
-// thread's own box above them - its synthesis (synthesis.js)
-function workflowMap() {
+// thread's synthesis over them (synthesis.js) and, held by the panel, the box of `entry` - the chain of the drawer's
+// other maps
+function workflowMap(entry) {
     var boxes = window.BranchUI ? window.BranchUI.items() : responses;
     var branches = boxes.reduce(function (sum, r) { return sum + (r.branches || 0); }, 0);
     var n = boxes.length;
@@ -560,8 +561,8 @@ function workflowMap() {
         said: n ? n + ' chain' + (n === 1 ? '' : 's') + (branches ? ' · ' + branches + ' branch' + (branches === 1 ? '' : 'es') : '') : 'no chains yet',
         off: '',
         draw: function () {
-            WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex, null,
-                                 window.SynthesisUI ? window.SynthesisUI.head(boxes) : null);
+            var at = function (e) { return window.BranchUI ? window.BranchUI.place(e).i - 1 : e ? responses.indexOf(e) : currentResponseIndex; };      // a chain's box; the one on screen where none is given
+            WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, at(), null, window.SynthesisUI ? window.SynthesisUI.head(boxes) : null, at(entry));
         }
     };
 }

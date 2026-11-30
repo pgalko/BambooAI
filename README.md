@@ -309,8 +309,9 @@ microphone shows when `OPENROUTER_API_KEY` is set and the app is opened over htt
 You can go back and branch at three levels: the **thread**, and within a **chain** the **Pathfinder**'s conversation
 and the **Analyst**'s turns. The original path is always kept, and each level has a map of its branches. **Maps** on
 the left bar (Ctrl/Cmd+M) opens all three in one drawer: a switch at its top, or the left and right arrow keys, moves
-between the thread's map and the two maps of the chain on screen. Click a box to read it in full in the panel beside
-the map; its **Go to** button, or a double click, takes you there.
+between the thread's map and the two maps of a chain - the one on screen, or the one you click on the thread's map.
+Click a box to read it in full in the panel beside the map; its **Go to** button, or a double click, takes you there
+and closes the drawer.
 
 | Level | Go back to | Continue with | Map |
 |---|---|---|---|
@@ -338,8 +339,9 @@ and its data is loaded; routine runs and questions about a plot cannot. See
 ### Synthesis
 
 A thread of many chains can be put together into one document: what the exploration found, which chains it rests
-on, and how sure it is. Once two chains have ended, the Workflow map has a **Synthesis** box at its top. You choose
-what goes in; the model suggests and writes, and computes nothing. No plot is drawn again.
+on, and how sure it is. Once two chains have ended, **Create Synthesis** at the top of the Workflow map starts one;
+once written, it is a box above the chains. You choose what goes in; the model suggests and writes, and computes
+nothing. No plot is drawn again.
 
 1. **Pick.** Each chain is **Key**, **Supporting** or **Leave out**. The first time, one model call suggests the
    marks and says why. Open a chain to choose its numbers and plots; a line of the thread can be left out whole.

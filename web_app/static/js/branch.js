@@ -156,8 +156,8 @@
         });
         return out;
     }
-    // the box of the turn on screen: the one gone back to; else the last of the chain's own - or, where it has none, the turn it went on from
-    function boxOnScreen(all, entry) {
+    // the box a chain stands at: the turn gone back to, on screen; else the last of its own - or, where it has none, the turn it went on from
+    function boxOf(all, entry) {
         const at = (chain, n) => all.findIndex(b => b.entry === chain && b.turn.n === n);
         if (back && same(back.chain, entry.chain_id)) return at(owner(entry, back.turn), back.turn);
         for (let i = all.length - 1; i >= 0; i--) if (all[i].entry === entry) return i;
@@ -283,38 +283,39 @@
     }
 
     // ------------------------------------------------------------ the Analysis map
-    // A level of the maps drawer (maps.js): every turn of the analysis on screen, and of its branches. A box says what
-    // the turn did and, under it, its number and its cell; a branch's first turn carries the mark of a hint. The way to
-    // the turn on screen is lit. Under the pointer a box lights its own way and the drawer's foot says what the turn
-    // was, the hint it was made under, how many ways the analysis went on from it and what its cell printed. A click
-    // goes to the turn and shuts the drawer, which lies over the pane the turn is in: on the chain on screen where the
-    // turn is on its way, else on the turn's own chain.
+    // A level of the maps drawer (maps.js): every turn of an analysis, and of its branches - the analysis of the chain
+    // the drawer is of: the one on screen, or the one picked on the Workflow map (0375). A box says what the turn did
+    // and, under it, its number and its cell; a branch's first turn carries the mark of a hint. The way to the turn the
+    // chain stands at is lit. Under the pointer a box lights its own way and the drawer's foot says what the turn was,
+    // the hint it was made under, how many ways the analysis went on from it and what its cell printed. A click goes to
+    // the turn and shuts the drawer, which lies over the pane the turn is in: on the map's chain where the turn is on
+    // its way, else on the turn's own chain - which comes on screen.
     // What the drawer asks of the level: how many turns; that in words; why the map cannot be shown - an analysis is
-    // running, and a turn of a run under way cannot be gone on from, or the chain on screen, the `n`th of its thread,
-    // has no turns to go on from -; and the drawing
-    function map(n) {
-        const entry = onScreen(), all = entry && goesOn(holder(entry.streamOutput)) ? boxes(entry) : [];
-        return { n: all.length, said: WORDS.mapSaid(all.length, entry ? members(entry).length - 1 : 0),
-                 off: busy() ? WORDS.mapOff.running : all.length ? '' : WORDS.mapOff.none(n), draw: () => drawMap(entry, all) };
+    // running, and a turn of a run under way cannot be gone on from, or the chain, the `n`th of its thread, has no
+    // turns to go on from -; and the drawing. `entry`: the chain, the one on screen where none is given
+    function map(n, entry) {
+        const of = entry || onScreen(), all = of && goesOn(holder(of.streamOutput)) ? boxes(of) : [];
+        return { n: all.length, said: WORDS.mapSaid(all.length, of ? members(of).length - 1 : 0),
+                 off: busy() ? WORDS.mapOff.running : all.length ? '' : WORDS.mapOff.none(n), draw: () => drawMap(of, all) };
     }
     function drawMap(entry, all) {
-        const on = boxOnScreen(all, entry), row = window.WorkflowGraph.row, backHere = !!(back && same(back.chain, entry.chain_id));
+        const here = entry === onScreen(), on = boxOf(all, entry), row = window.WorkflowGraph.row, backHere = !!(back && same(back.chain, entry.chain_id));
         window.WorkflowGraph.render(byId('workflowMapContainer'), all.map(b => ({ chain_id: b.key, parentChainId: b.from, queryText: b.turn.peek || did(b.turn) })), on, {
             sub: (item, i) => WORDS.turn(all[i].turn.n) + ' · ' + did(all[i].turn),
             tag: (item, i) => (all[i].entry.branch && all[i].turn.n === all[i].entry.branch.turn + 1 ? WORDS.hinted : ''),
             show: (item, i) => {                         // the panel (0333): the turn and its tags, what it said, whole (0330), the turns before and after it, the hint and what its cell printed
                 const b = all[i], t = b.turn, before = all.find(x => x.key === b.from), after = all.filter(x => x.from === b.key);
                 // there already: the turn gone back to, or the last of the chain on screen where it cannot be gone on from
-                window.WorkflowGraph.foot({ title: WORDS.turn(t.n), go: i === on && (backHere || !can(t)) ? '' : WORDS.goTo(t.n), said: t.said || t.peek || did(t),
-                    tags: (i === on ? [[WORDS.onScreen, 'model']] : []).concat([[did(t), didKind(t)]], b.entry.branch && t.n === b.entry.branch.turn + 1 ? [[WORDS.hinted, 'model']] : []),
+                window.WorkflowGraph.foot({ title: WORDS.turn(t.n), go: here && i === on && (backHere || !can(t)) ? '' : WORDS.goTo(t.n), said: t.said || t.peek || did(t),
+                    tags: (here && i === on ? [[WORDS.onScreen, 'model']] : []).concat([[did(t), didKind(t)]], b.entry.branch && t.n === b.entry.branch.turn + 1 ? [[WORDS.hinted, 'model']] : []),
                     rows: row(WORDS.info.follows, before ? WORDS.turnN(before.turn.n) : WORDS.theStart) +
                           row(WORDS.info.next, after.length === 1 ? WORDS.turnN(after[0].turn.n) : after.length ? WORDS.turns(after.length) : WORDS.none) +
                           (b.entry.branch ? row(WORDS.info.hint, esc(b.entry.branch.hint)) : '') + (t.out ? row(WORDS.info.printed, esc(t.out), 'wf-info-printed') : '') });
             },
             pick: (item, i) => {
-                const b = all[i], here = onScreen();
+                const b = all[i];
                 window.MapsUI.shut();
-                go(here && owner(here, b.turn.n) === b.entry ? here : b.entry, b.turn.n);
+                go(owner(entry, b.turn.n) === b.entry ? entry : b.entry, b.turn.n);
             }
         });
     }

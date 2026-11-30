@@ -38,7 +38,7 @@ require(path.join(JS, 'stream-pane.js')); require(path.join(JS, 'workflowGraph.j
 // the Workflow level: the page's own (workflow-management.js), taken from its source
 const wmSrc = fs.readFileSync(path.join(JS, 'workflow-management.js'), 'utf8');
 global.WorkflowGraph = window.WorkflowGraph;
-global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\n//--------------------\n//  CONTENT EXTRACTORS')) + '\nreturn workflowMap;')();
+global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap(entry) {'), wmSrc.indexOf('\n//--------------------\n//  CONTENT EXTRACTORS')) + '\nreturn workflowMap;')();
 const w = window, B = window.BranchUI, M = window.MapsUI;
 B.initialize(); M.initialize();
 
@@ -197,13 +197,16 @@ const tm = { boxes: nodes().map(x => x.querySelector('.wf-node-label').textConte
              on: nodes().map((x, i) => (x.classList.contains('wf-node--active') ? i + 1 : 0)).filter(Boolean).join(), edges: edges() };
 nodes()[1].dispatch('mouseenter'); const tmPanel = panel(); nodes()[1].dispatch('mouseleave');
 const before = loaded.length;
+nodes()[2].dispatch('click');
+const barP = [bar(), loaded.length - before];
 goTo(2);
-const barF = [drawer.style.display, bar(), nodes().map((x, i) => (x.classList.contains('wf-node--active') ? i + 1 : 0)).filter(Boolean).join()];
-M.shut();
+const barF = drawer.style.display;
 check('the Workflow map counts analyses: a box each, the one with branches saying how many - on the box and in the drawer\'s panel -, the open box that of the analysis on screen; a box '
-  + 'picked and its button pressed (0333; a click on it until then) brings the chain it stands for on screen, and the drawer stays open (0327): its switch names that chain, and the map has its box open',
+  + 'picked names its chain in the switch, the chain of the drawer\'s other maps, and brings nothing on screen (0375); its button pressed (0333; a click on it until then) brings the chain it '
+  + 'stands for on screen and shuts the drawer (0375; it stayed open from 0327)',
   same(tm, { boxes: ['What is in the data? > chain 1 > ', 'How do the two blocks compare? > chain 2 > 3 branches', 'And by soil type? > chain 3 > ', 'Stopped on the way > chain 4 > '], on: '2', edges: '0>1,1>2' })
-  && tmPanel === 'Chain 2 [on screen, 3 branches] | How do the two blocks compare? | Follows=chain 1 | Followed by=chain 3 | Id=20' && same(loaded.slice(before), [30]) && responses[currentResponseIndex] === f && barA === 'Workflow4* / Chain 2 / Pathfinding- | Analysis11' && same(barF, ['flex', 'Workflow4* / Chain 3 / Pathfinding- | Analysis2', '3']), [tm, tmPanel, loaded.slice(before), barA, barF]);
+  && tmPanel === 'Chain 2 [on screen, 3 branches] | How do the two blocks compare? | Follows=chain 1 | Followed by=chain 3 | Id=20' && same(loaded.slice(before), [30]) && responses[currentResponseIndex] === f && barA === 'Workflow4* / Chain 2 / Pathfinding- | Analysis11' && same(barP, ['Workflow4* / Chain 3 / Pathfinding- | Analysis2', 0]) && barF === 'none',
+  [tm, tmPanel, loaded.slice(before), barA, barP, barF]);
 
 // ---- the drawer on the Workflow map (0327; the map's own head, 0324): the switch, what the level says of itself, the panel from the first (0332, 0333)
 show(a); M.toggle();
@@ -310,6 +313,30 @@ check('... the level cannot be shown while an analysis runs, nor for a chain wit
   + 'and pressed it does nothing: the drawer is on the Workflow map',
   same(whileRun, ['workflow', 'Workflow4* / Chain 2 / Pathfinding- | Analysis-', 'An analysis is running'])
   && same(noTurns, ['workflow', 'Workflow4* / Chain 1 / Pathfinding- | Analysis-', 'Chain 1 has no turns to go back to', 0]) && pressedOff === 'workflow', [whileRun, noTurns, pressedOff]);
+
+// ---- the Analysis map of a chain picked on the Workflow map (0375), another chain on screen: the analysis that branched, its first run the chain of its box
+show(a); show(q0); M.toggle(); press('workflow');
+nodes()[1].dispatch('click');
+const pickedAway = [bar(), responses[currentResponseIndex] === q0];
+press('analysis');
+const awayMap = state(), awayRest = panel();
+nodes()[2].dispatch('click'); const awayPicked = panel().split(' | ')[0];
+goTo(2);
+const awayGone = [drawer.style.display, responses[currentResponseIndex] === a, B.standing()];
+B.leave(); show(q0); M.toggle(); press('workflow'); nodes()[1].dispatch('click'); press('analysis');
+goTo(7);
+const otherGone = [drawer.style.display, responses[currentResponseIndex] === b1, B.standing()];
+show(c); show(q0); M.toggle(); press('workflow'); nodes()[1].dispatch('click'); press('analysis');      // the box of that analysis now a branch of a branch, which keeps turn 2 of the first run
+goTo(1);
+const keptGone = [responses[currentResponseIndex] === c, B.standing()];
+B.leave();
+check('the Analysis map of a chain picked on the Workflow map (0375), with another chain on screen: the switch names the picked chain, and its level shows that chain\'s analysis as it does '
+  + 'with the chain on screen - the boxes, the way lit to where it stands -; nothing of it is on screen, so no box says so and every box has its button. A turn gone to brings the picked '
+  + 'chain on screen, gone back to that turn - one it keeps from the chain it went on from too -; a turn of another branch brings that branch',
+  same(pickedAway, ['Workflow4* / Chain 2 / Pathfinding- | Analysis11', true]) && same(awayMap, opened)
+  && awayRest === 'Turn 6 [report] > Go to turn 6 | Everything asked is established. | Follows=turn 5 | Followed by=none' && awayPicked === 'Turn 3 [In [3]] > Go to turn 3'
+  && same(awayGone, ['none', true, { chain: 20, turn: 3 }]) && same(otherGone, ['none', true, null]) && same(keptGone, [true, { chain: 23, turn: 2 }]),
+  [pickedAway, awayMap, awayRest, awayPicked, awayGone, otherGone, keptGone]);
 
 // ---- going back to a turn
 const rule = () => ($('branchBack') || {}).textContent || '', chip = () => ($('branchChip') || {}).textContent || '';
@@ -467,11 +494,11 @@ check('the stream: the chain\'s announcement is handed to the branch, and so is 
   && core.includes("window.BranchUI.initialize();") && html.indexOf("js/branch.js") > html.indexOf("js/next-questions.js") && html.indexOf("js/branch.js") < html.indexOf("js/workflowGraph.js"));
 const branchJs = js('branch.js'), paneJs = js('stream-pane.js');
 check('the Workflow map: its boxes are the analyses, the open one that of the chain on screen, the level counting chains and their branches; a box\'s button in the panel - or a double '
-  + 'click on it (0333; a click until then) - brings its chain on screen through the branch, and no longer shuts the drawer; a box has no way into the code trace (0330); the drawing takes a map\'s own mark for a box; the Pathfinder\'s cards have the Git '
+  + 'click on it (0333; a click until then) - brings its chain on screen through the branch, and shuts the drawer (0375); a box has no way into the code trace (0330); the drawing takes a map\'s own mark for a box; the Pathfinder\'s cards have the Git '
   + 'branch mark, the left bar\'s button the map\'s',
-  wm.includes("var boxes = window.BranchUI ? window.BranchUI.items() : responses;") && wm.includes("WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex, null,")
+  wm.includes("var boxes = window.BranchUI ? window.BranchUI.items() : responses;") && wm.includes("WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, at(), null, window.SynthesisUI ? window.SynthesisUI.head(boxes) : null, at(entry));")
   && wm.includes("var branches = boxes.reduce(function (sum, r) { return sum + (r.branches || 0); }, 0);") && !wm.includes('showWorkflowMap') && !/workflowMapModal[^\n]*\.style\.display/.test(wm)
-  && graph.includes("if (window.BranchUI) window.BranchUI.open(responses[i]);") && graph.includes("var made = of ? (of.tag ? of.tag(resp, idx) : '') : (window.ArchitectUI ? window.ArchitectUI.mark(resp) : '');")
+  && graph.includes("if (window.MapsUI) window.MapsUI.shut();\n            if (window.BranchUI) window.BranchUI.open(responses[i]);") && graph.includes("var made = of ? (of.tag ? of.tag(resp, idx) : '') : (window.ArchitectUI ? window.ArchitectUI.mark(resp) : '');")
   && graph.includes("if (!of && resp && resp.branches) {") && !graph.includes('wf-node-map') && !graph.includes('CodeMapUI') && !graph.includes(".style.display = 'none'") && graph.includes("mapContainer.onwheel = function (e) {")
   && ar.includes('<line x1="6" y1="3" x2="6" y2="15"/>') && !ar.includes('<rect x="8.5" y="15" width="7" height="6" rx="1.5"/>')
   && html.includes('<rect x="8.5" y="15" width="7" height="6" rx="1.5"/>'));
@@ -481,7 +508,7 @@ check('the Analysis map is the drawer\'s (0327), from the sources: no button to 
   !paneJs.includes('sp-turnmap') && !paneJs.includes('turnMap') && paneJs.includes("if (r.turn_map && ids) ids.setAttribute('data-branch', '1');")
   && branchJs.includes("const goesOn = pane => !!pane && !!(pane.querySelector('.sp-ids[data-branch]') || pane.querySelector('.sp-turnmap'));") && paneCss.includes("#streamOutput .sp-turnmap { display: none; }")
   && !branchJs.includes('openMap') && !branchJs.includes('mapFollows') && /window\.BranchUI = \{ initialize, map, onChain,/.test(branchJs) && (branchJs.match(/window\.MapsUI\.follow\(\);/g) || []).length === 2
-  && branchJs.includes("window.MapsUI.shut();\n                go(here && owner(here, b.turn.n) === b.entry ? here : b.entry, b.turn.n);")
+  && branchJs.includes("window.MapsUI.shut();\n                go(owner(entry, b.turn.n) === b.entry ? entry : b.entry, b.turn.n);") && branchJs.includes('function map(n, entry) {')
   && branchJs.includes("mapOff: { running: 'An analysis is running', none: n => 'Chain ' + n + ' has no turns to go back to' },"));
 check('the stylesheets: with a turn gone back to the composer shows no file menu, no mode and no Pathfinder switch, and the row of the turn is styled; the drawer has no buttons of '
   + 'the thread\'s (0373); the Workflow map\'s box has a place for its branches; kept turns are faint, in a fold that shows as a stack of cards while it is shut (0330); a '

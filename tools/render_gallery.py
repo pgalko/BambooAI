@@ -73,6 +73,7 @@ STATES = {
     'architect_brief': ARCHITECT + "galleryArchitect.brief();",        # the brief after the conversation: the question as the Pathfinder worded it (§2.18), one line open (§2.11)
     'architect_step': ARCHITECT + "galleryArchitect.step();",          # an earlier step of a conversation that branched on screen: both panes are that step's, Start analysis names it (§2.25)
     'architect_map': DAGRE + ARCHITECT + "galleryArchitect.map();",    # its Pathfinding map, in the maps drawer: the way to the step on screen lit, the pointer on the way that was left (§2.25)
+    'maps_picked': DAGRE + ARCHITECT + "galleryArchitect.picked();",   # a chain picked on the Workflow map (0375): the switch names it, its brief's steps counted, another chain on screen
     'architect_drawing': ARCHITECT + "galleryArchitect.drawing();",    # a grey window to each figure while its draft is drawn: the reply above the row that says so (§2.20; 0311)
     'architect_draft': PLOTLY + ARCHITECT + "galleryArchitect.draft();",      # the drafts drawn on the Brief tab: one on made-up numbers, marked, one computed (§2.20)
     'architect_checked': ARCHITECT + "galleryArchitect.checked();",    # what the brief rests on, checked against the data: the row, the marks, keep or change (§2.13)
@@ -88,7 +89,8 @@ STATES = {
     'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses
     'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the key numbers, the figures
     'synthesis_read': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.reader();",      # the document from Saved workflows: read only, Open the workflow and PDF
-    'synthesis_map': DAGRE + SYNTHESIS + "gallerySynthesis.map(true);",         # the Workflow map: the thread's box, the pointer on it - the chains it is written from lit
+    'synthesis_bar': DAGRE + SYNTHESIS + "gallerySynthesis.bar();",             # the Workflow map before a synthesis is written: the bar that starts one (0375)
+    'synthesis_map': DAGRE + SYNTHESIS + "gallerySynthesis.map(true);",         # the Workflow map: the thread's box over the chains, the pointer on it - the chains it is written from lit
 }
 
 def render_all(out, light=False):

@@ -358,17 +358,20 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 #workflowMapModal .wf-node--fork { border-style: dashed; border-color: var(--accent-replay); }
 #workflowMapModal .wf-node--fork .wf-node-chain { color: var(--c-lookup); }
 #workflowMapModal .wf-path-active .wf-node:not(.wf-node--ancestor):not(.wf-node--active) { opacity: .45; }
-/* the thread's own box, its synthesis (synthesis.js): at the top, joined to none, in the colour of the chains a synthesis cites -
-   dashed and grey until one is written. The pointer on it lights the boxes it names: key ones lit, the others it uses dashed,
-   the rest dimmed */
+/* the thread's synthesis (synthesis.js), once written: a box over the chains, centred, joined to none, in the colour of the
+   chains a synthesis cites. The pointer on it lights the boxes it names: key ones lit, the others it uses dashed, the rest
+   dimmed. Until one is written, a bar at the top of the map - over the drawing, not zoomed with it - says so, with the button
+   that starts one (0375: a dashed box did, which said little of what it was for) */
 #workflowMapModal .wf-thread { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; border-color: var(--chip-kernel-border); }
 #workflowMapModal .wf-thread > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--c-kernel); }
 #workflowMapModal .wf-thread-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; }
 #workflowMapModal .wf-thread .wf-node-chain { font-family: var(--font-ui); color: var(--c-kernel); }
 #workflowMapModal .wf-thread:hover { border-color: var(--c-kernel); }
-#workflowMapModal .wf-thread--none { border-style: dashed; border-color: var(--border-tertiary); }
-#workflowMapModal .wf-thread--none > svg, #workflowMapModal .wf-thread--none .wf-node-chain { color: var(--text-tertiary); }
-#workflowMapModal .wf-thread--none:hover { border-color: var(--text-tertiary); }
+#workflowMapModal .wf-bar { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 auto 14px; padding: 7px 7px 7px 14px; border: 1px dashed var(--chip-kernel-border); border-radius: var(--r-3); background: var(--bg-secondary); font-family: var(--font-ui); font-size: var(--fs-meta); line-height: 1.4; color: var(--text-secondary); }
+#workflowMapModal .wf-bar > svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--c-kernel); }
+#workflowMapModal .wf-bar-t { min-width: 0; }
+#workflowMapModal .wf-bar-go { flex-shrink: 0; height: 28px; padding: 0 12px; border: 1px solid var(--chip-kernel-border); border-radius: var(--r-2); background: none; color: var(--c-kernel); font: inherit; white-space: nowrap; cursor: pointer; }
+#workflowMapModal .wf-bar-go:hover { background: var(--bg-tertiary); }
 #workflowMapModal .wf-lit .wf-node:not(.wf-node--key):not(.wf-node--sup) { opacity: .38; }
 #workflowMapModal .wf-lit .wf-edge { opacity: .3; }
 #workflowMapModal .wf-node.wf-node--key { border-color: var(--c-kernel); background: var(--accent-bg); box-shadow: 0 0 0 1px var(--c-kernel); }

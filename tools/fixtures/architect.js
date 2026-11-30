@@ -1,7 +1,7 @@
 // The gallery's Pathfinder states (tools/render_gallery.py; docs/ARCHITECT_DESIGN.md §2.11-§2.15, §2.18, §2.19, §3.7): the
 // Pathfinder's first question, the parts + Add offers, its reply awaited, a brief after the conversation - the question as
 // the Pathfinder worded it, a line being changed by hand - a conversation that branched, with an earlier step on screen
-// and with its map open (§2.25), what the brief rests on checked against the data with an explanation proposed, a report against a brief, the next questions under a finished analysis,
+// and with its map open (§2.25) - and that brief's chain picked on the Workflow map, another chain on screen (0375) -, what the brief rests on checked against the data with an explanation proposed, a report against a brief, the next questions under a finished analysis,
 // the saved analyses - being read, and what was found with the one the brief builds on - the figures: as grey
 // windows while their draft is drawn, and the drafts drawn (§2.20; the plots are tools/fixtures/drafts.json) - and
 // the question's check before an analysis starts: the question being read, and the words the Analyst could not
@@ -147,6 +147,13 @@ window.galleryArchitect = (function () {
     step() {         // the arrow back, twice, in a conversation that branched: an earlier step on screen - the brief as it stood there, the conversation up to it - and Start analysis names it
       show(branched);
       for (let k = 0; k < 2; k++) document.querySelector('#content-brief [data-ar="step"][data-step="-1"]').click();
+    },
+    picked() {       // the thread's first chain on screen, a finished one; the brief's chain, asked from it, picked on the Workflow map: the switch names it, with its steps
+      responses = [{ chain_id: 1763203200, thread_id: 1763203300, parentChainId: null, queryText: 'Which regime gives more grain on the same soil?', tabContent: '', contentOutput: '', streamOutput: '',
+                     taskContents: {} }, Object.assign(entryOf(branched), { parentChainId: 1763203200 })];
+      currentResponseIndex = 0; loadResponseContent(responses[0]); updateNavigationButtons();
+      document.getElementById('railMapButton').click();
+      document.querySelectorAll('#workflowMapContainer .wf-node')[1].click();
     },
     map() {          // the Pathfinding map of that conversation, in the maps drawer: the way to the step on screen lit, the pointer on the end of the way that was left
       show(branched);

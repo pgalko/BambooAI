@@ -24,9 +24,9 @@ global.liveState = { running: false, index: null };
 global.loadResponseContent = r => { $('streamOutput').innerHTML = r.streamOutput || ''; currentData.chain_id = r.chain_id; };
 global.updateNavigationButtons = () => { window.BranchUI.onChain(responses[currentResponseIndex]); window.MapsUI.follow(); };      // as the page's own ends (ui-controls.js)
 global.extractTaskFromResponse = r => ({ task: '', originalQuestion: r.queryText }); global.extractPlotDataFromResponse = () => null;
-// the Pathfinding level's stand-in: what the chain on screen has, by its chain id
+// the Pathfinding level's stand-in: what the chain it is asked of has, by its chain id
 const steps = {}, drawn = [];
-window.ArchitectUI = { mark: () => '', map: n => { const s = steps[currentData.chain_id];
+window.ArchitectUI = { mark: () => '', map: (n, e) => { const s = steps[(e || {}).chain_id];
   return s ? { n: s, said: s + ' steps', off: '', draw() { drawn.push('pathfinding of chain ' + n); window.WorkflowGraph.foot({ title: 'the steps' }); $('workflowMapContainer').innerHTML = ''; } }
            : { n: 0, said: '', off: 'Chain ' + n + ' was asked without the Pathfinder', draw() {} }; } };
 let runView = false; window.RoutinesUI = { inRunView: () => runView };
@@ -34,7 +34,7 @@ require(path.join(__dirname, '..', '..', 'tools', 'fixtures', 'dagre_stub.js'));
 require(path.join(JS, 'stream-pane.js')); require(path.join(JS, 'workflowGraph.js')); require(path.join(JS, 'branch.js')); require(path.join(JS, 'maps.js'));
 const wmSrc = fs.readFileSync(path.join(JS, 'workflow-management.js'), 'utf8');
 global.WorkflowGraph = window.WorkflowGraph;
-global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap() {'), wmSrc.indexOf('\n//--------------------\n//  CONTENT EXTRACTORS')) + '\nreturn workflowMap;')();
+global.workflowMap = new Function(wmSrc.slice(wmSrc.indexOf('function workflowMap(entry) {'), wmSrc.indexOf('\n//--------------------\n//  CONTENT EXTRACTORS')) + '\nreturn workflowMap;')();
 const w = window, M = window.MapsUI;
 w.BranchUI.initialize(); M.initialize();
 
@@ -160,13 +160,59 @@ check('the drawer opens where it was left - Ctrl+M and Cmd+M open and shut it as
   && same(noTurns.slice(0, 3).concat(noTurns[4]), ['flex', 'workflow', 'Workflow3* / Chain 1 / Pathfinding- | Analysis-', 'Chain 1 has no turns to go back to']),
   [onSteps, shutByKey, reopened, plain, followed, stays, sameLevel, noTurns]);
 
-// ---- a chain's box picked and gone to (0333: a click on it went there); a run; a routine's run on screen; the drawer shut
+// ---- a chain's box clicked on the Workflow map (0375): picked, and the chain of the drawer's other two maps - the chain on screen stays, the Workflow map is not drawn again
 show(two); composer.focus(); rail.dispatch('click');
-$('workflowMapContainer').querySelectorAll('.wf-node')[2].dispatch('click');
-const picked = [responses[currentResponseIndex] === two, panel().split(' | ')[0]];
-$('nodeTaskContent').querySelector('.wf-go').dispatch('click');
-const boxClicked = now().slice(0, 3).concat(responses[currentResponseIndex] === three);
+const graph0 = WorkflowGraph.render; let redrawn = 0;
+WorkflowGraph.render = function () { redrawn++; return graph0.apply(this, arguments); };
+const nodesNow = () => $('workflowMapContainer').querySelectorAll('.wf-node');
+const marked = () => nodesNow().map((x, i) => (x.classList.contains('wf-node--active') ? 'on ' : '') + (x.classList.contains('wf-node--picked') ? 'picked ' : '') + (i + 1)).join(', ');
+const goOn = () => { const go = $('nodeTaskContent').querySelector('.wf-go'); if (go) go.dispatch('click'); };      // the panel's button, where it has one
+nodesNow()[2].dispatch('click');
+const chose = [responses[currentResponseIndex] === two, now(), panel().split(' | ')[0], marked(), redrawn];
+press('pathfinding');
+const ofThree = [now()[2], drawn.slice(-1)[0], responses[currentResponseIndex] === two];
 press('analysis');
+const turnsOfThree = [now()[2], boxes(), panel().split(' | ')[0], responses[currentResponseIndex] === two];
+press('workflow');
+const stillPicked = [now()[2], panel().split(' | ')[0], marked()];
+WorkflowGraph.render = graph0;
+responses.splice(2, 1); M.follow();                               // the chain picked leaves the thread: the drawer is of the chain on screen again
+const leftThread = now()[2];
+responses.splice(2, 0, three); M.follow();
+check('a chain\'s box clicked on the Workflow map (0375): it is picked - the panel holds it - and the drawer\'s other two maps are of its chain, which the switch names; the chain on screen '
+  + 'stays, and the Workflow map is not drawn again, so its zoom stays as it was; the focus stays on the switch. Pathfinding and Analysis then show that chain\'s maps - on the Analysis map '
+  + 'nothing is on screen, so no turn says so and the last has its button -; back on the Workflow map the box is still the picked one. A chain picked that leaves the thread leaves the '
+  + 'drawer to the chain on screen',
+  same(chose, [true, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis2', 'level workflow'], 'Chain 3 > Go to chain 3', '1, on 2, picked 3', 0])
+  && same(ofThree, ['Workflow3 / Chain 3 / Pathfinding4* | Analysis2', 'pathfinding of chain 3', true])
+  && same(turnsOfThree, ['Workflow3 / Chain 3 / Pathfinding4 | Analysis2*', 2, 'Turn 2 [report] > Go to turn 2', true])
+  && same(stillPicked, ['Workflow3* / Chain 3 / Pathfinding4 | Analysis2', 'Chain 3 > Go to chain 3', '1, on 2, picked 3'])
+  && leftThread === 'Workflow2* / Chain 2 / Pathfinding- | Analysis3', [chose, ofThree, turnsOfThree, stillPicked, leftThread]);
+
+// ---- gone to (0375): the panel's button - or a double click on the box - brings the chain on screen, in the workspace, and shuts the drawer; a turn of a picked chain brings that chain
+goOn();
+const wentTo = [drawer.style.display, responses[currentResponseIndex] === three, focus()];
+rail.dispatch('click');
+const reopened3 = now().slice(0, 3);
+nodesNow()[0].dispatch('click');
+const pickedOne = now().slice(0, 3);
+rail.dispatch('click'); rail.dispatch('click');                   // shut and opened again: of the chain on screen, the pick forgotten
+const openedAgain = now().slice(0, 3);
+nodesNow()[1].dispatch('dblclick');
+const twice = [drawer.style.display, responses[currentResponseIndex] === two];
+rail.dispatch('click'); nodesNow()[2].dispatch('click'); press('analysis');
+nodesNow()[0].dispatch('click'); goOn();
+const turnGone = [drawer.style.display, responses[currentResponseIndex] === three, w.BranchUI.standing()];
+w.BranchUI.leave();
+check('a chain gone to from the Workflow map (0375): the panel\'s button, Go to chain 3, brings the chain on screen, in the workspace, and shuts the drawer - the focus back where it was; '
+  + 'opened again, the drawer is of the chain now on screen, and a click on another box names that one - here with neither map, both greyed; shut and opened again, it has forgotten '
+  + 'the pick. A double click on a box goes there too. A turn of a picked chain, gone to on its Analysis map, brings that chain on screen at the turn',
+  same(wentTo, ['none', true, 'queryInput']) && same(reopened3, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis2'])
+  && same(pickedOne, ['flex', 'workflow', 'Workflow3* / Chain 1 / Pathfinding- | Analysis-']) && same(openedAgain, reopened3) && same(twice, ['none', true])
+  && same(turnGone, ['none', true, { chain: 30, turn: 1 }]), [wentTo, reopened3, pickedOne, openedAgain, twice, turnGone]);
+
+// ---- a run; a routine's run on screen; the drawer shut
+rail.dispatch('click'); press('analysis');
 queryRunning = true; updateNavigationButtons();
 const running = now().slice(0, 3).concat(level('analysis').getAttribute('title'));
 queryRunning = false; updateNavigationButtons();
@@ -183,12 +229,12 @@ const shutKey = key('ArrowRight').defaulted;                      // and the arr
 const whileShut = [drawn.length - draws, bar() === barShut, shutKey, drawer.style.display, drawer.getAttribute('data-level')];
 rail.dispatch('click'); rail.focus(); M.shut();                   // shut with the focus on something outside it: the focus stays there
 const keeps = focus();
-check('a chain\'s box picked on the Workflow map shows it in the panel and goes nowhere; the panel\'s button brings that chain on screen and leaves the drawer open, the switch naming it (0333: a click on the box went there). A run beginning greys the Analysis level, which says so, and '
-  + 'the drawer goes to the Workflow map; when the run ends the level can be shown again. With a routine\'s run on screen no chain is: the switch is Workflow alone. Shut, the drawer '
-  + 'draws nothing as chains come on screen and takes no key, and the focus it held goes back where it was - a focus that had left the drawer stays where it went',
-  same(picked, [true, 'Chain 3 > Go to chain 3']) && same(boxClicked, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis2', true]) && same(running, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis-', 'An analysis is running'])
+check('a run beginning greys the Analysis level, which says so, and the drawer goes to the Workflow map; when the run ends the level can be shown again. With a routine\'s run on screen no '
+  + 'chain is: the switch is Workflow alone. Shut, the drawer draws nothing as chains come on screen and takes no key, and the focus it held goes back where it was - a focus that had left '
+  + 'the drawer stays where it went',
+  same(running, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis-', 'An analysis is running'])
   && same(ended, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis2']) && same(inRun, ['flex', 'workflow', 'Workflow3*']) && same(outOfRun, ['flex', 'workflow', 'Workflow3* / Chain 3 / Pathfinding4 | Analysis2'])
-  && back === 'queryInput' && same(whileShut, [0, true, undefined, 'none', 'pathfinding']) && keeps === 'railMapButton', [picked, boxClicked, running, ended, inRun, outOfRun, back, whileShut, keeps]);
+  && back === 'queryInput' && same(whileShut, [0, true, undefined, 'none', 'pathfinding']) && keeps === 'railMapButton', [running, ended, inRun, outOfRun, back, whileShut, keeps]);
 
 // ---- news of one map - the thread's synthesis, which the Workflow map alone shows (0373) - draws that map alone
 show(three); rail.dispatch('click'); press('pathfinding');
@@ -217,11 +263,15 @@ check('the page: the left bar\'s button is the maps\', with its shortcut in its 
   && own.includes("document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'm') { e.preventDefault(); toggle(); } });"));
 check('the drawer follows what is on screen: the page\'s hook for a chain on screen ends on it, after the branch and the brief have taken the chain; a routine\'s run coming on screen '
   + 'tells it too; an analysis that starts shuts it, once the page has taken the request for one - a question that opens a brief does not; the cross and a click beside the drawer '
-  + 'shut it through the module - a chain\'s box no longer has a way out of it to the code trace (0330); a chain reached from the drawer leaves it open',
+  + 'shut it through the module - a chain\'s box no longer has a way out of it to the code trace (0330); a chain\'s box clicked tells it which chain its other maps are of, and a chain '
+  + 'gone to from the Workflow map shuts it, as a step or a turn does (0375: it stayed open)',
   uc.includes("    if (window.ArchitectUI) window.ArchitectUI.onChain(responses[currentResponseIndex]);\n    // the maps drawer, where open, shows the chain now on screen (maps.js)\n    if (window.MapsUI) window.MapsUI.follow();\n}")
   && rt.includes("        updateRunNav();\n        if (window.MapsUI) window.MapsUI.follow();")
   && qp.includes("    if (window.MapsUI) window.MapsUI.shut();") && qp.indexOf('window.MapsUI.shut()') > qp.indexOf('queryRunning = true;') && qp.indexOf('window.MapsUI.shut()') > qp.indexOf('window.ArchitectUI.open(query);')
-  && (qp.match(/MapsUI/g) || []).length === 2 && (wm.match(/window\.MapsUI\.shut\(\);/g) || []).length === 2 && !graph.includes('MapsUI')
+  && (qp.match(/MapsUI/g) || []).length === 2 && (wm.match(/window\.MapsUI\.shut\(\);/g) || []).length === 2
+  && graph.includes("div.addEventListener('click', function () { pick(idx); if (!of && window.MapsUI) window.MapsUI.choose(idx); });")
+  && graph.includes("if (window.MapsUI) window.MapsUI.shut();\n            if (window.BranchUI) window.BranchUI.open(responses[i]);") && (graph.match(/window\.MapsUI\.\w+\(/g) || []).length === 2
+  && own.includes('window.MapsUI = { initialize, toggle, shut, follow, choose };') && own.includes('        chosen = null;                                                     // the drawer opens on the chain on screen')
   && !/workflowMapModal'\)\.style\.display/.test(wm + graph) && graph.includes('return { render: render, foot: foot, row: row, toggleFullscreen: toggleFullscreen };') && !graph.includes('function rest(') && !graph.includes('function head('));
 check('the stylesheet: the head is one line - the switch, which takes the room left, then the tools; a level is a button of the head\'s size, the one in use lit as the mode control\'s is, '
   + 'a greyed one faint under a pointer that says no; the chain\'s two levels are one control; the chain\'s name is the part that gives way; the drawer has no buttons of the '

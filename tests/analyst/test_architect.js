@@ -1735,6 +1735,42 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
       + 'along the run\'s way - and the drawer is the thread\'s',
       ranFollows === 'flex / 2 of 3 / 2 / 1,2' && threads === 'flex / workflow / the thread\'s chains / 3 of 3', [ranFollows, threads]);
 
+    // the map of a chain not on screen (0375) - one picked on the Workflow map, as the drawer asks the level for it: a brief not yet run, read from its versions, and a run's, from the tab
+    // its chain keeps - each against the same map with the chain on screen
+    const onLoad = e => { currentResponseIndex = responses.indexOf(e); loadResponseContent(e); updateNavigationButtons(); };
+    const mapNow = l => { l.draw(); return { n: l.n, said: l.said, off: l.off, boxes: boxes().map(x => x.querySelector('.wf-node-label').textContent),
+                                             on: boxes().map((x, i) => (x.classList.contains('wf-node--active') ? i + 1 : 0)).filter(Boolean).join(), lit: lit(), foot: panel().split(' | ')[0] }; };
+    onLoad(ran);
+    const framedAway = mapNow(A.map(3, stepped));
+    show90();
+    const framedHere = mapNow(A.map(3)), ranAway = mapNow(A.map(4, ran));
+    onLoad(ran);
+    const ranHere = mapNow(A.map(4));
+    const beside = (away, here) => same(Object.assign({}, away, { foot: '' }), Object.assign({}, here, { foot: '' }));
+    const underWay = A.map(6, Object.assign({}, stepped, { status: 'running', chain_id: 97 })), noBriefAway = A.map(7, { chain_id: 98, contentOutput: '<div id="content-answer">an answer</div>' });
+    const keptTab = A.map(8, Object.assign({}, stepped, { chain_id: 99, contentOutput: '<div id="content-brief" class="tab-content active">' + b.brief(F1, { chain: 99, thread: 7, state: 'run' }) + '</div>' }));
+    check('the Pathfinding map of a chain not on screen (0375) - picked on the Workflow map -: a brief not yet run, from its versions, and a run\'s, from the tab its chain keeps, are the maps '
+      + 'they are with the chain on screen - the steps, the way lit to the step the brief stands at -; nothing of it is on screen, so that step says nothing of it and has its button. A brief '
+      + 'whose analysis is under way is read from its versions too, and a brief not yet run whatever tab its chain keeps; a chain with neither has no map',
+      beside(framedAway, framedHere) && beside(ranAway, ranHere) && framedHere.n === 7 && ranHere.n === 7
+      && same([underWay.n, underWay.off], [7, '']) && same([keptTab.n, keptTab.off], [7, '']) && same([noBriefAway.n, noBriefAway.off], [0, 'Chain 7 was asked without the Pathfinder'])
+      && /^Step \d+ \[on screen/.test(framedHere.foot) && /^Step \d+ \[on screen/.test(ranHere.foot) && !/ > Go to/.test(framedHere.foot + ranHere.foot)
+      && !/on screen/.test(framedAway.foot + ranAway.foot) && / > Go to step \d+$/.test(framedAway.foot) && / > Go to step \d+$/.test(ranAway.foot), [framedAway, framedHere, ranAway, ranHere]);
+    // a step of it gone to: the drawer shuts, the chain comes on screen - the page's own way (content-rendering.js) - at that step, and on its Brief tab where another tab was in front
+    const toTab = []; global.activateTabInView = t => toTab.push(t);
+    global.navigateToChainId = id => onLoad(responses.find(r => String(r.chain_id) === String(id)));
+    const ranA = Object.assign({}, ran, { chain_id: 96, tabContent: '<div id="tab-answer" class="tab active">Answer</div><div id="tab-brief" class="tab">Brief</div>',
+                                          contentOutput: '<div id="content-answer" class="tab-content active">its answer</div><div id="content-brief" class="tab-content">' + b.brief(TH.framing, { chain: 96, thread: 7, state: 'run' }) + '</div>' });
+    responses.push(ranA); show90(); n = calls.length;
+    A.map(5, ranA).draw(); goTo(1);
+    const ranGone = [drawer.style.display, responses[currentResponseIndex] === ranA, brief().getAttribute('data-shown'), toTab.join()];
+    A.map(3, stepped).draw(); goTo(4);
+    const framedGone = [responses[currentResponseIndex] === stepped, stepped.framing.step, toTab.join(), calls.length === n];
+    responses.splice(responses.indexOf(ranA), 1); delete global.activateTabInView; delete global.navigateToChainId; onLoad(ran);
+    check('... a step of a chain not on screen gone to: the drawer shuts and the chain comes on screen at that step - a run\'s on its Brief tab, where its Answer was in front; a brief not yet '
+      + 'run with the step in use, its Brief tab the only one. Nothing is sent',
+      same(ranGone, ['none', true, '2', 'brief']) && same(framedGone, [true, 5, 'brief', true]), [ranGone, framedGone]);
+
     // the map's words: a conversation of one step; a step in which the question was read, one in which the Pathfinder went on by itself, a step that changed two lines of one part
     const mapOf = framing => { const e = { chain_id: 92, thread_id: 7, queryText: 'Q?', tabContent: '<div id="tab-brief" class="tab active">Brief</div>',
                                              contentOutput: '<div id="content-brief" class="tab-content active">' + b.brief(framing, { chain: 92, thread: 7, state: 'run' }) + '</div>', streamOutput: '' };
@@ -2008,17 +2044,18 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
     && engine('cold.py').includes('turn = {"who": "reader", "missing": missing, "v": at,'));
   check('the map of a conversation (0316; a level of the maps drawer, 0327), from the sources: the page has the drawer and the places in it the map writes to, its head the switch; the '
     + 'button that stood beside the arrows is gone - a tab kept with one hides it - and the drawer has no buttons of the thread\'s (0373); the drawing is told what is the '
-    + 'map\'s own in its last argument, and the Workflow map tells it nothing; a step gone to shuts the drawer, and a brief drawn again has the drawer follow; the words are plain ones; the '
+    + 'map\'s own in its last argument, and the Workflow map tells it nothing; a step gone to shuts the drawer - a chain not on screen comes on screen first (0375) -, and a brief drawn again '
+    + 'has the drawer follow; the words are plain ones; the '
     + 'module gives the level, go() and the steps, and nothing of 0308\'s use()',
     ['id="workflowMapModal"', 'id="mapLevels"', 'id="workflowMapContainer"', 'id="nodeTaskContent"', 'id="nodePlotPreview"'].every(t => html.includes(t)) && !html.includes('mapDrawerSub') && !/map-drawer-foot/.test(html + shell)
-    && wm.includes("WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, window.BranchUI ? window.BranchUI.place().i - 1 : currentResponseIndex, null,")
+    && wm.includes("WorkflowGraph.render(document.getElementById('workflowMapContainer'), boxes, at(), null, window.SynthesisUI ? window.SynthesisUI.head(boxes) : null, at(entry));")
     && tabsCss.includes('#content-brief .ar-ver .ar-map { display: none; }') && tabsCss.includes('#content-brief .ar-ver button:disabled, #content-plan .br-ver button:disabled {')
     && /#workflowMapModal:not\(\[data-level="workflow"\]\) \.wf-node-chain \{[^}]*white-space: nowrap;[^}]*font-family: var\(--font-ui\);/.test(shell)
-    && !own.includes('data-ar="map"') && !own.includes('mapFollows') && !own.includes('openMap') && own.includes("pick: (item, i) => { window.MapsUI.shut(); stepTo(briefRoot(), all[i].k); }")
+    && !own.includes('data-ar="map"') && !own.includes('mapFollows') && !own.includes('openMap') && own.includes("window.MapsUI.shut();\n                if (away) navigateToChainId(away.chain_id);\n                stepTo(briefRoot(), all[i].k);") && own.includes('function map(n, entry) {')
     && (own.match(/window\.MapsUI\.follow\(\);/g) || []).length === 2 && /window\.ArchitectUI = \{[^}]*\bmark, map, apply\b/.test(own)
-    && graph.includes('function render(container, responses, activeIndex, of, head) {') && graph.includes('if (of) { of.pick(responses[i], i); return; }')
+    && graph.includes('function render(container, responses, activeIndex, of, head, chosen) {') && graph.includes('if (of) { of.pick(responses[i], i); return; }')
     && graph.includes('if (of) of.show(responses[i], i); else updateDetailPane(i, responses[i], nodeContents, nodePlots, responses, activeIndex);')
-    && graph.includes('var picked = responses[activeIndex] ? activeIndex : responses.length - 1;') && graph.includes('        pick(picked);') && graph.includes("chainSpan.textContent = of ? of.sub(resp, idx) : 'chain ' + (idx + 1);")
+    && graph.includes('var picked = responses[chosen] ? chosen : responses[activeIndex] ? activeIndex : responses.length - 1;') && graph.includes('        pick(picked);') && graph.includes("chainSpan.textContent = of ? of.sub(resp, idx) : 'chain ' + (idx + 1);")
     && ["mapOff: { none: n => 'Chain ' + n + ' was asked without the Pathfinder', old: n => 'Chain ' + n + \"'s brief was made before version 2.8.1\" },", "asked1: 'your question', byHand: 'You changed a line', checked: 'Question check', wentOn: 'The Pathfinder went on',",
         "info: { step: 'Step', follows: 'Follows', next: 'Followed by', replied: 'Pathfinder' }, onScreen: 'on screen', theStart: 'the start', none: 'none',", "goTo: k => 'Go to step ' + k, steps: n => n + ' steps',",
         "question: 'QUESTION', updated: 'updated', stepN: k => 'step ' + k, brief: 'BRIEF', inUse: k => 'step ' + k + ' in use',"].every(t => own.includes(t))

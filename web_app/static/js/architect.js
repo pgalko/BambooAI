@@ -1027,35 +1027,54 @@
         const label = !s.from ? (versionAt(framing, 1).brief || {}).question || '' : said || (!turns.length ? WORDS.byHand : turns[0].who === 'reader' ? WORDS.checked : WORDS.wentOn);
         return { label, reply, parts };
     }
-    // The Pathfinding map - a level of the maps drawer (maps.js; §2.25): every step that made the brief on screen a box,
-    // in the Workflow map's drawing (workflowGraph.js) - the way to the step on screen lit, the steps off it faint; a
+    // The Pathfinding map - a level of the maps drawer (maps.js; §2.25): every step that made a chain's brief a box, in
+    // the Workflow map's drawing (workflowGraph.js) - the brief of the chain the drawer is of: the one on screen, or the
+    // one picked on the Workflow map (0375). The way to the step the brief stands at is lit, the steps off it faint; a
     // box says what the coach said and, under it, what the step changed. Under the pointer a box lights its own way,
     // and the drawer's foot says, as the Workflow map's does of a chain: what was said, where the step stands - as the
     // arrows would count it -, what it follows, how many follow it, what it changed and what the Pathfinder replied.
-    // A click goes to the step and shuts the drawer, which lies over the conversation.
-    // What the drawer asks of the level: how many steps; that in words; why the map cannot be shown - the chain on
-    // screen, the `n`th of its thread, has no brief, or one kept before steps; or the Pathfinder is replying, and
-    // what is on its way goes on from the step it left -; and the drawing
-    function map(n) {
-        const root = briefRoot(), st = root ? stateOf(root) : null, all = st && steps.kept(st.framing) ? steps.of(st.framing) : [];
+    // A click goes to the step and shuts the drawer, which lies over the conversation: the chain comes on screen, on
+    // its Brief tab.
+    // What the drawer asks of the level: how many steps; that in words; why the map cannot be shown - the chain, the
+    // `n`th of its thread, has no brief, or one kept before steps; or the Pathfinder is replying, and what is on its
+    // way goes on from the step it left -; and the drawing. `entry`: the chain, the one on screen where none is given
+    function map(n, entry) {
+        const here = !entry || entry === responses[currentResponseIndex], st = briefState(entry, here), all = st && steps.kept(st.framing) ? steps.of(st.framing) : [];
         const forks = all.filter(s => all.filter(x => x.from === s.k).length > 1).length;
         return { n: all.length, said: WORDS.mapSaid(all.length, forks),
-                 off: !root ? WORDS.mapOff.none(n) : !all.length ? WORDS.mapOff.old(n) : talking && talking.entry === entryOf(root) ? WORDS.replying : '', draw: () => drawMap(st, all) };
+                 off: !st ? WORDS.mapOff.none(n) : !all.length ? WORDS.mapOff.old(n) : talking && String(talking.entry.chain_id) === String(st.chain) ? WORDS.replying : '',
+                 draw: () => drawMap(st, all, here ? null : entry) };
     }
-    function drawMap(st, all) {
+    // the brief of a chain as its map reads it: on screen, its Brief tab; else the tab its chain keeps - a run's - or
+    // its versions - a brief not yet run, or one whose analysis is under way
+    function briefState(entry, here) {
+        if (here) { const root = briefRoot(); return root ? stateOf(root) : null; }
+        const kept = document.createElement('div');
+        if (entry.status !== 'framing') kept.innerHTML = entry.contentOutput || '';
+        const root = kept.querySelector('#content-brief .ar-brief');
+        return root ? stateOf(root) : entry.framing ? { framing: entry.framing, chain: entry.chain_id, shown: steps.on(entry.framing) } : null;
+    }
+    // away: the chain the map is of where it is not on screen
+    function drawMap(st, all, away) {
         const framing = st.framing, held = steps.held(framing), words = all.map(s => stepWords(framing, s, held[s.k]));
         const row = window.WorkflowGraph.row;
         window.WorkflowGraph.render(byId('workflowMapContainer'), all.map((s, i) => ({ chain_id: s.k, parentChainId: s.from || null, queryText: words[i].label })), st.shown - 1, {
             sub: (item, i) => (all[i].from ? [] : [WORDS.asked1]).concat(words[i].parts).join(' · '),
             show: (item, i) => {                         // the panel (0333): the step - where the arrows count it - and its tags, the parts it changed; what was said and the reply, whole (0330)
-                const s = all[i], at = steps.place(framing, s.k), next = all.filter(x => x.from === s.k).length;
-                window.WorkflowGraph.foot({ title: WORDS.info.step + ' ' + at.i, go: s.k === st.shown ? '' : WORDS.goTo(at.i), said: words[i].label,      // the step on screen is there already
-                    tags: (s.k === st.shown ? [[WORDS.onScreen, 'model']] : []).concat(s.from ? [] : [[WORDS.asked1, '']], words[i].parts.map(p => [p, 'kernel'])),
+                const s = all[i], at = steps.place(framing, s.k), next = all.filter(x => x.from === s.k).length, there = !away && s.k === st.shown;      // the step on screen is there already
+                window.WorkflowGraph.foot({ title: WORDS.info.step + ' ' + at.i, go: there ? '' : WORDS.goTo(at.i), said: words[i].label,
+                    tags: (there ? [[WORDS.onScreen, 'model']] : []).concat(s.from ? [] : [[WORDS.asked1, '']], words[i].parts.map(p => [p, 'kernel'])),
                     rows: row(WORDS.info.follows, s.from ? WORDS.stepN(at.i - 1) : WORDS.theStart) +
                           row(WORDS.info.next, next === 1 ? WORDS.stepN(at.i + 1) : next ? WORDS.steps(next) : WORDS.none) +
                           (words[i].reply ? row(WORDS.info.replied, '<span class="wf-said">' + esc(words[i].reply) + '</span>', 'wf-info-conclusion') : '') });
             },
-            pick: (item, i) => { window.MapsUI.shut(); stepTo(briefRoot(), all[i].k); }
+            pick: (item, i) => {
+                window.MapsUI.shut();
+                if (away) navigateToChainId(away.chain_id);
+                stepTo(briefRoot(), all[i].k);
+                const tab = byId('tab-brief');
+                if (tab && !tab.classList.contains('active')) (typeof activateTabInView === 'function' ? activateTabInView : activateTab)('brief');
+            }
         });
     }
 

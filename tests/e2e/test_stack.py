@@ -226,29 +226,41 @@ def synthesis_on_screen(page):
 
 
 def walk_synthesis(page, mod, wa, edition, user):
-    """The synthesis of the thread on screen, its four chains ended (0373, docs/SYNTHESIS_DESIGN.md). The Workflow map has the thread's own box, dashed until one is written; Start opens Pick
-    with the marks a call suggested; Next makes the outline; a section renamed, Write writes it a section at a time and the document is shown - the thread saved whole with it. Back on the
-    map the box is written, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved workflows the thread's card has a Synthesis button that opens
-    the document to read. Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Returns the thread; the map is left open on the chain that was on screen."""
+    """The synthesis of the thread on screen, its four chains ended (0373, docs/SYNTHESIS_DESIGN.md). Until one is written the Workflow map has a bar at its top whose button, Create
+    Synthesis, opens Pick with the marks a call suggested (0375); Next makes the outline; a section renamed, Write writes it a section at a time and the document is shown - the thread saved
+    whole with it. Back on the map the synthesis is a box over the chains, centred, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved
+    workflows the thread's card has a Synthesis button that opens the document to read. Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
+    chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). Returns the thread; the map is left open on the chain that was on screen."""
     tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
     rows0, month0 = len(usage_rows(wa, edition, user)), month_queries(page)
     open_maps(page, "workflow")
-    page.wait_for_selector("#workflowMapModal .wf-thread", timeout=15000)
+    page.wait_for_selector("#workflowMapModal .wf-bar", timeout=15000)
     m0 = conversation_map(page)
-    page.click("#workflowMapModal .wf-thread")
-    m1 = conversation_map(page)
-    check("the Workflow map has the thread's own box (0373): at the top, joined to no chain, dashed - Synthesis, not written yet -; a click picks it, and the panel says what a synthesis is, "
-          "its button Start. The map's foot and its two buttons are gone",
-          m0["synthesis"] == ["Synthesis", "not written yet", True] and len(m0["boxes"]) == 4 and page.evaluate("() => !document.querySelector('.map-drawer-foot, #trajectoryButton')")
-          and (m1["foot_head"], m1["foot_go"]) == ("Synthesis", "Start") and "nothing is computed or drawn again" in m1["says"], (m0["synthesis"], m1["foot_head"], m1["foot_go"], m1["says"]))
-    page.click("#nodeTaskContent .wf-go")
+    bar_at = page.evaluate("""() => { const f = document.getElementById('workflowMapContainer'), b = f.querySelector('.wf-bar').getBoundingClientRect(), r = f.getBoundingClientRect();
+        const top = Math.min(...[...f.querySelectorAll('.wf-node')].map(n => n.getBoundingClientRect().top));
+        return { of_drawing: !!f.querySelector('.wf-graph .wf-bar'), above: b.bottom <= top, centred: Math.abs((b.left + b.right) / 2 - (r.left + f.clientLeft + f.clientWidth / 2)) <= 1,
+                 button: getComputedStyle(f.querySelector('.wf-bar-go')).whiteSpace }; }""")
+    size = page.viewport_size
+    page.set_viewport_size({"width": size["width"], "height": 420})      # a short frame: the drawing is fitted to the room under the bar
+    page.wait_for_timeout(500)
+    fits = page.evaluate("""() => { const f = document.getElementById('workflowMapContainer'), g = f.querySelector('.wf-graph').getBoundingClientRect(), r = f.getBoundingClientRect();
+        return [g.top >= f.querySelector('.wf-bar').getBoundingClientRect().bottom, g.bottom <= r.top + f.clientTop + f.clientHeight - 12]; }""")
+    page.set_viewport_size(size)
+    page.wait_for_timeout(500)
+    check("the Workflow map, no synthesis yet (0375): a bar at its top says so - No synthesis yet: synthesise all chains into single document - with its button, Create Synthesis; it stands "
+          "over the chains, centred in the frame and none of the drawing, and in a short frame the drawing is fitted to the room under it; no box stands for a synthesis. The map's foot and "
+          "its two buttons are gone",
+          m0["bar"] == ["No synthesis yet: synthesise all chains into single document", "Create Synthesis"] and m0["synthesis"] is None and len(m0["boxes"]) == 4
+          and bar_at == {"of_drawing": False, "above": True, "centred": True, "button": "nowrap"} and fits == [True, True]
+          and page.evaluate("() => !document.querySelector('.map-drawer-foot, #trajectoryButton')"), (m0["bar"], m0["synthesis"], bar_at, fits))
+    page.click("#workflowMapModal .wf-bar-go")
     page.wait_for_function("() => { const m = document.getElementById('synthesisModal'); return m && m.querySelector('.sy-chain') && !m.querySelector('.sy-working'); }", timeout=60000)
     pick = synthesis_on_screen(page)
     ids = page.evaluate("() => responses.filter(r => r.chain_id != null).map(r => String(r.chain_id))")
     runs = [thread_run(wa, user, tid, c) for c in ids]
     marks = ["key"] + ["supporting" if r.get("status") == "answered" else "out" for r in runs[1:]]
     word = {"key": "Key", "supporting": "Supporting", "out": "Leave out"}
-    check("Start: the dialog opens on Pick, the marks suggested by one call - the first chain that answered with numbers key, the other chains that answered supporting, each with why -, the "
+    check("Create Synthesis: the dialog opens on Pick, the marks suggested by one call - the first chain that answered with numbers key, the other chains that answered supporting, each with why -, the "
           "thread one line, the tallies saying what goes in",
           pick["step"] == "pick" and pick["lines"] == ["Main line"] and runs[0].get("status") == "answered"
           and pick["rows"] == [[f"chain {k + 1}", " ".join(r["question"].split()), word[m], "Suggested: " + mod.SYNTHESIS_WHY[m]] for k, (r, m) in enumerate(zip(runs, marks))]
@@ -310,18 +322,20 @@ def walk_synthesis(page, mod, wa, edition, user):
           "the dialog open (0374)",
           big == ["chain 1 · plot 1", True, True] and still == "flex", (big, still))
     page.keyboard.press("Escape")
-    page.wait_for_function("() => (document.querySelector('#workflowMapModal .wf-thread .wf-node-chain') || {}).textContent !== 'not written yet'", timeout=15000)
+    page.wait_for_selector("#workflowMapModal .wf-thread", timeout=15000)
+    placed = page.evaluate("""() => { const d = document.getElementById('workflowMapModal'), b = d.querySelector('.wf-thread').getBoundingClientRect(), n = [...d.querySelectorAll('.wf-node')].map(x => x.getBoundingClientRect());
+        return { over: n.every(r => r.top >= b.bottom), centred: Math.abs((b.left + b.right) / 2 - (Math.min(...n.map(r => r.left)) + Math.max(...n.map(r => r.right))) / 2) <= 1 }; }""")
     page.hover("#workflowMapModal .wf-thread")
     lit = page.evaluate("""() => { const d = document.getElementById('workflowMapModal'), boxes = [...d.querySelectorAll('.wf-node')];
         return { key: boxes.filter(b => b.classList.contains('wf-node--key')).length, sup: boxes.filter(b => b.classList.contains('wf-node--sup')).length,
                  dim: boxes.filter(b => parseFloat(getComputedStyle(b).opacity) < 1).length }; }""")
     m2 = conversation_map(page)
     page.click("#workflowMapModal .wf-thread")            # picked: the panel holds it while the pointer goes to its button
-    check("back on the map the box is written - how many chains, and the day -, no longer dashed; the pointer on it lights the chains it is written from, the key one and the supporting "
-          "ones apart, the others dimmed; its panel names them, and its button opens the document",
-          m2["synthesis"][0] == "Synthesis" and m2["synthesis"][1].startswith(f"{4 - marks.count('out')} chains · ") and m2["synthesis"][2] is False
+    check("back on the map the synthesis is a box over the chains, centred on them, and the bar is gone (0375): the box says how many chains, and the day; the pointer on it lights the "
+          "chains it is written from, the key one and the supporting ones apart, the others dimmed; its panel names them, and its button opens the document",
+          m2["synthesis"][0] == "Synthesis" and m2["synthesis"][1].startswith(f"{4 - marks.count('out')} chains · ") and m2["bar"] is None and placed == {"over": True, "centred": True}
           and (lit["key"], lit["sup"], lit["dim"]) == (1, marks.count("supporting"), marks.count("out")) and (m2["foot_head"], m2["foot_go"]) == ("Synthesis", "Open")
-          and ["Key", "chain 1"] in m2["rows"], (m2["synthesis"], lit, m2["foot_go"], m2["rows"]))
+          and ["Key", "chain 1"] in m2["rows"], (m2["synthesis"], m2["bar"], placed, lit, m2["foot_go"], m2["rows"]))
     page.click("#nodeTaskContent .wf-go")
     page.wait_for_selector("#synthesisModal .sy-doc .sy-cite", timeout=10000)
     page.click("#synthesisModal .sy-doc .sy-cite[data-n='1']")
@@ -340,6 +354,34 @@ def walk_synthesis(page, mod, wa, edition, user):
     check("Saved workflows: the thread's card has a Synthesis button beside Routine; it opens the document to read - no steps, its two ways out: Open the workflow and PDF",
           read["step"] == "doc" and not read["steps"] and read["doc"]["ways"] == ["Open the workflow", "PDF"] and read["doc"]["h1"] == mod.SYNTHESIS_TITLE
           and read["sub"] == "saved workflow · 4 chains", read)
+    # a chain's box clicked on the Workflow map (0375): one that answered, not on screen
+    k = next(i + 1 for i, r in enumerate(runs) if r.get("status") == "answered" and ids[i] != on)
+    open_maps(page, "workflow")
+    page.click(f"#workflowMapModal .wf-node >> nth={k - 1}")
+    page.wait_for_timeout(200)
+    w_pick, still = conversation_map(page), page.evaluate("() => String(currentData.chain_id)")
+    page.click("#mapLevels [data-level='analysis']")
+    page.wait_for_timeout(200)
+    a_pick = conversation_map(page)
+    page.click("#mapLevels [data-level='workflow']")
+    page.wait_for_timeout(200)
+    w_back = conversation_map(page)
+    page.click("#nodeTaskContent .wf-go")
+    page.wait_for_function("() => getComputedStyle(document.getElementById('workflowMapModal')).display === 'none'", timeout=5000)
+    gone = page.evaluate("() => [String(currentData.chain_id), BranchUI.place().i]")
+    a_on = open_maps(page, "analysis")
+    page.click("#workflowMapModal .workflow-close")
+    page.evaluate("(c) => navigateToChainId(c)", on)
+    page.wait_for_function("(c) => String(currentData.chain_id) === c", arg=on, timeout=20000)
+    check("a chain's box clicked on the Workflow map (0375): it is picked, and the drawer's other two maps are of its chain - the switch names it, Analysis counting its turns -, the chain on "
+          "screen staying on screen; the Analysis level shows that chain's turns, none of them on screen, so the last has its button; back on the Workflow map the box is still the picked "
+          "one, and its button, Go to chain, brings the chain on screen and shuts the drawer. Opened again there, the drawer's Analysis map is the one it showed, the last turn now on screen",
+          w_pick["open"] and (w_pick["foot_head"], w_pick["foot_go"]) == (f"Chain {k}", f"Go to chain {k}") and still == on
+          and bool(re.fullmatch(rf"Workflow4\* / Chain {k} / Pathfinding\S* \| Analysis\d+", w_pick["switch"]))
+          and a_pick["title"] == "Analysis" and a_pick["boxes"] and "on screen" not in a_pick["foot_tags"] and bool(re.fullmatch(r"Go to turn \d+", a_pick["foot_go"] or ""))
+          and (w_back["switch"], w_back["foot_head"]) == (w_pick["switch"], f"Chain {k}") and gone == [ids[k - 1], k]
+          and (a_on["boxes"], a_on["switch"]) == (a_pick["boxes"], a_pick["switch"]) and a_on["foot_tags"][:1] == ["on screen"],
+          (k, w_pick["switch"], w_pick["foot_head"], still, a_pick["switch"], a_pick["foot_tags"], a_pick["foot_go"], w_back["switch"], gone, a_on["switch"], a_on["foot_tags"]))
     open_maps(page, "workflow")
     return tid
 
@@ -397,7 +439,8 @@ def conversation_map(page):
     it is on, by its name, and what that level says, under the pointer, is on its map; the switch (0327) - each level with its number, * the one in use, - one that cannot be shown, the
     chain on screen named between them - and why a level cannot be shown; each box - what it says and what stands under that -, which box is the open one, which are lit and not faint;
     what the drawer's panel says (0333) - the box's name, its tags, its button, what was said, paragraph by paragraph, and its rows; how many of the Workflow map's own marks it has, and
-    the thread's own box (0373): its name, what it says under that, and whether it is dashed - none where the map has none. And the head: the buttons by their names, whether the switch's parts and the buttons stand in that order on the head's middle line, how many of the buttons stand on the
+    the thread's synthesis (0373, 0375): its box - its name and what it says under that - and the bar that starts one - its words and its button -, each none where the map has none. And
+    the head: the buttons by their names, whether the switch's parts and the buttons stand in that order on the head's middle line, how many of the buttons stand on the
     map, and whether the foot is filled."""
     return page.evaluate("""() => { const d = document.getElementById('workflowMapModal'), bar = document.getElementById('mapLevels'), boxes = [...d.querySelectorAll('.wf-node')];
         const nth = keep => boxes.map((x, i) => keep(x) ? i + 1 : 0).filter(Boolean), used = bar.querySelector('.map-level[aria-pressed="true"]');
@@ -412,7 +455,8 @@ def conversation_map(page):
                  foot_go: (d.querySelector('#nodeTaskContent .wf-go') || {}).textContent || null, says: [...d.querySelectorAll('#nodeTaskContent .wf-said p')].map(p => p.textContent).join('\\n\\n'),
                  rows: [...d.querySelectorAll('#nodePlotPreview .wf-info-row')].map(r => [...r.children].map(c => c.textContent)),
                  thread: d.querySelectorAll('.wf-node-made, .wf-edge-label').length,
-                 synthesis: (b => b ? [b.querySelector('.wf-node-label').textContent, b.querySelector('.wf-node-chain').textContent, getComputedStyle(b).borderTopStyle === 'dashed'] : null)(d.querySelector('.wf-thread')),
+                 synthesis: (b => b ? [b.querySelector('.wf-node-label').textContent, b.querySelector('.wf-node-chain').textContent] : null)(d.querySelector('.wf-thread')),
+                 bar: (b => b ? [b.querySelector('.wf-bar-t').textContent, b.querySelector('.wf-bar-go').textContent] : null)(d.querySelector('.wf-bar')),
                  head: (() => { const box = e => e.getBoundingClientRect(), h = box(d.querySelector('.map-drawer-head'));
                      const tools = [...d.querySelectorAll('.map-drawer-tools button')], parts = [...bar.querySelectorAll('.map-level, .map-chain')].concat(tools);
                      return { names: tools.map(b => b.getAttribute('aria-label')),
@@ -2310,11 +2354,11 @@ def walk_draft(page, st, mod, wa, edition, user):
           (arrows, chains3, same_look, look_brief, look_last, look_first))
     check("the maps in one place (0327): nothing above the analysis or beside the Brief tab's arrows opens a map - the left bar's button, named Maps, is the way in. It opens one drawer, "
           "on the map it was left on, the level in use with the focus. The switch names the chain on screen between the thread's level and that chain's two: Workflow says how many "
-          "chains and branches - one analysis, so no box for a synthesis yet (0373); Pathfinding holds the steps that made the brief, a box to each; Analysis the turns of the analysis and its "
+          "chains and branches - one analysis, so nothing of a synthesis yet, no box and no bar (0373, 0375); Pathfinding holds the steps that made the brief, a box to each; Analysis the turns of the analysis and its "
           "branches; the panel says from the first what the box in use is (0332). A click on a chain's box leaves the drawer open. The right and left arrow keys go round the levels, "
           "the focus with them; Ctrl+M shuts the drawer and opens it again where it was",
           ways_in == {"above": 0, "brief": ["step", "step"], "rail": ["Maps (⌘M)", "Maps"]}
-          and (w_map["title"], w_map["sub"], w_map["synthesis"], len(w_map["boxes"])) == ("Workflow", "1 chain · 2 branches", None, 1) and w_map["head"] == map_head() and w_map["off"] == {}
+          and (w_map["title"], w_map["sub"], w_map["synthesis"], w_map["bar"], len(w_map["boxes"])) == ("Workflow", "1 chain · 2 branches", None, None, 1) and w_map["head"] == map_head() and w_map["off"] == {}
           and re.fullmatch(r"Workflow1\* / Chain 1 / Pathfinding\d+ \| Analysis\d+", w_map["switch"]) and w_clicked == [True, w_map["switch"]]
           and (w_again["open"], w_again["title"], w_again["focus"]) == (True, "Workflow", "workflow")
           and p_map["title"] == "Pathfinding" and re.fullmatch(r"\d+ steps?( · \d+ branch(es)?)?", p_map["sub"]) and p_map["sub"].startswith(f"{len(p_map['boxes'])} step") and p_map["synthesis"] is None
@@ -3767,14 +3811,14 @@ def main():
             came_back = [left_pane(page)["position"], entry_b()["chain"]]
             check("the Workflow map and the arrows count analyses, not branches (0320): eleven chains in the thread, nine boxes - the two analyses that went on another way each saying "
                   "so -, the open box that of the analysis on screen, showing the branch; the arrows step to the next analysis and back to the branch that was on screen. The drawer's "
-                  "Workflow level is lit and says how many chains and branches; the thread's own box is on it - its synthesis, written at four chains: how many chains it is written from, solid -, the head is the drawer's one head, and its panel says from the first "
+                  "Workflow level is lit and says how many chains and branches; the thread's synthesis is a box on it, written at four chains - how many chains it is written from - and no bar; the head is the drawer's one head, and its panel says from the first "
                   "what the chain on screen is - its place, its id and its question (0332, 0333); a click where the left bar's button stands - the page is dimmed under the drawer (0329) - shuts the drawer",
                   thread_map["boxes"] == 9 and entry_b2["n"] == n_b + 2 == 11 and thread_drawer["sub"] == "9 chains · 2 branches" and thread_map["branches"] == ["1 branch", "1 branch"]
                   and thread_drawer["head"] == map_head() and thread_drawer["title"] == "Workflow" and thread_drawer["says"]
                   and bool(re.fullmatch(r"Chain \d", thread_drawer["foot_head"])) and thread_drawer["foot_tags"][:1] == ["on screen"] and thread_drawer["foot_go"] is None
                   and ["Id", str(entry_b2["chain"])] in thread_drawer["rows"]
                   and thread_map["on"] == [f"chain {thread_map['at']}"] and tid_b == traj["thread"] and thread_drawer["synthesis"][0] == "Synthesis"
-                  and thread_drawer["synthesis"][1].startswith(f"{written_b} chains · ") and thread_drawer["synthesis"][2] is False and thread_map["level"] == "workflow"
+                  and thread_drawer["synthesis"][1].startswith(f"{written_b} chains · ") and thread_drawer["bar"] is None and thread_map["level"] == "workflow"
                   and page.evaluate("() => getComputedStyle(document.getElementById('workflowMapModal')).display") == "none"
                   and stepped != at_first and came_back == [at_first, entry_b2["chain"]], (thread_map, at_first, stepped, came_back))
 

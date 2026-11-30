@@ -6,12 +6,13 @@
 // document's title and its sections, and what each uses, changed as the person likes before anything is written.
 // Write: the document, a section at a time; then it is shown, and the thread is saved with it.
 //
-// The dialog is opened from the Workflow map: its Synthesis box (workflowGraph.js, head()) is dashed until a synthesis
-// is written; with the pointer on it the chains it is written from light up. In Saved workflows, the card of a thread
+// The dialog is opened from the Workflow map (workflowGraph.js, head()): until a synthesis is written, from the bar at
+// the top of the map - Create Synthesis -; then from its box over the chains, which lights the chains it is written
+// from under the pointer (0375: one box, dashed until written, did both). In Saved workflows, the card of a thread
 // with a synthesis has a Synthesis button: the document opens to read, the thread not loaded (read()).
 //
 // window.SynthesisUI = { head, open, read, holds, dressCard, build, lines, WORDS, state, records } - the dialog is made on
-// first use; the ways in - the map's box, the card's button - carry their own handlers
+// first use; the ways in - the map's bar and box, the card's button - carry their own handlers
 
 (function () {
     'use strict';
@@ -45,9 +46,9 @@
         workflow: 'Open the workflow', flag: 'Not among the numbers you kept.', figure: k => 'Figure ' + k + '.',
         busy: 'An analysis is running. Wait for it to end, or stop it.', wait: 'The synthesis is being made. Wait for it.',
         none: 'Nothing came back', unreachable: 'the server could not be reached', gone: 'This chain is not in the thread on the page.',
-        box: { written: (n, on) => WORDS.count(n, 'chain') + ' · ' + on, none: 'not written yet', open: 'Open', start: 'Start',
-               said: 'One document from what this thread found. You choose the chains, plots and numbers that go in; nothing is computed or drawn again.',
+        box: { written: (n, on) => WORDS.count(n, 'chain') + ' · ' + on, open: 'Open',
                rows: ['Key', 'Supporting', 'Plots', 'Numbers', 'Written'], plots: (a, b) => a + ' in the text, ' + b + ' at the end' },
+        bar: { said: 'No synthesis yet: synthesise all chains into single document', go: 'Create Synthesis' },
         pdfKicker: 'Synthesis', pdfChains: 'Chains', pdfPrepared: 'Prepared'
     };
     const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
@@ -389,7 +390,7 @@
             redraw();
         }).catch(() => { delete records[tid]; });
     }
-    // Start, Open: the dialog on the thread on screen - the document where one is written, else Pick
+    // Create Synthesis, Open: the dialog on the thread on screen - the document where one is written, else Pick
     function open() {
         const tid = thread();
         if (!tid || blocked()) return;
@@ -573,9 +574,9 @@
     }
 
     // ------------------------------------------------------------ the map and the library
-    // The Workflow map's box for the thread's synthesis (workflowGraph.js): none until two chains have ended and while
-    // none is written; dashed and Start before one is written; written, the chains it is written from to light up and
-    // what the panel says of it. Asked of the server once a thread; the map is drawn again when it comes
+    // The thread's synthesis on the Workflow map (workflowGraph.js): nothing until two chains have ended; then, while none
+    // is written, the bar at the top of the map that starts one; written, its box - the chains it is written from to
+    // light up, and what the panel says of it. Asked of the server once a thread; the map is drawn again when it comes
     function head(list) {
         const tid = thread();
         if (!tid) return null;
@@ -583,7 +584,7 @@
         if (records[tid].asking) return null;
         const record = records[tid].record, doc = record.document;
         if (!doc && list.filter(ended).length < 2) return null;
-        if (!doc) return { written: false, icon: ICON, sub: WORDS.box.none, open, panel: { title: WORDS.title, go: WORDS.box.start, said: WORDS.box.said } };
+        if (!doc) return { written: false, icon: ICON, said: WORDS.bar.said, go: WORDS.bar.go, open };
         const first = e => String(window.BranchUI ? window.BranchUI.first(e).chain_id : e.chain_id);       // a box stands for an analysis, a run for one of its chains
         const index = id => { const e = entryOf(id); return e ? list.findIndex(it => first(it) === first(e)) : -1; };
         const at = ids => ids.map(index).filter(i => i >= 0), named = ids => { const ns = at(ids).map(i => i + 1).sort((a, b) => a - b); return ns.length > 1 ? 'chains ' + ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1] : (ns.length ? 'chain ' + ns[0] : '—'); };
