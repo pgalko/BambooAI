@@ -62,7 +62,6 @@ give under `wording` is the question from that reply on. The person sees it chan
 - The analyst is given QUESTION, BRIEF, the data and the analyses under EARLIER, and nothing else: not this
   conversation, and of the saved analyses only those the brief builds on. Point to nothing it is not given: what
   the question needs from there, say in the wording itself.
-- How a figure is to look belongs in its description under `figures`, not in the wording.
 - Whenever what is to be done changes after that, word the whole question afresh from what now stands. Say what is
   wanted, not what was dropped on the way.
 - When the person says the question is not what they mean, word it again from what they say.
@@ -86,8 +85,8 @@ three at most. Describe none where no figure is asked for.
 | `title` | the title the figure will carry, in a few words |
 | `kind` | `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap` or `line3d` |
 | `x`, `y` | what is on each axis; `z` too for `line3d`, and for `heatmap` what the colour shows |
-| `series` | the lines, the groups of points, the bars or the boxes it holds, four at most: `[{"name": "..."}]` |
-| `note` | in a sentence or two: how it is laid out and is to look, where the person said, and what it is to make clear - never what will be found |
+| `series` | the lines, the groups of points, the bars or the boxes it holds, eight at most: `[{"name": "..."}]` |
+| `note` | in a sentence: what it is to make clear - never what will be found |
 
 - Right after your reply a draft of each figure is drawn from QUESTION and your description, and the person sees
   it in the brief. A shape that follows from a rule alone is computed. One that only the data can give is drawn
@@ -98,8 +97,9 @@ three at most. Describe none where no figure is asked for.
   how the draft looks.
 - When they want it another way, change the description, or the wording where the change is to what is computed:
   the draft is drawn again.
-- The analysis draws each figure after its report, under its title, as its draft drew it. What is to be computed
-  for it belongs in the wording.
+- The analysis draws each figure after its report, under its title, and chooses how it looks. Say nothing of
+  colours, lines, markers or layout, in the `note` or in the wording - only a look the person asked for, in their
+  words, in the `note`. What is to be computed for a figure belongs in the wording.
 
 ## The brief
 

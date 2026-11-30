@@ -46,8 +46,8 @@ MAX = {"rests_on": 6, "also_check": 4, "saved": 10, "set_aside": 8, "figures": 3
 # the kinds of figure a description names, each as the analyst reads it
 KINDS = {"line": "a line chart", "scatter": "a scatter of points", "bar": "bars", "histogram": "a histogram", "box": "box plots", "heatmap": "a heat map",
          "line3d": "a line in three dimensions"}
-FIGURE_CHARS = {"title": 120, "axis": 80, "name": 60, "note": TEXT_CHARS}      # the note: a line of the brief - how the figure is laid out, and what it is to make clear
-SERIES = 4                       # the lines or groups one figure holds by name
+FIGURE_CHARS = {"title": 120, "axis": 80, "name": 60, "note": TEXT_CHARS}      # the note: a line of the brief - what the figure is to make clear, and a look the person asked for
+SERIES = 8                       # the lines or groups one figure holds by name (2026-12-01: four dropped the fifth of five)
 COUNTS = {"rests_on": 4, "also_check": 2}                               # the design's counts (§2.2): what the Pathfinder writes a brief with
 ALWAYS = ("chance", "measurement error", "how the cases compared came to be chosen")      # checked in every briefed run on data
 VERDICTS = ("not met", "cannot tell", "met")                     # read in this order: "not met" holds "met"
@@ -68,8 +68,8 @@ def wording(value) -> str:
 
 def _figure(f) -> dict:
     """One figure in its known shape: its title - without one it is no figure - its kind where it is one of KINDS,
-    what is on each axis, the lines or groups it holds by name, and its note: how it is laid out and what it is to
-    make clear."""
+    what is on each axis, the lines or groups it holds by name, and its note: what it is to make clear, with a look
+    the person asked for - the rest of its look is the drawing step's."""
     if not isinstance(f, dict) or not _text(f.get("title")):
         return {}
     out = {"title": _text(f["title"])[:FIGURE_CHARS["title"]], **({"kind": f["kind"]} if isinstance(f.get("kind"), str) and f["kind"] in KINDS else {})}
@@ -398,7 +398,7 @@ def render(brief: dict, record: bool = False, data: bool = True) -> str:
     lines += ["Fixed before the run:"] + fixed if fixed else []
     lines += ["Figures agreed with the person:"] + [f"{k}. {line}" for k, line in enumerate(figure_lines(brief), 1)] if brief.get("figures") else []
     if brief.get("saved"):
-        lines.append("Saved analyses the person chose (earlier results: claims to test, not evidence):")
+        lines.append("Saved analyses the person chose to build on (reuse their method and settings; their numbers are history, not results of this run):")
         for k, passages in enumerate(analyses(brief["saved"]), 1):          # numbered as SHOW SAVED k opens them
             s = passages[0]
             ran_on = ", ".join(x for x in (s.get("data"), s.get("period"), "another person's data" if s.get("other") else "") if x)
