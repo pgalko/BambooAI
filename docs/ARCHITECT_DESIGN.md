@@ -68,10 +68,10 @@ in the product owner's hands; the page's own screens replace them as they are bu
 | 43 | The Analyst and the step that draws read the agreed figures in words, and the step draws them first, under their titles. Code holds the titles: a reply that leaves one out is asked again once, and the report says where one was not drawn (§2.19). |
 | 44 | A figure of the brief is shown as a draft before the run: a model writes one cell, it runs where no data is, and the Brief tab draws the plot. A shape that follows from a rule alone is computed; any other is drawn on made-up numbers, and marked so. In doubt, made up (2026-11-18, from the product owner's test of 0309; §2.20). |
 | 45 | The draft's cell is given no data, is screened before it runs and is stopped after a few seconds. A draft never fails the exchange: the reply stands, and the figure's window says that no draft could be drawn (§2.20). |
-| 46 | The step that draws is given the cell that drew the draft and draws the agreed figures as it did, from the run's own values. Beside the agreed figures it may add two of its own (§2.20). *Replaced by decision 60.* |
+| 46 | The step that draws is given the cell that drew the draft and draws the agreed figures as it did, from the run's own values. Beside the agreed figures it may add two of its own (§2.20). |
 | 47 | Where the brief builds on a saved analysis, its code is given to the model that writes the draft. What it drew is not shown: 0310 put the picture its favourite keeps under its line, and the product owner took it out after his live test (0311; §2.20). |
 | 48 | A row of the conversation that is in flight says what is being done: *SEARCHING MEMORY*, *DRAWING A DRAFT*. Done, it is named for what it is about: *MEMORY*, *FIGURES* (0311: *SAVED analyses* read as something saved, and *FIGURES* said nothing of what was happening; §2.20, §3.7). |
-| 49 | How the Architect described a figure - its kind, its axes, what else it must show, its note - is for the model that draws and for the Analyst. The page shows the figure's title and its draft (0311; §2.20). |
+| 49 | How the Architect described a figure - its kind, its axes, its note - is for the model that draws and for the Analyst. The page shows the figure's title and its draft (0311; §2.20). |
 | 50 | The Answer is what goes to other people, so it says nothing that only a reader of the brief can place. What the report says against the brief is shown at the foot of the run's Brief tab, under *How it turned out*, and not in the Answer or its export (0312, from the product owner's live test: the Answer "could be shared via PDF with third parties not familiar with the mechanic"; §2.21). *Did not fit* stays in the Answer: it reads as a finding. |
 | 51 | The question is written for the Analyst, who was not in the conversation. It says what is to be done and on what, in two or three sentences, and points to nothing the Analyst is not given: the question, the brief, the data, the analyses the question follows, and of the saved analyses those the brief builds on. How a figure is to look is the figure's to say (0313, from the product owner's live run: a question that pointed to an analysis of another day; §2.22). |
 | 52 | Before an analysis starts, its question is read by a model that is given what the Analyst will be given, and nothing else. The words it cannot place go back to the Architect, which words the question again; the coach sees it, and starts again. A read holds a start up once, and a read that cannot be made holds nothing up (0313; §2.22). |
@@ -82,7 +82,6 @@ in the product owner's hands; the page's own screens replace them as they are bu
 | 57 | The steps have a map: the Workflow map's own drawer and drawing, a box to a step - opened by a button beside the arrows until 0327, since then the *Pathfinding* level of the maps drawer (docs/BRANCH_DESIGN.md §5). The way to the step on screen is lit, the pointer on a box says what the step was, and a click goes to it. Branching ends with Start analysis: after it the map is read, the run keeps the way it started from, and so does memory (§2.25). |
 | 58 | The Architect's card of a step has a branch button, as a turn's card of an analysis has: a click goes to the step with no map opened, and what is said next goes on from there. The button of the step in use is lit, and brings the end of the way back (2026-11-21, the product owner: "it would be beneficial and close the loop"; §2.25). |
 | 59 | The Architect is the **Pathfinder** (2026-11-21, the product owner: it explores an idea with the person more than it draws up a plan; the level of the maps drawer that shows its steps is *Pathfinding*, and what it makes is still the brief). The name changes wherever a person or a model reads it: the switch, the cards, the messages, its instructions (`analyst/architect.md`), the `Pathfinder:` lines of a conversation, the run log and Usage, and the seat `{"agent": "Pathfinder"}` in `LLM_CONFIG`. What was written before is still read: a config that names the seat `Architect`; calls recorded as the Architect's, in Usage and behind a card's prompt button; memory's kept file is made again (format 6); a chain kept on the page says the new name when it comes on screen - the fold above its run and its cards, their prompt buttons, the chips of the lines it proposed (`architect.js` `renamed`). The names in the code - `architect.py`, `ArchitectUI`, `/architect/...`, `who: "architect"` on the record - stay. |
-| 60 | The Figures seat designs the figures. Of each agreed figure it is given the basics - its title, its kind (any, not only the seven), its axes, what it holds and what the person asked it to show (`must_show`) - and the rest of the figure is its own design. Nothing of the draft reaches it, nor the Pathfinder's note, and it runs at medium effort. A draft is a sketch for the person (2026-11-30, the product owner: a draft's styles came through to the analysis verbatim, and the final figure may be more complex. 0376 gave the step the draft's panels as the least it drew; his test found the figures still following their drafts: "Figures seat drives the final design"; §2.26). |
 
 ## 2. The Architect
 
@@ -874,10 +873,9 @@ makes is a version the coach can see and step back from.
 would look like. A sketch on the Brief tab shows it before anything runs.
 
 **A figure is a part of the brief** (decision 41). `figures`: three at most, each `{title, kind, x, y, z, series,
-must_show, note}` (`brief.normalise()`; `must_show` since 0376, §2.26). A figure is its title, which names one figure
-whatever its case. `kind` is one of `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap`, `line3d` - or, since
-0376, another in a word or two, as given; until then any other was dropped and the title kept. `series` is what the
-figure holds: up to four names. Every text is bounded; the note as a line of the brief is (0311: at
+note}` (`brief.normalise()`). A figure is its title, which names one figure whatever its case. `kind` is one of
+`line`, `scatter`, `bar`, `histogram`, `box`, `heatmap`, `line3d`; any other is dropped and the title kept. `series`
+is what the figure holds: up to four names. Every text is bounded; the note as a line of the brief is (0311: at
 240 characters a live note - the layout of two panels, then what they were to make clear - was cut in the middle
 of a word). There is no step to accept a figure: what the brief holds is what the Analyst gets (decision 37).
 
@@ -909,10 +907,10 @@ none is added by hand. The brief of a run keeps its figures, to hold against wha
 fixed, numbered, in words (`brief.figure_lines()`: the title, the kind, what is on each axis, what it holds, what
 it is to make clear). The contract of a run under a brief says that they are drawn after its report from what the
 kernel holds: compute what each one needs, and keep it in a variable. The step that draws had never seen the
-brief. It now reads the same lines under its question - *THE FIGURES AGREED WITH THE PERSON*, without the note
-since 0377 (§2.26) - to draw first, in that order, each as described and under its title, word for word; a figure
-of its own only where the report needs one the list does not have - two at most (0310; *three in all* had left the
-report none beside three agreed figures).
+brief. It now reads the same lines under its question - *THE FIGURES AGREED WITH THE PERSON* - to draw first, in
+that order, each as described and under its title, word for word; a figure of its own only where the report needs
+one the list does not have - two at most (0310; *three in all* had left the report none beside three agreed
+figures).
 
 Code holds the titles:
 
@@ -958,8 +956,7 @@ wrong; and the saved analysis' own figure and code went unused. The drawing libr
   numbers**, and marked. The cell is given no data, so the wait does not grow with the data.
 - Where the brief builds on a saved analysis, its code is given to the model that writes the cell. (0310 also
   showed what that analysis drew; 0311 took that out.)
-- The step that draws the figures of the analysis is given the draft's cell. (Since 0377 nothing of the draft: the
-  Figures seat designs the figures, §2.26.)
+- The step that draws the figures of the analysis is given the draft's cell.
 - Where there is no draft, the figure's place says so. (0310: the grey sketch of 0309; 0311: a grey window with
   one line.)
 
@@ -1041,16 +1038,15 @@ the draft above it and the reading's passages below, the product owner found the
 
 **The Architect.** It describes; it does not draw, and it does not see the draft. Its instructions: a draft is
 drawn right after the reply; say that it is being drawn, and nothing of how it looks; when the coach wants it
-another way, change the description - or the wording, where the change is to what is computed. A layout the
-person asks for is under `must_show` (0377; the `note` said it until then). What a draft came to is a line of
-CONVERSATION (`line()`):
+another way, change the description - or the wording, where the change is to what is computed. A figure's `note`
+also says how a figure of several panels is laid out. What a draft came to is a line of CONVERSATION (`line()`):
 *Draft of the figures: drawn - "…" (computed), "…" (on made-up numbers); not drawn - "…": why*.
 
-**The step that draws** (decision 46, replaced by decision 60). Until 0376 its prompt held, under the agreed figures,
-*THE DRAFT THE PERSON SAW*: the cell that drew them, a cell once, with the figures it drew and which of them stood
-on made-up numbers (`draft.agreed()`), and its instructions had it draw each as the draft drew it - the same
-traces, panels, axes, colours and names - from what the kernel holds. The product owner then found a draft's styles
-in the analysis verbatim. Since 0377 it is given each figure's basics in words and nothing of the draft (§2.26).
+**The step that draws** (decision 46). Under the agreed figures its prompt holds *THE DRAFT THE PERSON SAW*: the
+cell that drew them, a cell once, with the figures it drew and which of them stand on made-up numbers
+(`draft.agreed()`). Its instructions: draw each as the draft drew it - the same traces, panels, axes, colours and
+names - from what the kernel holds; no number comes from the draft, and where the draft prints `?` the figure
+prints the value.
 
 **The wait and the cost.** One short model call and a cell that takes a second or two. The coach reads the reply
 meanwhile. The draft's instructions are some 500 tokens; the Architect's are as long as before.
@@ -1062,8 +1058,7 @@ draws a figure plainly: lines, bars, boxes, the words across. `walk_draft`, on d
 is drawn - the row, the composer held, a grey window to each figure that shows and breathes, taken as the page
 first draws it (0311) -; the three drafts on the Brief tab; the record, the files and the route; the draft's
 prompt; another order, with nothing drawn again; the cross and the arrows; the analysis - the step that draws is
-given the figures' basics and nothing of their drafts (0377; until 0376 the cell) and is asked again for the figure
-it left out - and the Brief tab after the run. `walk_saved`:
+given the cell and is asked again for the figure it left out - and the Brief tab after the run. `walk_saved`:
 nothing of the analysis built on is drawn, and the page asks for no picture (0311). The gallery has
 `architect_draft` and `architect_drawing`: the reply with a grey window to each figure (0311; it was
 `architect_sketch`).
@@ -1411,47 +1406,6 @@ panes following; in the tutor's, a step back and another way from it - the Archi
 message's button, with not a word of the way left -, the map in the browser, the way that was left gone on from and
 come back from, and after the run the fold, the record and the steps set aside; (0325) the cards' buttons in a browser
 - where they stand, a click, the lit one and the way back.
-
-### 2.26 The Figures seat designs the figures — built (0376 and 0377, 2026-11-30)
-
-**Why.** The product owner, using the Pathfinder: a figure he accepted in its draft came out in the analysis in the
-draft's styles, verbatim. The step that draws was given the draft's cell and told to draw each figure as the draft
-drew it (decision 46). A draft is there to give the person an overview; the final figure may be more complex - a
-fitted curve, a gradient, layers, clusters. 0376 gave the step the agreed words and, read from each draft, its
-panels, as the least it drew. His test of it, on two questions whose figures follow from a rule: the figures still
-followed their drafts. The run log showed why. Such a draft is the figure itself, computed in full; the Pathfinder's
-note spelled out the look; the step was allowed a look of its own but never asked for one, and at a low effort took
-the shortest way; the panels read from the draft only restated the words. 0377 took the panels out, and gave the
-design to the Figures seat (decision 60).
-
-**The brief** (`brief.normalise()`, `figure_lines()`). A figure keeps any kind: one of the seven the engine knows by
-name, or another in a word or two, as given (40 characters at most; until 0376 any other was dropped). And
-`must_show`: what else the person wants it to have, a layout or a look they asked for too - a few words each, four
-at most, none twice (80 characters each). Its line says it after what the figure holds: *must show: a fitted curve
-per group*. The `note` says what the figure is to make clear (until 0377 also how it was laid out and was to look).
-
-**What the step that draws is given** (`Session._figures_prompt`). Each agreed figure's basics: its title, kind,
-axes, what it holds and what it must show (`figure_lines(note=False)`). Not the note, which is for the Analyst and the
-draft, and nothing of the draft: not its cell, its plot or its numbers. **Its instructions** (`FIGURES_SYSTEM`): draw
-each agreed figure first, under its title, as the kind of plot it names with what its line says; the rest of each
-figure is its own design - the person saw a quick draft, which it is not shown and need not resemble -, for the
-report's reader: the encodings, colours, line weights, layers, reference marks and annotations that make what the
-report found clearest. **The seat** runs at medium effort in the template's four levels and the sample; it was low.
-
-**The Pathfinder** (`architect.md`). The `kind` row adds *or another in a word or two*; the `must_show` row; the
-`note` row says what a figure is to make clear; the last rule says that the analysis draws each figure as its kind,
-with its axes, what it holds and what it must show, and that the rest of its design is its own. Its instructions are
-17,177 characters (the test's bound 17,500, from 17,000).
-
-**The draft** is as it was (`analyst/draft.md`): a sketch for the person, computed where a rule gives its shape. Its
-prompt still carries the cell before (*THE DRAFT BEFORE*), and the run's record keeps the cells that drew.
-
-**The stack.** The scripted Pathfinder's boxes must show every plot as a point beside its box. The walk reads that in
-every prompt that reads the figures in words, and the step that draws given the figures' basics - no note - and
-nothing of their drafts.
-
-**Not run against a live model.** Whether the seat, given the basics and asked to design, draws figures that go
-beyond their drafts is for the dev box.
 
 ## 3. Memory from saved analyses
 

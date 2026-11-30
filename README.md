@@ -275,9 +275,8 @@ through with you in the left pane, and the brief builds up on its own tab.
   Any line can be changed in place.
 - **Checks.** What the brief rests on is looked up in the data and marked *holds*, *does not hold* or *cannot be
   checked*. The Pathfinder may also propose up to two other explanations; you tick the ones to test.
-- **Figures.** Ask for a figure and a draft appears in the brief: a quick sketch of the plot and what it holds. A
-  draft drawn on made-up numbers is marked so. The final figure keeps the agreed type of plot and anything you asked
-  it to show; the Figures seat designs the rest.
+- **Figures.** Ask for a figure and a draft appears in the brief, so you see what you will get. A draft drawn on
+  made-up numbers is marked so.
 - **Going back.** Each message or change is a step. Go back to any step and continue from there: the conversation
   branches, and the path you left stays on the **Pathfinding map** (see [Branching](#branching)).
 - **Start analysis.** The question is first read without the conversation, as the Analyst will read it. If it
@@ -438,7 +437,7 @@ defined in the template):
 "performance_agent_configs": [
   {"agent": "Analyst",                   "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "xhigh",  "max_tokens": 32000, "temperature": 0}},
   {"agent": "Pathfinder",                "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "medium", "max_tokens": 16000, "temperature": 0}},
-  {"agent": "Figures",                   "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "medium", "max_tokens": 16000, "temperature": 0}},
+  {"agent": "Figures",                   "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
   {"agent": "Rewriter",                  "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
   {"agent": "Synthesis",                 "details": {"model": "claude-sonnet-5-5",                  "provider": "anthropic",   "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
   {"agent": "Reader",                    "details": {"model": "deepseek/deepseek-v4.1-flash-1017",  "provider": "openrouter",  "reasoning_effort": "low",    "max_tokens": 16000, "temperature": 0}},
@@ -478,7 +477,7 @@ both names are still read. `Dictation` may be left out too: a config without it 
 |---|---|
 | `Analyst` | Investigation, code execution and technical report. |
 | `Reviewer` | Periodic review in Adaptive mode. |
-| `Figures` | Designs the report's Plotly figures; falls back to `Analyst` if absent. |
+| `Figures` | Plotly figures after the report; falls back to `Analyst` if absent. |
 | `Rewriter` | The code trace's steps in plain words, at the end of each analysis; the plain-language report version, on request. |
 | `Synthesis` | A thread's synthesis: the marks suggested, the outline and the document; see [Synthesis](#synthesis). Falls back to `Rewriter` if absent. |
 | `Reader` | Targeted document and context reads (`READ`). |
@@ -497,8 +496,9 @@ a `provider` (OpenRouter), and it needs no `model_properties` entry, since a rec
 reports for it.
 
 For short code or JSON replies, a lower reasoning effort may leave more of `max_tokens` available for
-the actual answer. Give `Promoter` enough output tokens. BambooAI generates `config/<user>/LLM_CONFIG.json`
-for the chosen preset and rebuilds it when the template is newer.
+the actual answer. In particular, keep `Figures` at a low effort and give `Promoter` enough output
+tokens. BambooAI generates `config/<user>/LLM_CONFIG.json` for the chosen preset and rebuilds it when
+the template is newer.
 
 ### Web search
 

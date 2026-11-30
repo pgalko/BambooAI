@@ -1914,10 +1914,8 @@ def walk_draft(page, st, mod, wa, edition, user):
     want = mod.described("C", "A")
     line, boxes, target = (f["title"] for f in want)
     made = "The numbers are made up. The analysis puts in the real ones."
-    lines_of = lambda *figs, note=True: "".join(f'{k}. "{f["title"]}" - ' + "; ".join(["a line chart" if f["kind"] == "line" else "box plots", f'x: {f["x"]}', f'y: {f["y"]}',      # noqa: E731
-                                                                                        "holds: " + ", ".join(s["name"] for s in f["series"])]
-                                                                                       + ([f'must show: {", ".join(f["must_show"])}'] if f.get("must_show") else [])
-                                                                                       + ([f'to make clear: {f["note"]}'] if note else [])) + "\n" for k, f in enumerate(figs, 1))
+    lines_of = lambda *figs: "".join(f'{k}. "{f["title"]}" - {"a line chart" if f["kind"] == "line" else "box plots"}; x: {f["x"]}; y: {f["y"]}; holds: {", ".join(s["name"] for s in f["series"])}; '      # noqa: E731
+                                     f'to make clear: {f["note"]}\n' for k, f in enumerate(figs, 1))
     f0, rows0 = figures_on_screen(page), len(usage_rows(wa, edition, user))
     # what stands between the reply and its drafts: the first the page shows of the figures, taken as it is drawn
     page.evaluate("""() => { window.__drawing = null;
@@ -1989,7 +1987,7 @@ def walk_draft(page, st, mod, wa, edition, user):
     ran2 = thread_run(wa, user, tid, cid)
     rec2 = ran2.get("framing", {})
     v2 = (rec2.get("versions") or [{}])[-1]
-    check("the draft was written from the question as it stands and the figures in words - the kind, what is on each axis, what it holds, what else it must show, what it is to make clear - and nothing of the data. "
+    check("the draft was written from the question as it stands and the figures in words - the kind, what is on each axis, what it holds, what it is to make clear - and nothing of the data. "
           "Asked for the second figure first, the Pathfinder read the figures each under its number, and what the draft came to as a line of the conversation; its reply names the figures by "
           "number, the first two the other way round: the panels change places with their drafts - each under the key it had - the two that moved marked as changed. One more version of "
           "the Pathfinder's, and one call: nothing was drawn again",
@@ -2024,7 +2022,7 @@ def walk_draft(page, st, mod, wa, edition, user):
           and [(f["title"], f["drawn"]) for f in f4["figs"]] == [(boxes, True), (line, True), (target, True)] and b4["v"] == "3 of 4" and b4["start"] == "Start analysis from step 3"
           and [f["title"] for f in f5["figs"]] == [boxes, line], (f3, v3, b4["v"], b4["start"]))
 
-    # Start analysis: the Analyst reads the figures that stand, the step that draws reads their basics and nothing of their drafts
+    # Start analysis: the Analyst reads the figures that stand, the step that draws reads them and the cell that drew their draft
     page.evaluate("setMode('deep')")
     page.click('#content-brief [data-ar="start"]')
     wait_run_end(page, 1)
@@ -2037,19 +2035,20 @@ def walk_draft(page, st, mod, wa, edition, user):
         page.wait_for_timeout(200)
     steps = [(t["kind"], t.get("cell_no"), (t.get("stdout") or "").strip()[:120], [f.get("title") for f in t.get("figures", []) if isinstance(f, dict)]) for t in ran.get("turns", []) if t.get("step") == "figures"]
     lines = lines_of(want[1], want[0])
+    saw = (f'THE DRAFT THE PERSON SAW (it drew "{boxes}", "{line}" - on made-up numbers: "{boxes}", "{line}"):\n```python\n' + mod.draft_cell([line, boxes, target]) + "\n```\n")
     answer = page.inner_text("#content-answer")
     page.click("#tab-brief")
     drawn(2)
     f6, b6 = figures_on_screen(page), brief_on_screen(page)
-    check("Start analysis under a brief with figures: the Analyst reads the two that stand in its BRIEF block, numbered, in words - what the boxes must show among them -; the one taken out "
-          "is not in its prompt, nor anything of the drafts. The step that draws reads their basics under its question - the kind, the axes, what each holds and must show, not the note - to "
-          "draw first and under their titles, and nothing of their drafts (0377). Its first reply left the second figure out: nothing ran, the attempt is on the record with what was left out, and it was asked again with that title; "
+    check("Start analysis under a brief with figures: the Analyst reads the two that stand in its BRIEF block, numbered, in words - the one taken out is not in its prompt, nor the draft's "
+          "cell. The step that draws reads the same lines under its question, to draw first and under their titles, and under them the cell that drew their draft, with the word that both "
+          "stand on made-up numbers. Its first reply left the second figure out: nothing ran, the attempt is on the record with what was left out, and it was asked again with that title; "
           "its next cell drew both from the data, each under its agreed title. The report's Figures part holds the two, with no line about a figure not drawn. The Brief tab, read after "
           "the run, still shows the two drafts - with no cross - and the run keeps the cell that drew them",
-          ("\nFigures agreed with the person:\n" + lines) in prompt and target not in prompt and "; must show: every plot as a point beside its box; " in lines
+          ("\nFigures agreed with the person:\n" + lines) in prompt and target not in prompt and "THE DRAFT THE PERSON SAW" not in prompt
           and len(drew) == 2 and drew[0].startswith(f"QUESTION:\n{mod.FIGURES_QUESTION}\n\nTHE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):\n"
-                                                    f"{lines_of(want[1], want[0], note=False)}\nTHE REPORT, AS WRITTEN:\n")
-          and "YOUR LAST REPLY LEFT OUT" not in drew[0] and "# A draft of the figures" not in drew[0]
+                                                    f"{lines}\n{saw}\nTHE REPORT, AS WRITTEN:\n")
+          and "YOUR LAST REPLY LEFT OUT" not in drew[0] and drew[0].count("THE DRAFT THE PERSON SAW") == 1
           and f'YOUR LAST REPLY LEFT OUT a figure agreed with the person (attempt 1 of 4): "{line}". Nothing was run.' in drew[1]
           and [s[0] for s in steps] == ["error", "cell"] and steps[0][2] == f'the reply left out a figure agreed with the person: "{line}"' and steps[1][1] is not None and steps[1][3] == [boxes, line]
           and ran.get("status") == "answered" and [f["title"] for f in ran.get("brief", {}).get("figures", [])] == [boxes, line] and ran.get("drafts") == ran1.get("drafts")

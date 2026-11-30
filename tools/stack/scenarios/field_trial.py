@@ -140,13 +140,12 @@ def make_dataset(path, seed=20260909):
 
 def described(first, second):
     """The figures the scripted Pathfinder describes for a question about two regimes: the yield of each by season
-    and the plot yields of each - both for the data to give; the boxes must show every plot (0376) - and the target,
-    which follows from its rule."""
+    and the plot yields of each - both for the data to give - and the target, which follows from its rule."""
     pair = [{"name": f"regime {first}"}, {"name": f"regime {second}"}]
     return [{"title": f"Yield by season, regime {first} and regime {second}", "kind": "line", "x": "season", "y": "yield, t/ha", "series": pair,
              "note": "Whether the gap holds from season to season."},
             {"title": f"Plot yields in regime {first} and regime {second}", "kind": "box", "x": "regime", "y": "yield, t/ha", "series": pair,
-             "must_show": ["every plot as a point beside its box"], "note": "How much the plots of one regime differ among themselves."},
+             "note": "How much the plots of one regime differ among themselves."},
             {"title": "The target: 5 percent more each season", "kind": "line", "x": "season", "y": "yield, t/ha", "series": [{"name": TARGET}],
              "note": "What a rise of 5 percent a season from 4.0 t/ha comes to."}]
 
@@ -787,15 +786,15 @@ class Scenario:
         estimate the cells left) - a matplotlib figure and a Plotly one, as the executor captures both; a caption for
         each. The follow-ups need none: a number answers, or the earlier chain's figure is cited.
 
-        Where the prompt lists the figures agreed with the person (docs/ARCHITECT_DESIGN.md §2.19), each is drawn from
-        the data under its title, word for word. With two or more agreed, the first reply leaves the last one out: the
-        step is asked again, and then draws them all."""
+        Where the prompt lists the figures agreed with the person (docs/ARCHITECT_DESIGN.md §2.19), each is drawn
+        from the data under its title, word for word - whatever cell drew its draft. With two or more agreed, the
+        first reply leaves the last one out: the step is asked again, and then draws them all."""
         agreed = re.search(r"^THE FIGURES AGREED WITH THE PERSON[^\n]*\n((?:\d+\. .*\n)+)", user, re.M)
         if agreed:
             titles = re.findall(r'^\d+\. "(.*?)"(?: - .*)?$', agreed.group(1), re.M)
             draw = titles if len(titles) < 2 or "YOUR LAST REPLY LEFT OUT" in user else titles[:-1]
             return "```python\n" + agreed_cell(draw) + "\n```\n" + "\n".join(f"CAPTION: {t[:1].lower() + t[1:]}" for t in draw)
-        m = re.search(r"QUESTION:\n(.*?)\n\n(?:HINT FROM THE PERSON|THE FIGURES AGREED|THE REPORT)", user, re.S)
+        m = re.search(r"QUESTION:\n(.*?)\n\n(?:HINT FROM THE PERSON|THE FIGURES AGREED|THE DRAFT THE PERSON SAW|THE REPORT)", user, re.S)
         q = (m.group(1) if m else "").strip()
         if q != QUESTIONS[0]:
             return "NONE"

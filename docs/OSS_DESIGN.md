@@ -316,7 +316,8 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-11-30: after 2.9.5, not yet released (patches 0370-0377; executor image v79 stands).** Dictation: the
+- **Status 2026-11-30: after 2.9.5, not yet released (patches 0370-0378, of which 0378 takes 0376 and 0377 back;
+  executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
   Dictation seat's speech model - OpenAI's GPT Transcribe on OpenRouter as shipped, and where a configuration has no
   such seat - and put into the box as spoken, after anything typed; nothing is sent until the person sends it. A take
@@ -333,10 +334,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   `web_app/static/js/synthesis.js`; docs/SYNTHESIS_DESIGN.md); its plots are pictures drawn at the size they were made
   for and shrunk as a whole, a click opening one full size, and a plot is left out from the outline's appendix as
   from Pick. A chain's box clicked on the Workflow map is the chain whose Pathfinding and Analysis maps the maps
-  drawer shows; Go to chain brings it on screen and shuts the drawer (`maps.js`). A figure agreed with the Pathfinder
-  keeps its kind - any kind - and what the person asked it to show; the draft is a sketch for the person, and the
-  Figures seat, at medium effort, designs the rest (`analyst/brief.py`, `analyst/session.py`). No image change, no
-  migration.
+  drawer shows; Go to chain brings it on screen and shuts the drawer (`maps.js`). No image change, no migration.
 - **Status 2026-11-28: 2.9.5 (patches 0361-0369; executor image v79 stands).** Asking about a
   selection: text selected in the content pane gets a small bar - Ask, Copy - that takes no focus, so the selection
   stays and copies as on any page. Ask puts it on the query box as a quote, and the question typed there is answered

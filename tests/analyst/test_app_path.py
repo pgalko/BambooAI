@@ -3022,13 +3022,14 @@ try:
     _dprompts = [u for a, u in state["calls"][_nf:] if "THE REPORT, AS WRITTEN:" in u and u.startswith("QUESTION:")]
     _frun = BAMBOO.notebook.runs[str(_cf)]
     _lines2 = '1. "Hours of each arm" - bars; x: arm; y: hours; holds: A, B; to make clear: Which arm works more.\n'
-    check("Start analysis under a brief with figures (0309, 0377): the Analyst reads the figure that stands in its BRIEF block, and the step that draws reads its basics under its question - "
-          "its kind, axes and what it holds, not its note - to draw first and under its title, and nothing of its draft; the figures taken out are in neither. The run keeps "
+    check("Start analysis under a brief with figures (0309, 0310): the Analyst reads the figure that stands in its BRIEF block, and the step that draws reads the same line under its question, to "
+          "draw first and under its title - and under it the cell that drew the figure's draft, with the word that its numbers were made up; the figures taken out are in neither. The run keeps "
           "the brief, its framing and the draft's cells, and the report holds the figure and no line about a missing one",
           ("\nFigures agreed with the person:\n" + _lines2) in _aprompt and len(_dprompts) == 1
           and _dprompts[0].startswith("QUESTION:\nChart the hours of each arm, in all.\n\nTHE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):\n"
-                                      + '1. "Hours of each arm" - bars; x: arm; y: hours; holds: A, B\n\nTHE REPORT, AS WRITTEN:\n')
-          and all("Hours by month" not in u and "The rule given" not in u for u in (_aprompt, _dprompts[0])) and _cell_f not in _dprompts[0]
+                                      + _lines2 + '\nTHE DRAFT THE PERSON SAW (it drew "Hours of each arm" - on made-up numbers: "Hours of each arm"):\n```python\n' + _cell_f + "\n```\n\nTHE REPORT, AS WRITTEN:\n")
+          and all("Hours by month" not in u.split("THE DRAFT THE PERSON SAW")[0] and "The rule given" not in u.split("THE DRAFT THE PERSON SAW")[0] for u in (_aprompt, _dprompts[0]))
+          and "THE DRAFT THE PERSON SAW" not in _aprompt
           and _frun.status == "answered" and [f["title"] for f in _frun.brief["figures"]] == ["Hours of each arm"] and [d["keys"] for d in _frun.drafts] == [_kf, _kh]
           and _frun.framing["drafts"] == _fh2["drafts"]
           and "## Figures\n\n- [fig 2] the hours of each arm" in _frun.report and "not drawn" not in _frun.report, (_aprompt[:700], [u[:900] for u in _dprompts], _frun.report[-300:]))

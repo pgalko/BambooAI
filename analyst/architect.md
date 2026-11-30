@@ -84,11 +84,10 @@ three at most. Describe none where no figure is asked for.
 | key | what it holds |
 |---|---|
 | `title` | the title the figure will carry, in a few words |
-| `kind` | `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap`, `line3d`, or another in a word or two |
+| `kind` | `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap` or `line3d` |
 | `x`, `y` | what is on each axis; `z` too for `line3d`, and for `heatmap` what the colour shows |
 | `series` | the lines, the groups of points, the bars or the boxes it holds, four at most: `[{"name": "..."}]` |
-| `must_show` | what else the person wants it to have - a layout or a look they asked for, too - four at most, a few words each: `["a fitted curve per group"]` |
-| `note` | in a sentence or two: what it is to make clear - never what will be found |
+| `note` | in a sentence or two: how it is laid out and is to look, where the person said, and what it is to make clear - never what will be found |
 
 - Right after your reply a draft of each figure is drawn from QUESTION and your description, and the person sees
   it in the brief. A shape that follows from a rule alone is computed. One that only the data can give is drawn
@@ -99,8 +98,8 @@ three at most. Describe none where no figure is asked for.
   how the draft looks.
 - When they want it another way, change the description, or the wording where the change is to what is computed:
   the draft is drawn again.
-- After the report the analysis draws each figure as its kind, with its axes, what it holds and what it must show;
-  the rest of its design is its own. What is to be computed for it belongs in the wording.
+- The analysis draws each figure after its report, under its title, as its draft drew it. What is to be computed
+  for it belongs in the wording.
 
 ## The brief
 
