@@ -349,25 +349,48 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('the map\'s box opens the document; a chain cited there, clicked: the dialog and the drawer shut, and that chain comes on screen', onDoc === 'doc' && same(went, [['shut'], ['chain', '102']])
     && $('#synthesisModal').style.display === 'none', [onDoc, went]);
 
-  // ---- the library: the card's button, and the document read from it
+  // ---- the library: the card's button, which opens the synthesis on its workflow
   const card = doc.createElement('div'); card.setAttribute('data-chain-id', '101'); card.innerHTML = '<div class="workflow-card-footer"><button class="workflow-card-routine"></button><button class="workflow-card-delete"></button></div>';
   const bare = doc.createElement('div'); bare.innerHTML = card.innerHTML;
   S.dressCard(card, { thread_id: 't1', synthesis: { when: 1795950000, title: 'B ahead of A; C level' } }); S.dressCard(card, { thread_id: 't1', synthesis: { when: 1 } }); S.dressCard(bare, { thread_id: 't2', synthesis: null });
   check('Saved workflows: a thread\'s card has a Synthesis button beside Routine where the thread has one - once -, with the title as its hover; a thread without one has none',
     same(card.querySelector('.workflow-card-footer').elements.map(e => e.className), ['workflow-card-routine', 'workflow-card-synthesis', 'workflow-card-delete'])
     && card.querySelector('.workflow-card-synthesis').title === 'B ahead of A; C level' && text(card.querySelector('.workflow-card-synthesis')) === 'Synthesis' && !bare.querySelector('.workflow-card-synthesis'), card.innerHTML);
-  answers['/synthesis/t1'] = { json: { synthesis: { picks: PICKS, document: DOC } } }; calls.length = 0; went.length = 0;
+  answers['/synthesis/t1'] = { json: { synthesis: { picks: PICKS, document: DOC } } }; calls.length = 0; went.length = 0; delete S.records.t1;
+  S.state.chains = MAT.slice(); S.state.picks = null;      // what another opening left behind, and what a page that wrote nothing holds: neither is this opening's
   card.querySelector('.workflow-card-synthesis').dispatch('click');
   await tick();
-  check('its button opens the document to read, the thread not loaded: no steps, its two ways out - Open the workflow and PDF -, nothing to change',
-    same(calls.map(c => c[0]), ['/synthesis/t1', '/synthesis/t1/figures']) && S.state.mode === 'read' && !$('#synthesisModal .sy-steps') && !$('#synthesisModal [data-act="change"]')
-    && same($$('#synthesisModal .sy-out button').map(text), ['Open the workflow', 'PDF']) && text($('#synthesisModal .sy-head .sub')) === 'saved workflow · 4 chains' && went.length === 0, calls);
-  click($('#synthesisModal .sy-cite[data-n="4"]'));
-  check('... a chain cited there opens the workflow at that chain - the library shut -, and Open the workflow at the card\'s chain',
-    same(went, [['library shut'], ['thread', 't1', '104']]), went);
-  went.length = 0; card.querySelector('.workflow-card-synthesis').dispatch('click'); await tick();
-  click($('#synthesisModal [data-act="workflow"]'));
-  check('... Open the workflow opens it at the card\'s chain', same(went, [['library shut'], ['thread', 't1', '101']]), went);
+  const fromLibrary = { calls: calls.map(c => c[0]), went: went.slice(), step: S.state.step, steps: !!$('#synthesisModal .sy-steps'), bar: bar(), sub: text($('#synthesisModal .sy-head .sub')),
+                        reader: $$('#synthesisModal .sy-out, #synthesisModal [data-act="workflow"]').length, chains: S.state.chains.length };
+  check('its button brings the workflow on screen and opens the dialog on it - the one the map opens, with every control (0385: it was a reader of its own - no steps, no Change, no Save, and '
+    + 'Open the workflow in their place, which the card itself does): the synthesis is asked for, the library shuts, the thread is loaded at the card\'s chain, and the document stands with its '
+    + 'steps and its bar; the chains and the marks of another opening are gone',
+    same(fromLibrary, { calls: ['/synthesis/t1', '/synthesis/t1/figures'], went: [['library shut'], ['thread', 't1', '101']], step: 'doc', steps: true, bar: ['Change', 'PDF', 'Saved'],
+                        sub: 'this thread · 4 chains', reader: 0, chains: 0 }) && !('read' in S) && !('mode' in S.state), fromLibrary);
+  calls.length = 0;
+  let threw = '';
+  try { click($('#synthesisModal [data-act="change"]')); } catch (e) { threw = String(e); }
+  await tick();
+  check('Change on a document this page did not write (0385; the first live case: Pick was drawn from marks no opening had set, the drawing failed, and the page was held for good): the marks '
+    + 'are asked for as they are kept - no suggestion is made again - and Pick stands with them; nothing is held',
+    threw === '' && same(calls.map(c => [c[0], c[1].again]), [['/synthesis/pick', false]]) && S.state.step === 'pick' && rows().length === 4 && S.state.busy === '', [threw, calls, S.state.step]);
+  const fetchWas = window.authService.fetch;
+  window.authService.fetch = () => { throw new Error('no way out'); };
+  let broke = '';
+  try { click($('#synthesisModal [data-act="suggest"]')); } catch (e) { broke = e.message; }
+  window.authService.fetch = fetchWas;
+  check('a step that cannot start gives its hold back (0385): the dialog\'s other steps and the page\'s analyses are not held', broke === 'no way out' && S.state.busy === '' && S.holds() === false,
+    [broke, S.state.busy]);
+  click($('#synthesisModal [data-act="close"]'));
+  calls.length = 0; went.length = 0; toasts.length = 0; queryRunning = true;
+  card.querySelector('.workflow-card-synthesis').dispatch('click'); await tick();
+  queryRunning = false;
+  const heldOut = { calls: calls.length, went: went.length, said: toasts.slice() };
+  answers['/synthesis/t1'] = { json: { synthesis: { picks: PICKS } } };
+  card.querySelector('.workflow-card-synthesis').dispatch('click'); await tick();
+  check('... not while an analysis runs: the page says why, and nothing is asked or loaded. Where the thread\'s synthesis is no more, the page says that nothing came back, and loads nothing',
+    same(heldOut, { calls: 0, went: 0, said: ['An analysis is running. Wait for it to end, or stop it.'] }) && same(calls.map(c => c[0]), ['/synthesis/t1']) && went.length === 0
+    && toasts[toasts.length - 1] === 'Nothing came back.' && $('#synthesisModal').style.display === 'none', [heldOut, calls, toasts]);
 
   // ---- nothing beside an analysis or another call; what fails is said
   calls.length = 0; toasts.length = 0; queryRunning = true; delete S.records.t1;

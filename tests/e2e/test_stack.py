@@ -221,7 +221,7 @@ def synthesis_on_screen(page):
                  appendix: all('.sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.dataset.id),
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
                                                      figures: all('.sy-doc figure').map(f => [t(f.querySelector('figcaption')), (i => !!(i && i.complete && i.naturalWidth > 0))(f.querySelector('.pl img'))]),
-                                                     numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-out button, .sy-docbar .ui-btn').map(t) } : null,
+                                                     numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-docbar .ui-btn').map(t) } : null,
                  working: t(m.querySelector('.sy-working')), error: t(m.querySelector('.sy-error')), steps: !!m.querySelector('.sy-steps') }; }""")
 
 
@@ -230,7 +230,7 @@ def walk_synthesis(page, mod, wa, edition, user):
     Synthesis, opens Pick with the marks a call suggested (0375); Next makes the outline; a section renamed, Write writes it a section at a time and the document is shown - and nothing is
     saved by it (0382): Save, in the document's bar, saves the thread whole with it, and the bar, the map's box and the top bar's pill read Saved from then. Back on the map the synthesis is
     a box over the chains, centred, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved
-    workflows the thread's card has a Synthesis button that opens the document to read. Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
+    workflows the thread's card has a Synthesis button that opens it on its workflow, in the same dialog (0385). Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
     chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). Returns the thread; the map is left open on the chain that was on screen."""
     tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
     rows0, month0 = len(usage_rows(wa, edition, user)), month_queries(page)
@@ -362,14 +362,24 @@ def walk_synthesis(page, mod, wa, edition, user):
     check("a chain cited in the document, clicked: the dialog and the drawer shut, and that chain is on screen", cited[:2] == ["none", "none"], cited)
     page.evaluate("WorkflowModal.open()")
     page.wait_for_selector(f"#workflowManagerModal .workflow-card[data-thread-id='{tid}'] .workflow-card-synthesis", timeout=20000)
+    page.evaluate("() => { SynthesisUI.state.picks = null; SynthesisUI.state.chains = []; }")      # as a page that has only just been loaded holds them: no opening has set any
     page.click(f"#workflowManagerModal .workflow-card[data-thread-id='{tid}'] .workflow-card-synthesis")
     page.wait_for_function("() => { const m = document.getElementById('synthesisModal'); return m && getComputedStyle(m).display !== 'none' && m.querySelector('.sy-doc'); }", timeout=20000)
-    read = synthesis_on_screen(page)
+    from_card = synthesis_on_screen(page)
+    library = page.evaluate("() => getComputedStyle(document.getElementById('workflowManagerModal')).display")
+    page.click('#synthesisModal [data-act="change"]')      # on a page that has only just loaded the thread: the first live case held the page for good here
+    page.wait_for_function("() => document.querySelectorAll('#synthesisModal .sy-chain').length > 0 && !document.querySelector('#synthesisModal .sy-working')", timeout=20000)
+    changed, held = synthesis_on_screen(page), page.evaluate("() => SynthesisUI.state.busy")
     page.keyboard.press("Escape")
-    page.evaluate("WorkflowModal.close()")
-    check("Saved workflows: the thread's card has a Synthesis button beside Routine; it opens the document to read - no steps, its two ways out: Open the workflow and PDF",
-          read["step"] == "doc" and not read["steps"] and read["doc"]["ways"] == ["Open the workflow", "PDF"] and read["doc"]["h1"] == mod.SYNTHESIS_TITLE
-          and read["sub"] == "saved workflow · 4 chains", read)
+    page.evaluate("(c) => navigateToChainId(c)", on)
+    page.wait_for_function("(c) => String(currentData.chain_id) === c", arg=on, timeout=20000)
+    check("Saved workflows: the thread's card has a Synthesis button beside Routine; it brings the workflow on screen and opens the dialog on it - the one the map opens (0385: it was a "
+          "reader of its own, with Open the workflow and PDF as its ways out): the library shuts, and the document stands with its steps and its bar - Change, PDF, Saved. Change, on a "
+          "page that has only just loaded the thread, goes to Pick with the marks as they are kept, and nothing is held",
+          from_card["step"] == "doc" and from_card["steps"] and from_card["doc"]["ways"] == ["Change", "PDF", "Saved"] and from_card["doc"]["h1"] == mod.SYNTHESIS_TITLE
+          and from_card["sub"] == "this thread · 4 chains" and library == "none"
+          and changed["step"] == "pick" and [r[2] for r in changed["rows"]] == [{"key": "Key", "supporting": "Supporting", "out": "Leave out"}[m] for m in marks] and held == "",
+          (from_card, library, changed["step"], changed["rows"], held))
     # a chain's box clicked on the Workflow map (0375): one that answered, not on screen
     k = next(i + 1 for i, r in enumerate(runs) if r.get("status") == "answered" and ids[i] != on)
     open_maps(page, "workflow")

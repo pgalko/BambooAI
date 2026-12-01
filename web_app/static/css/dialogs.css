@@ -1314,7 +1314,6 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-head .sp, #synthesisModal .sy-docbar .sp { flex: 1; }
 #synthesisModal .sy-head .x { width: 26px; height: 26px; border: none; border-radius: var(--r-2); background: none; color: var(--text-tertiary); font-size: 18px; line-height: 1; cursor: pointer; }
 #synthesisModal .sy-head .x:hover { background: var(--bg-tertiary); color: var(--text-primary); }
-#synthesisModal .sy-out { display: flex; gap: 8px; }
 #synthesisModal .sy-steps { display: flex; gap: 4px; }
 #synthesisModal .sy-steps > span { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: var(--r-2); font-size: var(--fs-meta); color: var(--text-tertiary); }
 #synthesisModal .sy-steps > span i { display: inline-grid; place-items: center; width: 17px; height: 17px; border: 1px solid var(--border-tertiary); border-radius: 50%; font-style: normal; font-size: 10.5px; }

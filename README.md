@@ -353,7 +353,7 @@ nothing. No plot is drawn again.
 
 The document cites its chains (a click opens one), lists the numbers you kept, shows the plots you chose - a click
 opens one full size - and exports to PDF. **Save**, beside PDF, saves the thread with it; the thread's card in
-**Saved workflows** then has a **Synthesis** button that opens the document to read. A synthesis you do not save
+**Saved workflows** then has a **Synthesis** button that opens it, on its workflow. A synthesis you do not save
 stays with its thread, and goes with it. A thread has one synthesis; writing again replaces it, after asking. On the
 hosted service a synthesis counts as one query. See
 [`docs/SYNTHESIS_DESIGN.md`](docs/SYNTHESIS_DESIGN.md).

@@ -11,9 +11,10 @@
 // The dialog is opened from the Workflow map (workflowGraph.js, head()): until a synthesis is written, from the bar at
 // the top of the map - Create Synthesis -; then from its box over the chains, which lights the chains it is written
 // from under the pointer (0375: one box, dashed until written, did both). In Saved workflows, the card of a thread
-// with a synthesis has a Synthesis button: the document opens to read, the thread not loaded (read()).
+// with a synthesis has a Synthesis button: the workflow is brought on screen and the dialog opens on it - the one
+// dialog, with every control (0385: until then a reader of its own; fromCard()).
 //
-// window.SynthesisUI = { head, open, read, holds, dressCard, build, lines, WORDS, state, records } - the dialog is made on
+// window.SynthesisUI = { head, open, holds, dressCard, build, lines, WORDS, state, records } - the dialog is made on
 // first use; the ways in - the map's bar and box, the card's button - carry their own handlers
 
 (function () {
@@ -21,7 +22,7 @@
 
     const WORDS = {
         title: 'Synthesis', steps: ['Pick', 'Outline', 'Document'],
-        sub: n => 'this thread · ' + n + (n === 1 ? ' chain' : ' chains'), saved: 'saved workflow',
+        sub: n => 'this thread · ' + n + (n === 1 ? ' chain' : ' chains'),
         marks: { key: 'Key', supporting: 'Supporting', out: 'Leave out' },
         mainLine: 'Main line', fromStart: 'Also from the start', fromChain: n => 'From chain ' + n,
         span: ns => ns.length === 1 ? 'chain ' + ns[0] : (ns[ns.length - 1] - ns[0] === ns.length - 1 ? 'chains ' + ns[0] + '–' + ns[ns.length - 1] : ns.length + ' chains'),
@@ -45,7 +46,7 @@
         appendix: 'Appendix: supporting plots', contents: 'Contents', openingToc: 'Opening',
         by: (k, s, n, when) => 'Synthesis of ' + (k + s) + ' of the thread\'s ' + n + ' chains: ' + k + ' key, ' + s + ' supporting · written ' + when,
         since: n => n + (n === 1 ? ' chain was' : ' chains were') + ' added since this was written.', change: 'Change', pdf: 'PDF',
-        workflow: 'Open the workflow', flag: 'Not among the numbers you kept.', figure: k => 'Figure ' + k + '.',
+        flag: 'Not among the numbers you kept.', figure: k => 'Figure ' + k + '.',
         busy: 'An analysis is running. Wait for it to end, or stop it.', wait: 'The synthesis is being made. Wait for it.',
         none: 'Nothing came back', unreachable: 'the server could not be reached', gone: 'This chain is not in the thread on the page.',
         box: { written: (n, on) => WORDS.count(n, 'chain') + ' · ' + on, open: 'Open',
@@ -58,8 +59,8 @@
     const BOOKMARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
     const MARKS = ['key', 'supporting', 'out'];
 
-    const st = { open: false, mode: 'work', thread: null, step: 'pick', chains: [], picks: null, why: {}, outline: null, record: null, figures: {},
-                 opened: {}, folded: {}, busy: '', progress: null, confirm: false, reading: null, saving: false };
+    const st = { open: false, thread: null, step: 'pick', chains: [], picks: null, why: {}, outline: null, record: null, figures: {},
+                 opened: {}, folded: {}, busy: '', progress: null, confirm: false, saving: false };
     const records = {};            // of each thread the page has asked about: {record} as the server keeps it, or {asking: true}
     let modal = null, opener = null;
 
@@ -140,13 +141,12 @@
                 (m === on ? ' class="on ' + m + '"' : '') + '>' + WORDS.marks[m] + '</span>').join('') + '</span>';
         },
         head(sub) {
-            const steps = st.mode === 'read' ? '' : '<span class="sy-steps">' + WORDS.steps.map((w, i) => {
+            const steps = '<span class="sy-steps">' + WORDS.steps.map((w, i) => {
                 const k = ['pick', 'outline', 'doc'][i], on = st.step === k, off = k === 'doc' && !(st.record && st.record.document);
                 return '<span class="' + (on ? 'on' : (off ? 'off' : '')) + '"><i>' + (i + 1) + '</i>' + w + '</span>';
             }).join('') + '</span>';
-            const out = st.mode === 'read' ? '<span class="sy-out"><button class="ui-btn sm" data-act="workflow">' + WORDS.workflow + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button></span>' : '';
             return '<div class="sy-head"><div class="l"><span class="title">' + WORDS.title + '</span><span class="sub">' + esc(sub) + '</span></div>' + steps +
-                '<span class="sp"></span>' + out + '<button class="x" data-act="close" aria-label="Close">×</button></div>';
+                '<span class="sp"></span><button class="x" data-act="close" aria-label="Close">×</button></div>';
         },
         // a plot's caption whole under the pointer, where the card or the chip shows only its first lines
         whole(caption) { return caption ? ' title="' + esc(caption) + '"' : ''; },
@@ -256,14 +256,14 @@
         // what the document says of itself under its title: how many chains, which kind, when
         by(doc) { return WORDS.by(doc.kept.key.length, doc.kept.supporting.length, doc.chains, day(doc.when)); },
         doc() {
-            const doc = st.record.document, more = st.mode === 'read' ? 0 : Math.max(0, listing().length - doc.chains);
+            const doc = st.record.document, more = Math.max(0, listing().length - doc.chains);
             const toc = '<div class="sy-toc"><div class="ui-side-label">' + WORDS.contents + '</div><a data-act="toc" data-to="sy-top">' + WORDS.openingToc + '</a>' +
                 (doc.numbers.length ? '<a data-act="toc" data-to="sy-numbers">' + WORDS.keyNumbers + '</a>' : '') + doc.sections.map((s, k) => '<a data-act="toc" data-to="sy-s' + k + '">' + (k + 1) + '. ' + esc(s.heading) + '</a>').join('') +
                 '<a data-act="toc" data-to="sy-limits">' + WORDS.limitsHead + '</a>' + (doc.appendix.length ? '<a data-act="toc" data-to="sy-appendix">' + WORDS.appendix + '</a>' : '') + '</div>';
             // Save, after Change and PDF (0382): a bookmark that reads Save - the thread, with its synthesis -, Saving… while it is stored, and Saved, which is no button, once it is
             const keep = kept(doc) ? '<span class="ui-btn sm sy-keep saved" title="' + esc(WORDS.keep.kept) + '">' + BOOKMARK + WORDS.keep.saved + '</span>'
                 : '<button class="ui-btn sm sy-keep" data-act="save" title="' + esc(WORDS.keep.tip) + '"' + (st.saving ? ' disabled' : '') + '>' + BOOKMARK + (st.saving ? WORDS.keep.saving : WORDS.keep.save) + '</button>';
-            const bar = st.mode === 'read' ? '' : '<div class="sy-docbar">' + (more ? '<span class="new"><i></i>' + esc(WORDS.since(more)) + '</span>' : '') + '<span class="sp"></span>' +
+            const bar = '<div class="sy-docbar">' + (more ? '<span class="new"><i></i>' + esc(WORDS.since(more)) + '</span>' : '') + '<span class="sp"></span>' +
                 '<button class="ui-btn sm" data-act="change">' + WORDS.change + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button>' + keep + '</div>';
             return '<div class="sy-body doc">' + toc + '<div class="sy-docwrap" id="sy-top">' + bar + '<article class="sy-doc"><h1>' + esc(doc.title) + '</h1><p class="sy-by">' +
                 esc(build.by(doc)) + '</p>' + build.article(doc, false) + '</article></div></div>';
@@ -306,7 +306,7 @@
     function draw() {
         const m = ensureModal();
         if (!st.open) return;
-        const sub = st.mode === 'read' ? WORDS.saved + ' · ' + WORDS.count(st.record.document.chains, 'chain') : WORDS.sub(items().filter(ended).length);
+        const sub = WORDS.sub(items().filter(ended).length);
         const body = st.step === 'doc' ? build.doc() : (st.step === 'outline' ? build.outline() : build.pick());
         const scrolled = Array.from(m.querySelectorAll('.sy-list, .sy-outline, .sy-docwrap, .sy-side')).map(el => [el.className, el.scrollTop]);
         m.innerHTML = '<div class="sy-dlg" data-step="' + st.step + '">' + build.head(sub) + body + '</div>';
@@ -363,7 +363,7 @@
         if (x && typeof x.focus === 'function') x.focus();
     }
     function close() {
-        st.open = false; st.confirm = false; st.reading = null;
+        st.open = false; st.confirm = false;
         if (modal) modal.style.display = 'none';
         if (opener && typeof opener.focus === 'function') { try { opener.focus(); } catch (e) { /* gone */ } }
         opener = null;
@@ -377,10 +377,14 @@
         if (running()) { say(WORDS.busy); return true; }
         return ['NextQuestionsUI', 'ExplainUI', 'SimplifyUI'].some(k => window[k] && window[k].holds());
     }
+    // A step asked of the server. While it is made the dialog holds its other steps, and the page every analysis
+    // (holds()): so the hold is given back where the step does not start - held on, it would keep the page from
+    // every analysis until it was loaded again (0385)
     function call(url, body, busy, take) {
-        let out = {};
-        st.busy = busy; st.error = ''; st.progress = null; draw();
-        return post(url, body).then(r => window.ArchitectUI.readStream(r, d => {
+        let out = {}, sent;
+        st.busy = busy; st.error = ''; st.progress = null;
+        try { draw(); sent = post(url, body); } catch (e) { st.busy = ''; throw e; }
+        return sent.then(r => window.ArchitectUI.readStream(r, d => {
             if (d.type === 'synthesis_progress') { st.progress = { done: Number(d.done) || 0, of: Number(d.of) || 1 }; draw(); }
             else if (d.synthesis) out = d.synthesis;
             else if (d.error || d.routine_error) out = { error: d.error || d.routine_error };
@@ -409,10 +413,13 @@
     function open() {
         const tid = thread();
         if (!tid || blocked()) return;
-        st.mode = 'work'; st.thread = tid; st.record = (records[tid] && records[tid].record) || {}; st.figures = {}; st.error = ''; st.confirm = false; st.outline = null;
+        st.thread = tid; st.record = (records[tid] && records[tid].record) || {}; st.figures = {}; st.error = ''; st.confirm = false; st.outline = null;
+        // the chains and the marks are this opening's, from the first: none of a thread opened before, and none missing
+        // (0385: Change on a document this page had not written drew Pick from marks no opening had set)
+        st.chains = []; st.picks = { chains: {}, numbers: [], plots: {}, off: [] }; st.why = {};
         Object.keys(held).forEach(k => delete held[k]);
         if (st.record.document) { st.step = 'doc'; show(); figuresOf(tid); return; }
-        st.step = 'pick'; st.chains = []; st.picks = { chains: {}, numbers: [], plots: {}, off: [] }; st.why = {};
+        st.step = 'pick';
         show();
         pick(false);
     }
@@ -486,7 +493,6 @@
         else if (act === 'pdf') pdf();
         else if (act === 'save') save(false);
         else if (act === 'zoom') zoom(b);
-        else if (act === 'workflow') openWorkflow(null);
     }
     function onChange(e) {
         const t = e.target, act = t.getAttribute && t.getAttribute('data-act'), id = t.getAttribute && t.getAttribute('data-id');
@@ -557,29 +563,29 @@
     function goTo(n) {
         const doc = st.record && st.record.document, rid = doc && doc.cites[String(n)];
         if (!rid) return;
-        if (st.mode === 'read') { openWorkflow(rid); return; }
         if (!entryOf(rid)) { say(WORDS.gone); return; }
         close();
         if (window.MapsUI) window.MapsUI.shut();
         if (typeof navigateToChainId === 'function') navigateToChainId(rid);
     }
-    function openWorkflow(chain) {
-        const r = st.reading;
-        close();
-        if (window.WorkflowModal && typeof window.WorkflowModal.close === 'function') window.WorkflowModal.close();
-        if (r && typeof loadThreadContent === 'function') loadThreadContent(r.thread, chain || r.chain);
-    }
 
-    // ------------------------------------------------------------ the document from the library, and as a PDF
-    function read(tid, chain) {
-        if (st.busy) { say(WORDS.wait); return; }
-        st.mode = 'read'; st.thread = String(tid); st.reading = { thread: String(tid), chain: String(chain) }; st.step = 'doc'; st.figures = {}; st.error = '';
-        Promise.all([window.authService.fetch('/synthesis/' + encodeURIComponent(tid)).then(r => r.json()),
-                     window.authService.fetch('/synthesis/' + encodeURIComponent(tid) + '/figures').then(r => r.json())]).then(([d, f]) => {
-            st.record = (d && d.synthesis) || {};
-            st.figures = (f && f.figures) || {};
-            if (st.record.document) show(); else say(WORDS.none + '.');
-        }).catch(() => say(WORDS.none + ': ' + WORDS.unreachable + '.'));
+    // ------------------------------------------------------------ from the library, and as a PDF
+    // A saved thread's synthesis, from its card in Saved workflows: the workflow is brought on screen - at the card's
+    // chain, the library shut - and the dialog opens on it as it does from the map: one look, with every control
+    // (0385). Until then the document was shown to read, the thread not loaded - no steps, no Change, no Save, and Open
+    // the workflow in their place, which the card itself does
+    function fromCard(tid, chain) {
+        if (blocked()) return;
+        window.authService.fetch('/synthesis/' + encodeURIComponent(tid)).then(r => r.json()).then(d => {
+            const record = (d && d.synthesis) || {};
+            if (!record.document) { say(WORDS.none + '.'); return null; }
+            if (window.WorkflowModal && typeof window.WorkflowModal.close === 'function') window.WorkflowModal.close();
+            return Promise.resolve(loadThreadContent(tid, chain)).then(() => {
+                if (thread() !== String(tid)) return;                 // the workflow did not come: the page has said so
+                records[String(tid)] = { record };
+                open();
+            });
+        }, () => say(WORDS.none + ': ' + WORDS.unreachable + '.'));
     }
     async function pdf() {
         const doc = st.record && st.record.document;
@@ -622,14 +628,14 @@
                           rows: R(0, named(doc.kept.key)) + R(1, named(doc.kept.supporting)) + R(2, WORDS.box.plots(inText, doc.appendix.length)) + R(3, String(doc.numbers.length)) +
                                 R(4, new Date(doc.when * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) } };
     }
-    // a saved thread's card, where the thread has a synthesis: its button beside Routine opens the document to read
+    // a saved thread's card, where the thread has a synthesis: its button beside Routine opens it, on its workflow
     function dressCard(card, entry) {
         if (!entry || !entry.synthesis || card.querySelector('.workflow-card-synthesis')) return;
         const after = card.querySelector('.workflow-card-footer .workflow-card-routine');
         const btn = document.createElement('button');
         btn.className = 'workflow-card-synthesis'; btn.title = entry.synthesis.title || '';
         btn.innerHTML = ICON + '<span class="t">' + WORDS.title + '</span>';
-        btn.addEventListener('click', e => { e.stopPropagation(); read(entry.thread_id, card.getAttribute('data-chain-id')); });
+        btn.addEventListener('click', e => { e.stopPropagation(); fromCard(entry.thread_id, card.getAttribute('data-chain-id')); });
         if (after && after.nextSibling) after.parentNode.insertBefore(btn, after.nextSibling); else card.querySelector('.workflow-card-footer').appendChild(btn);
     }
     // an analysis may not start while a step of the synthesis is being made: they would share the instance's stream
@@ -638,5 +644,5 @@
         say(WORDS.wait);
         return true;
     }
-    window.SynthesisUI = { head, open, read, holds, dressCard, build, lines, WORDS, state: st, records };
+    window.SynthesisUI = { head, open, holds, dressCard, build, lines, WORDS, state: st, records };
 })();

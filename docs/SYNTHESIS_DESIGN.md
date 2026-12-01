@@ -1,7 +1,7 @@
 # The synthesis of a thread
 
 Built in 0373 (2026-11-29). It replaced the version 1 synthesis, which 0372 took out. Saving it is a step of its
-own since 0382 (2026-12-01).
+own since 0382 (2026-12-01); since 0385 it is one dialog, from the Workflow map and from Saved workflows alike.
 
 A thread grows as the person asks: chains that establish something, chains that check or explain it, first tries,
 dead ends, branches. The synthesis puts the thread together into one document the person keeps: what the
@@ -162,9 +162,16 @@ share the instance's stream.
 - **The dialog** covers the page past the rail and the top bar, as the code trace does. In the document a chain
   cited is a chip; a click shuts the dialog and the drawer and brings that chain on screen. Change goes back to Pick.
   A bar says how many chains were added since it was written; at its end stand Change, PDF and Save (0382).
-- **Saved workflows**: the card of a thread with a synthesis has a Synthesis button beside Routine. It opens the
-  document to read - no steps; Open the workflow, PDF -, the thread not loaded. A chain cited there opens the
-  workflow at that chain.
+- **Saved workflows**: the card of a thread with a synthesis has a Synthesis button beside Routine. It brings the
+  workflow on screen, at the card's chain, and opens the dialog on it: the one dialog, with its steps and its bar
+  (0385, `fromCard()`). Until then the button showed the document to read, the thread not loaded - no steps, no
+  Change, no Save, and *Open the workflow* and PDF as its ways out. The product owner: the same synthesis looked two
+  ways, and the card itself already opens the workflow. Not while an analysis runs: the page says why.
+- **An opening's own state** (0385). Every opening starts from its own chains and marks. Before, they were set only
+  where the thread had no synthesis yet, so a document opened on a page that had not written it - a page just loaded,
+  or another thread's - kept what the last opening left: Change then drew Pick from marks that were not there, or
+  from another thread's. And a step that does not start gives its hold back (`call()`): the hold keeps every
+  analysis of the page from starting, and in the first live case it stayed until the page was loaded again.
 - **PDF**: the export's own head, styles and print (`renderPdfHead`, `dressForPrint`, `printNode`), the figures as
   the same pictures on the print layout, one a row, the citations as quiet chips.
 
@@ -179,5 +186,4 @@ share the instance's stream.
 `tests/analyst/test_synthesis.py` (the record, the calls, the store), `test_synthesis.js` (the page module on the
 mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), `test_documents_app.py` (the
 cleanup); the stack walk writes a synthesis of a thread of four chains in a real browser, and the gallery has its
-states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_saved`, `synthesis_read`, `synthesis_bar`,
-`synthesis_map`).
+states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_saved`, `synthesis_bar`, `synthesis_map`).

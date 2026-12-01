@@ -31,7 +31,6 @@ window.gallerySynthesis = (function () {
     async doc(saved) {       // the document written: the map's box opens it; its bar offers Save - or reads Saved, the thread saved with it
       thread(saved); SynthesisUI.records[PAGE.thread] = { record: await record() }; SynthesisUI.open();
     },
-    reader() { SynthesisUI.read(PAGE.thread, '9001'); },      // the document from Saved workflows: read only, the workflow a click away
     async bar() {            // the Workflow map, no synthesis written: the bar at its top that starts one
       thread(); SynthesisUI.records[PAGE.thread] = { record: {} }; MapsUI.toggle();
     },
