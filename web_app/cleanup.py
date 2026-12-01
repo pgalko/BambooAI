@@ -79,8 +79,9 @@ def _remove_documents(user_id, thread_id):
 
 
 def _remove_syntheses(user_id, saved):
-    """The syntheses of the threads that are not saved go with them (analyst/synthesis.py): a synthesis written saved
-    its thread, so one left behind was made in a thread the person did not keep."""
+    """The syntheses of the threads that are not saved go with them (analyst/synthesis.py): a synthesis is saved
+    with its thread - by Save in its document's bar, or by any save of the thread (0382) -, so one left behind was
+    written in a thread the person did not keep."""
     from analyst.synthesis import SynthesisStore
     store = SynthesisStore(get_user_path(user_id, 'storage'))
     return sum(store.remove(t) for t in store.threads() if t not in saved)

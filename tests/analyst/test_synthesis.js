@@ -26,7 +26,12 @@ const toasts = []; global.showSystemMessage = t => toasts.push(t);
 global.responses = []; global.currentResponseIndex = 0; global.currentData = {}; global.queryRunning = false;
 global.markdownToHtml = text => String(text).split('\n\n').map(p => '<p>' + p + '</p>').join('');
 let single = false; global.isSingleEdition = () => single;
-const saved = []; global.saveToFavourites = (target, quiet) => saved.push([target, quiet]);
+// the save (query-processing.js, saveToFavourites): asked for, and - once the server has the thread - every chain of it on the page marked; `hold` keeps one in flight until `land()`
+const saved = []; let hold = false, land = null;
+global.saveToFavourites = (target, quiet) => {
+  saved.push([target, quiet]);
+  const stored = () => { responses.forEach(r => { if (r.status !== 'running') r.bookmark_type = r.bookmark_type || 'trajectory'; }); return true; };
+  return hold ? new Promise(done => { land = () => done(stored()); }) : Promise.resolve(stored()); };
 const went = []; global.navigateToChainId = c => went.push(['chain', c]); global.loadThreadContent = (t, c) => went.push(['thread', t, c]);
 let follows = []; window.MapsUI = { follow: level => { follows.push(level); }, shut: () => went.push(['shut']) };
 window.WorkflowModal = { close: () => went.push(['library shut']) };
@@ -197,7 +202,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('back to Pick and on again with the marks as they were - those the outline changed among them: Pick shows a plot left out there as Leave out -: the outline as the person left it, '
     + 'and no call', calls.length === 0 && S.state.step === 'outline' && S.state.outline.title === 'B leads; C does not' && marked === 'Leave out', [calls, marked]);
 
-  // ---- Write: a section at a time, then the document; the thread saved with it
+  // ---- Write: a section at a time, then the document; nothing is saved by it
   let release;
   answers['/synthesis/write'] = () => new Promise(r => { release = () => r({ lines: [{ type: 'synthesis_progress', done: 1, of: 3 }, { synthesis: { picks: PICKS, outline: OUTLINE, document: DOC } }] }); });
   answers['/synthesis/t1/figures'] = { json: { figures: {} } };
@@ -210,10 +215,39 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     calls.length === 1 && calls[0][0] === '/synthesis/write' && same(w.outline, S.state.outline) && same(Object.keys(w.figures).sort(), ['101:1', '104:1'])
     && w.figures['101:1'].json === fig('Yield by regime', [5, 6]) && same(w.figures['104:1'], { png: 'data:image/png;base64,AAAA' }) && !('101:2' in w.figures)
     && same(during, ['Writing section 1 of 2…', true, true, 'The synthesis is being made. Wait for it.']), [Object.keys(w.figures), during]);
+  responses.push({ chain_id: 900, thread_id: 't9', queryText: 'A chain of another thread', bookmark_type: 'individual' });      // in Saved workflows, and no chain of this thread: it makes this thread no saved one
   release(); await tick();
-  check('the document shown when it comes: the thread is saved with it - every chain, quietly -, the Workflow map drawn again with its box, and the third step is the one on',
-    S.state.step === 'doc' && same(saved, [['all', true]]) && same(follows, ['workflow']) && same(S.records.t1.record.document, DOC) && text($('#synthesisModal .sy-steps .on')) === '3 Document' && !S.holds(),
-    [S.state.step, saved, follows, text($('#synthesisModal .sy-steps .on'))]);
+  responses.pop();
+  const bar = () => $$('#synthesisModal .sy-docbar .ui-btn').map(text), box0 = S.head(CHAINS), toSave = () => $('#synthesisModal [data-act="save"]');
+  const offered = toSave() ? [toSave().getAttribute('title'), toSave().hasAttribute('disabled'), /<svg/.test(toSave().innerHTML)] : null;
+  check('the document shown when it comes: the writing saves nothing (0382; until then it saved the thread, and said nothing of it) - no save is asked for, and no chain on the page is marked -, the '
+    + 'Workflow map is drawn again with its box, and the third step is the one on. The document\'s bar offers Save after Change and PDF - a bookmark, and what it saves under the pointer -; the '
+    + 'map\'s box carries its bookmark, not saved, and its panel says so',
+    S.state.step === 'doc' && same(saved, []) && !responses.some(r => r.bookmark_type) && same(follows, ['workflow']) && same(S.records.t1.record.document, DOC)
+    && text($('#synthesisModal .sy-steps .on')) === '3 Document' && !S.holds()
+    && same(bar(), ['Change', 'PDF', 'Save']) && same(offered, ['Save this thread and its synthesis', false, true])
+    && box0.saved === false && /^<svg/.test(box0.mark) && same(box0.panel.tags.map(t => t[0]), ['3 chains', 'written ' + box0.sub.split(' · ')[1], 'not saved']),
+    [S.state.step, saved.slice(), follows.slice(), bar(), offered, box0.saved, box0.panel.tags]);
+  // ---- Save: the thread whole, with its synthesis - the person's own step
+  hold = true; follows = [];
+  if (toSave()) click(toSave());
+  await tick();
+  const meanwhile = [bar(), !!(toSave() && toSave().hasAttribute('disabled')), saved.slice()];
+  if (toSave()) click(toSave());          // pressed again while it is stored: nothing more is asked
+  await tick();
+  if (land) land();
+  await tick(); hold = false;
+  const box1 = S.head(CHAINS), keptAs = $('#synthesisModal .sy-docbar .sy-keep');
+  check('Save (0382): the whole thread is saved - once, and with the page\'s word of it, not quietly -; while it is stored the button reads Saving… and cannot be pressed; stored, the bar reads '
+    + 'Saved - no button, and where it is kept under the pointer -, the map is drawn again, its box\'s bookmark is saved and its panel says so',
+    same(meanwhile, [['Change', 'PDF', 'Saving…'], true, [['all', false]]]) && same(saved, [['all', false]]) && same(bar(), ['Change', 'PDF', 'Saved']) && !toSave()
+    && !!keptAs && keptAs.classList.contains('saved') && keptAs.getAttribute('data-act') === null && keptAs.getAttribute('title') === 'Saved with its thread' && same(follows, ['workflow'])
+    && box1.saved === true && same(box1.panel.tags.map(t => t[0]).slice(-1), ['saved']), [meanwhile, saved.slice(), bar(), follows.slice(), box1.saved, box1.panel.tags]);
+  delete CHAINS[1].bookmark_type;
+  const partly = S.head(CHAINS).saved;
+  CHAINS[1].bookmark_type = 'trajectory';
+  check('a synthesis is saved where every chain it is written from is in Saved workflows: one written from a chain that is not - added since the thread was saved - is not saved, until the '
+    + 'thread is saved again', partly === false && S.head(CHAINS).saved === true, partly);
   const art = $('#synthesisModal .sy-doc');
   check('the document: its title and what it is made of, the opening - each chain cited a chip -, the key numbers\' table, the sections numbered with their figures, a number not among those '
     + 'kept marked, the limitations, the appendix; its contents on the left',
@@ -246,7 +280,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const lit = S.head(CHAINS);
   check('the map\'s box, written: how many chains and the day; the pointer on it lights the boxes it is written from - the key ones and the others apart, by their places -; the panel says its '
     + 'title and the opening\'s first two sentences, without the chips, and the rows of what it holds; its button opens it',
-    lit.written === true && /^3 chains · /.test(lit.sub) && same(lit.lit, { key: [0], sup: [1, 3] }) && lit.panel.go === 'Open' && same(lit.panel.tags[0], ['3 chains', 'kernel'])
+    lit.written === true && /^3 chains · /.test(lit.sub) && same(lit.lit, { key: [0], sup: [1, 3] }) && lit.panel.go === 'Open' && same(lit.panel.tags[0], ['3 chains', 'kernel']) && lit.saved === true
     && lit.panel.said === 'B ahead of A; C level\n\nB gives more grain than A. C is level with A.'
     && same(lit.panel.rows.match(/<span>[^<]*<\/span><b>[^<]*<\/b>/g).slice(0, 4), ['<span>Key</span><b>chain 1</b>', '<span>Supporting</span><b>chains 2 and 4</b>', '<span>Plots</span><b>1 in the text, 2 at the end</b>', '<span>Numbers</span><b>2</b>']),
     lit);
@@ -261,7 +295,8 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, Object.assign({}, lit, { open: () => openings.push('open') }));
   const wrap = doc.querySelector('#workflowMapContainer .wf-graph'), thBox = wrap.querySelector('.wf-thread'), chainBoxes = wrap.querySelectorAll('.wf-node');
   const span = [Math.min(...chainBoxes.map(b => parseFloat(b.style.left))), Math.max(...chainBoxes.map(b => parseFloat(b.style.left) + parseFloat(b.style.width)))];
-  const drawn = { cls: thBox.className, said: text(thBox), top: thBox.style.top, first: parseFloat(chainBoxes[0].style.top), chains: chainBoxes.length, joined: wrap.querySelectorAll('.wf-edge').length,
+  const markOf = b => (m => (m ? [m.className, /^<svg/.test(m.innerHTML)] : null))(b.querySelector('.wf-thread-mark'));      // the box's bookmark: its classes, and that it is the icon
+  const drawn = { cls: thBox.className, said: text(thBox), mark: markOf(thBox), top: thBox.style.top, first: parseFloat(chainBoxes[0].style.top), chains: chainBoxes.length, joined: wrap.querySelectorAll('.wf-edge').length,
                   centre: parseFloat(thBox.style.left) + parseFloat(thBox.style.width) / 2 - (span[0] + span[1]) / 2, bar: doc.querySelectorAll('#workflowMapContainer .wf-bar').length };
   thBox.dispatch('mouseenter');
   const over = { lit: wrap.className, key: chainBoxes.map((b, i) => (b.classList.contains('wf-node--key') ? i : -1)).filter(i => i >= 0), sup: chainBoxes.map((b, i) => (b.classList.contains('wf-node--sup') ? i : -1)).filter(i => i >= 0),
@@ -269,10 +304,13 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   thBox.dispatch('mouseleave');
   const after = [wrap.className, chainBoxes.filter(b => /wf-node--(key|sup)/.test(b.className)).length];
   thBox.dispatch('click'); doc.getElementById('nodeTaskContent').querySelector('.wf-go').dispatch('click'); thBox.dispatch('dblclick');
+  realGraph.render(doc.getElementById('workflowMapContainer'), shown, 0, null, Object.assign({}, lit, { saved: false }));
+  const unsavedMark = markOf(doc.querySelector('#workflowMapContainer .wf-thread'));
   check('the map draws the box: at the top, over the chains and centred on them (0375; at the right until then), joined to no chain - no chain box of its own -, the chains moved down '
     + 'under it, and no bar; the pointer on it lights the boxes it names, key and supporting apart, and the panel says it with its button; the pointer gone, nothing is lit; a click picks it, '
-    + 'and its button - or a double click - opens it',
-    drawn.cls === 'wf-thread' && drawn.said === 'Synthesis 3 chains · ' + lit.sub.split(' · ')[1] && drawn.top === '30px' && drawn.first >= 30 + 82 && drawn.chains === 4 && drawn.joined === 3
+    + 'and its button - or a double click - opens it. The box carries the synthesis\'s bookmark (0382): marked saved where it is, and not where it is not',
+    same(drawn.mark, ['wf-thread-mark saved', true]) && same(unsavedMark, ['wf-thread-mark', true])
+    && drawn.cls === 'wf-thread' && drawn.said === 'Synthesis 3 chains · ' + lit.sub.split(' · ')[1] && drawn.top === '30px' && drawn.first >= 30 + 82 && drawn.chains === 4 && drawn.joined === 3
     && drawn.centre === 0 && drawn.bar === 0
     && over.lit === 'wf-graph wf-lit' && same(over.key, [0]) && same(over.sup, [1, 3]) && over.panel === 'Synthesis' && over.go === 'Open' && same(after, ['wf-graph', 0])
     && thBox.classList.contains('wf-node--picked') && same(openings, ['open', 'open']), [drawn, over, after, openings]);
@@ -298,6 +336,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   click($('#synthesisModal [data-act="keep"]'));
   check('a synthesis written: Change goes back to Pick with the marks, and on to the outline as it was, with no call; Write again first says it replaces the one written, and Keep it writes nothing',
     same(back, ['pick', 4]) && /^This replaces the synthesis written on .+\. Replace Keep it$/.test(asked[0]) && asked[1] === true && asked[2] === 0 && !$('#synthesisModal .sy-confirm') && calls.length === 0, [back, asked]);
+  // ---- written again in a thread that is saved: the thread is kept whole with it, and nothing is said
+  saved.length = 0;
+  answers['/synthesis/write'] = { lines: [{ synthesis: { picks: PICKS, outline: OUTLINE, document: DOC } }] };
+  click($('#synthesisModal [data-act="write"]')); click($('#synthesisModal [data-act="replace"]')); await tick();
+  check('written again in a thread that is in Saved workflows (0382): the thread is saved whole with it, quietly - so a chain added since, and cited, is kept too -, and the bar reads Saved',
+    S.state.step === 'doc' && same(saved, [['all', true]]) && same(bar(), ['Change', 'PDF', 'Saved']), [S.state.step, saved.slice(), bar()]);
   S.head(CHAINS).open(); await tick();
   went.length = 0;
   const onDoc = S.state.step;
@@ -395,6 +439,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && wg.includes("bar.className = 'wf-bar';") && wg.includes('container.appendChild(bar);') && !wg.includes('wf-thread--none')
     && src.includes('dressForPrint(box);') && src.includes('await printNode(box, doc.title, null);') && src.includes('renderPdfHead({') && pe.includes('await printNode(printContainer, headModel.title, button);'), null);
   const shellCss = fs.readFileSync(path.join(web, 'static', 'css', 'shell.css'), 'utf8'), dlgCss = fs.readFileSync(path.join(web, 'static', 'css', 'dialogs.css'), 'utf8');
+  check('saving, from the sources (0382): the writing asks for a save only in a thread that is saved already, and Save is the dialog\'s own act; the bookmark is filled by the stylesheet where '
+    + 'saved - in the document\'s bar, where Saved is no button to press; on the map\'s box, at its end; on the top bar\'s pill',
+    src.includes("if (threadSaved(st.thread)) save(true);") && !src.includes("saveToFavourites('all', true);") && src.includes("else if (act === 'save') save(false);")
+    && dlgCss.includes('#synthesisModal .sy-keep.saved svg { fill: currentColor; }') && /#synthesisModal \.sy-keep\.saved, #synthesisModal \.sy-keep\.saved:hover \{[^}]*cursor: default;/.test(dlgCss)
+    && shellCss.includes('#workflowMapModal .wf-thread-mark.saved svg { fill: currentColor; }') && /#workflowMapModal \.wf-thread-mark \{[^}]*margin-left: auto;/.test(shellCss)
+    && shellCss.includes('.topbar #saveButton.saved svg { fill: currentColor; }'), null);
   check('the styles: the box has the chain boxes\' look, in the colour of the chains it cites; before it is written the bar - dashed, in that colour, as wide as its words, its button on '
     + 'one line (0375); the pointer on the box dims the boxes it does not name; '
     + 'the dialog lies over the page past the rail and the top bar; a card\'s button is in the box\'s colour',

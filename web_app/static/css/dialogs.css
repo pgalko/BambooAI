@@ -1420,6 +1420,11 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-docbar { display: flex; align-items: center; gap: 8px; max-width: 820px; margin: 0 auto 6px; }
 #synthesisModal .sy-docbar .new { display: inline-flex; align-items: center; gap: 7px; font-size: var(--fs-small); color: var(--text-tertiary); }
 #synthesisModal .sy-docbar .new i { width: 6px; height: 6px; border-radius: 50%; background: var(--warning-color); }
+/* Save, after Change and PDF (0382): a bookmark that reads Save; the thread saved with its synthesis, Saved - its bookmark filled, and no button,
+   so its box is sized as a button's is */
+#synthesisModal .sy-keep svg { width: 13px; height: 13px; flex-shrink: 0; }
+#synthesisModal .sy-keep.saved, #synthesisModal .sy-keep.saved:hover { box-sizing: border-box; border-color: var(--border-color); color: var(--text-tertiary); cursor: default; }
+#synthesisModal .sy-keep.saved svg { fill: currentColor; }
 #synthesisModal .sy-doc { max-width: 1060px; margin: 0 auto; font-size: 14.5px; line-height: 1.65; }
 #synthesisModal .sy-doc > :not(.sy-fig) { max-width: 820px; margin-left: auto; margin-right: auto; }
 #synthesisModal .sy-doc h1 { margin: 10px 0 4px; font-size: 20px; font-weight: 600; line-height: 1.3; }

@@ -4,7 +4,9 @@
 // drawn again. Pick: every chain Key, Supporting or Left out - a model's suggestion, the first time, says why -, of
 // each its numbers in or out and its plots marked; a line of the thread is taken out whole by its tick. Outline: the
 // document's title and its sections, and what each uses, changed as the person likes before anything is written.
-// Write: the document, a section at a time; then it is shown, and the thread is saved with it.
+// Write: the document, a section at a time; then it is shown. Saving is a step of its own (0382): Save, in the
+// document's bar, saves the thread whole with it, and reads Saved from then; a synthesis not saved stays with its
+// thread, and goes with it.
 //
 // The dialog is opened from the Workflow map (workflowGraph.js, head()): until a synthesis is written, from the bar at
 // the top of the map - Create Synthesis -; then from its box over the chains, which lights the chains it is written
@@ -49,13 +51,15 @@
         box: { written: (n, on) => WORDS.count(n, 'chain') + ' · ' + on, open: 'Open',
                rows: ['Key', 'Supporting', 'Plots', 'Numbers', 'Written'], plots: (a, b) => a + ' in the text, ' + b + ' at the end' },
         bar: { said: 'No synthesis yet: synthesise all chains into single document', go: 'Create Synthesis' },
+        keep: { save: 'Save', saving: 'Saving…', saved: 'Saved', tip: 'Save this thread and its synthesis', kept: 'Saved with its thread', tags: ['not saved', 'saved'] },
         pdfKicker: 'Synthesis', pdfChains: 'Chains', pdfPrepared: 'Prepared'
     };
     const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+    const BOOKMARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
     const MARKS = ['key', 'supporting', 'out'];
 
     const st = { open: false, mode: 'work', thread: null, step: 'pick', chains: [], picks: null, why: {}, outline: null, record: null, figures: {},
-                 opened: {}, folded: {}, busy: '', progress: null, confirm: false, reading: null };
+                 opened: {}, folded: {}, busy: '', progress: null, confirm: false, reading: null, saving: false };
     const records = {};            // of each thread the page has asked about: {record} as the server keeps it, or {asking: true}
     let modal = null, opener = null;
 
@@ -85,6 +89,14 @@
         }).filter(Boolean) : []);
     }
     function entryOf(id) { return responses.find(r => r && String(r.chain_id) === String(id)) || null; }
+    // Saved or not (0382): a chain in Saved workflows carries its mark on the page (query-processing.js, storeFavourites).
+    // A thread is saved where one of its chains is; its synthesis, where every chain it is written from is - one written
+    // from chains added since the thread was last saved is not, until the thread is saved again
+    function threadSaved(tid) { return responses.some(r => r && String(r.thread_id) === String(tid) && !!r.bookmark_type); }
+    function kept(doc) {
+        const ids = doc.kept.key.concat(doc.kept.supporting);
+        return ids.length > 0 && ids.every(id => { const e = entryOf(id); return !!(e && e.bookmark_type); });
+    }
     // what the server is told of the chains: each by its number on the map, its run, and how many plots the page holds
     function listing() {
         return items().map((it, i) => ended(it) ? { n: i + 1, id: String(it.chain_id), plots: plotsOf(entryOf(it.chain_id)).length } : null).filter(Boolean);
@@ -248,8 +260,11 @@
             const toc = '<div class="sy-toc"><div class="ui-side-label">' + WORDS.contents + '</div><a data-act="toc" data-to="sy-top">' + WORDS.openingToc + '</a>' +
                 (doc.numbers.length ? '<a data-act="toc" data-to="sy-numbers">' + WORDS.keyNumbers + '</a>' : '') + doc.sections.map((s, k) => '<a data-act="toc" data-to="sy-s' + k + '">' + (k + 1) + '. ' + esc(s.heading) + '</a>').join('') +
                 '<a data-act="toc" data-to="sy-limits">' + WORDS.limitsHead + '</a>' + (doc.appendix.length ? '<a data-act="toc" data-to="sy-appendix">' + WORDS.appendix + '</a>' : '') + '</div>';
+            // Save, after Change and PDF (0382): a bookmark that reads Save - the thread, with its synthesis -, Saving… while it is stored, and Saved, which is no button, once it is
+            const keep = kept(doc) ? '<span class="ui-btn sm sy-keep saved" title="' + esc(WORDS.keep.kept) + '">' + BOOKMARK + WORDS.keep.saved + '</span>'
+                : '<button class="ui-btn sm sy-keep" data-act="save" title="' + esc(WORDS.keep.tip) + '"' + (st.saving ? ' disabled' : '') + '>' + BOOKMARK + (st.saving ? WORDS.keep.saving : WORDS.keep.save) + '</button>';
             const bar = st.mode === 'read' ? '' : '<div class="sy-docbar">' + (more ? '<span class="new"><i></i>' + esc(WORDS.since(more)) + '</span>' : '') + '<span class="sp"></span>' +
-                '<button class="ui-btn sm" data-act="change">' + WORDS.change + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button></div>';
+                '<button class="ui-btn sm" data-act="change">' + WORDS.change + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button>' + keep + '</div>';
             return '<div class="sy-body doc">' + toc + '<div class="sy-docwrap" id="sy-top">' + bar + '<article class="sy-doc"><h1>' + esc(doc.title) + '</h1><p class="sy-by">' +
                 esc(build.by(doc)) + '</p>' + build.article(doc, false) + '</article></div></div>';
         }
@@ -429,8 +444,16 @@
         call('/synthesis/write', { thread_id: st.thread, chains: listing(), picks: st.picks, outline: st.outline, figures }, 'write', out => {
             st.record = out; st.figures = figures; st.step = 'doc';
             remember(out);
-            if (typeof saveToFavourites === 'function') saveToFavourites('all', true);      // the thread is kept with it
+            if (threadSaved(st.thread)) save(true);      // a thread in Saved workflows is kept whole with it: no chain the document cites is left out of it. Any other is the person's to save
         });
+    }
+    // The thread saved whole, its synthesis with it (0382: until then writing one saved its thread unasked, and said
+    // nothing of it): Save in the document's bar - and, without a word, a writing in a thread that is saved already.
+    // The bar, the map's box and the top bar's pill say Saved once the page's chains carry their marks
+    function save(quiet) {
+        if (typeof saveToFavourites !== 'function') return;
+        st.saving = true; draw();
+        Promise.resolve(saveToFavourites('all', !!quiet)).catch(() => false).then(() => { st.saving = false; draw(); redraw(); });
     }
 
     // ------------------------------------------------------------ what the person does
@@ -461,6 +484,7 @@
         else if (act === 'cite') goTo(b.getAttribute('data-n'));
         else if (act === 'toc') { const to = modal.querySelector('#' + b.getAttribute('data-to')); if (to && to.scrollIntoView) to.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         else if (act === 'pdf') pdf();
+        else if (act === 'save') save(false);
         else if (act === 'zoom') zoom(b);
         else if (act === 'workflow') openWorkflow(null);
     }
@@ -591,9 +615,9 @@
         const lead = String(doc.opening || '').replace(/\s*\[chains?\s+[^\]]+\]/gi, '').replace(/\s+/g, ' ').split(/(?<=[.!?])\s/).slice(0, 2).join(' ');
         const inText = doc.sections.reduce((n, s) => n + s.figures.length, 0), n = doc.kept.key.length + doc.kept.supporting.length;
         const on = new Date(doc.when * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), R = (k, v) => window.WorkflowGraph.row(WORDS.box.rows[k], v);
-        return { written: true, icon: ICON, sub: WORDS.box.written(n, on), open,
+        return { written: true, icon: ICON, sub: WORDS.box.written(n, on), open, mark: BOOKMARK, saved: kept(doc),      // its bookmark: empty until the thread is saved with it
                  lit: { key: at(doc.kept.key), sup: at(doc.kept.supporting) },
-                 panel: { title: WORDS.title, go: WORDS.box.open, tags: [[WORDS.count(n, 'chain'), 'kernel'], ['written ' + on, '']],
+                 panel: { title: WORDS.title, go: WORDS.box.open, tags: [[WORDS.count(n, 'chain'), 'kernel'], ['written ' + on, ''], [WORDS.keep.tags[kept(doc) ? 1 : 0], '']],
                           said: doc.title + '\n\n' + lead,
                           rows: R(0, named(doc.kept.key)) + R(1, named(doc.kept.supporting)) + R(2, WORDS.box.plots(inText, doc.appendix.length)) + R(3, String(doc.numbers.length)) +
                                 R(4, new Date(doc.when * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) } };

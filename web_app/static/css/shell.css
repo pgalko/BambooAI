@@ -367,6 +367,10 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 #workflowMapModal .wf-thread-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; }
 #workflowMapModal .wf-thread .wf-node-chain { font-family: var(--font-ui); color: var(--c-kernel); }
 #workflowMapModal .wf-thread:hover { border-color: var(--c-kernel); }
+/* the synthesis's bookmark, at the box's end (0382): empty until the thread is saved with it, filled from then */
+#workflowMapModal .wf-thread-mark { display: inline-flex; margin-left: auto; color: var(--c-kernel); }
+#workflowMapModal .wf-thread-mark svg { width: 15px; height: 15px; }
+#workflowMapModal .wf-thread-mark.saved svg { fill: currentColor; }
 #workflowMapModal .wf-bar { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0 auto 14px; padding: 7px 7px 7px 14px; border: 1px dashed var(--chip-kernel-border); border-radius: var(--r-3); background: var(--bg-secondary); font-family: var(--font-ui); font-size: var(--fs-meta); line-height: 1.4; color: var(--text-secondary); }
 #workflowMapModal .wf-bar > svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--c-kernel); }
 #workflowMapModal .wf-bar-t { min-width: 0; }
@@ -563,7 +567,8 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 .topbar #saveButton:hover { border-color: var(--text-tertiary); color: var(--text-primary); background: var(--bg-tertiary); }
 .topbar #saveButton svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px; stroke: currentColor; fill: none; }
 /* the pill's menu (2026-10-10, routines.js): Save as favourite / Save as routine, under the pill on hover or click; a chain
-   that is a favourite marks the pill .saved (the bookmark filled) and keeps it, since the menu still offers Save as routine */
+   in Saved workflows - picked, or kept with its thread (0382) - marks the pill .saved (the bookmark filled, the label Saved)
+   and keeps it, since the menu still offers Save as routine */
 .topbar #saveButton.saved svg { fill: currentColor; }
 .topbar #saveButton.menu-open { border-color: var(--text-tertiary); color: var(--text-primary); background: var(--bg-tertiary); }
 .save-menu { position: fixed; z-index: 1200; min-width: 250px; max-width: 360px; padding: 6px; border: 1px solid var(--border-color); border-radius: var(--r-3); background: var(--bg-secondary); box-shadow: var(--shadow-dialog); display: flex; flex-direction: column; gap: 2px; font-family: var(--font-ui); }

@@ -969,10 +969,10 @@ const fm = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static',
   const save = new Function(...Object.keys(env), saving + '\nreturn { saveToFavourites, updateSaveButton };')(...Object.values(env));
   const first = await save.saveToFavourites('c2');
   const sent = server.posted[0] || {};
-  check('the save (2.8): one request, no rating in it; the chain picked is sent marked individual, a chain the server holds is not sent again; the page says "Saved as favourite", the pill reads Saving… meanwhile and ends marked saved',
+  check('the save (2.8): one request, no rating in it; the chain picked is sent marked individual, a chain the server holds is not sent again; the page says "Saved as favourite", the pill reads Saving… meanwhile and ends marked saved, reading Saved (0382: it read Save)',
     first === true && server.urls.join(',') === 'held,post' && !('rank' in sent) && sent.thread_id === 't1' && sent.dataset_name === 'laps.csv' && sent.trajectory.length === 1 && sent.trajectory[0].chain_id === 'c2'
     && sent.trajectory[0].bookmark_type === 'individual' && sent.trajectory[0].parentChainId === 'c1' && sent.trajectory[0].content.queryText === 'second' && said.join('|') === 'Saved as favourite' && server.labelWhileSaving === 'Saving…'
-    && doc.querySelector('#saveButton .save-label').textContent === 'Save' && savePill.classList.contains('saved') && savePill.getAttribute('data-tip') === 'Saved · Save as routine'
+    && doc.querySelector('#saveButton .save-label').textContent === 'Saved' && savePill.classList.contains('saved') && savePill.getAttribute('data-tip') === 'Saved · Save as routine'
     && onPage[1].bookmark_type === 'individual' && onPage[0].bookmark_type === 'trajectory' && !onPage[2].bookmark_type, [server.urls, sent, said, onPage.map(r => r.bookmark_type)]);
   server.held = []; server.posted = []; server.urls = [];
   const whole = await save.saveToFavourites('all');
@@ -983,9 +983,9 @@ const fm = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static',
   const failed = await save.saveToFavourites('c1');
   server.answer = { ok: true, status: 200, json: () => Promise.resolve({ saved_count: 0, errors: ['chain c1 was not written'] }) };
   const partly = await save.saveToFavourites('c1');
-  check('a save that fails says why and marks nothing: the server\'s refusal, and a chain the server could not write',
+  check('a save that fails says why and marks nothing: the server\'s refusal, and a chain the server could not write; the pill is back from Saving… to what the chain on screen is - saved',
     failed === false && partly === false && said[2] === 'Could not save: disk full' && said[3] === 'Could not save: chain c1 was not written' && onPage[0].bookmark_type === 'trajectory'
-    && doc.querySelector('#saveButton .save-label').textContent === 'Save', said);
+    && doc.querySelector('#saveButton .save-label').textContent === 'Saved', said);
   server.answer = null; server.urls = []; server.held = ['c1', 'c2'];
   const quiet = [save.saveToFavourites('c1', true), save.saveToFavourites('c2', true)];
   const both = await Promise.all(quiet);
@@ -998,8 +998,15 @@ const fm = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static',
   env.responses[1].chain_id = 'c2'; env.responses[1].status = 'framing'; save.updateSaveButton();
   const hiddenBrief = savePill.style.display === 'none';
   delete env.responses[1].status; save.updateSaveButton();
-  check('the Save pill: hidden on a running chain, on a brief not yet run and on a chain with no id, shown on a finished one - unsaved, so its tooltip offers the save',
-    hiddenRunning && hiddenNoId && hiddenBrief && savePill.style.display === 'block' && !savePill.classList.contains('saved') && savePill.getAttribute('data-tip') === 'Save this chain', [hiddenRunning, hiddenNoId, hiddenBrief, savePill.style.display]);
+  const pill = () => [savePill.style.display, savePill.classList.contains('saved'), doc.querySelector('#saveButton .save-label').textContent, savePill.getAttribute('data-tip')].join(' / ');
+  const unsaved = pill();
+  env.responses[1].bookmark_type = 'trajectory'; save.updateSaveButton();
+  const alongside = pill();
+  env.responses[1].bookmark_type = 'individual'; save.updateSaveButton();
+  check('the Save pill: hidden on a running chain, on a brief not yet run and on a chain with no id, shown on a finished one - unsaved, it reads Save and its tooltip offers the save. On a chain in '
+    + 'Saved workflows it reads Saved, its bookmark filled (0382): one kept with its thread - saved with the thread\'s synthesis, or beside a chain picked - as one picked',
+    hiddenRunning && hiddenNoId && hiddenBrief && unsaved === 'block / false / Save / Save this chain' && alongside === 'block / true / Saved / Saved with its thread'
+    && pill() === 'block / true / Saved / Saved · Save as routine', [hiddenRunning, hiddenNoId, hiddenBrief, unsaved, alongside, pill()]);
   finish();
 })();
 

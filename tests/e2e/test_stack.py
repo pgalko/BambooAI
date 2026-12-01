@@ -221,14 +221,15 @@ def synthesis_on_screen(page):
                  appendix: all('.sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.dataset.id),
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
                                                      figures: all('.sy-doc figure').map(f => [t(f.querySelector('figcaption')), (i => !!(i && i.complete && i.naturalWidth > 0))(f.querySelector('.pl img'))]),
-                                                     numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-out button, .sy-docbar button').map(t) } : null,
+                                                     numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-out button, .sy-docbar .ui-btn').map(t) } : null,
                  working: t(m.querySelector('.sy-working')), error: t(m.querySelector('.sy-error')), steps: !!m.querySelector('.sy-steps') }; }""")
 
 
 def walk_synthesis(page, mod, wa, edition, user):
     """The synthesis of the thread on screen, its four chains ended (0373, docs/SYNTHESIS_DESIGN.md). Until one is written the Workflow map has a bar at its top whose button, Create
-    Synthesis, opens Pick with the marks a call suggested (0375); Next makes the outline; a section renamed, Write writes it a section at a time and the document is shown - the thread saved
-    whole with it. Back on the map the synthesis is a box over the chains, centred, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved
+    Synthesis, opens Pick with the marks a call suggested (0375); Next makes the outline; a section renamed, Write writes it a section at a time and the document is shown - and nothing is
+    saved by it (0382): Save, in the document's bar, saves the thread whole with it, and the bar, the map's box and the top bar's pill read Saved from then. Back on the map the synthesis is
+    a box over the chains, centred, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved
     workflows the thread's card has a Synthesis button that opens the document to read. Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
     chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). Returns the thread; the map is left open on the chain that was on screen."""
     tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
@@ -290,22 +291,37 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'doc'", timeout=120000)
     page.wait_for_function("() => [...document.querySelectorAll('#synthesisModal .sy-doc figure')].every(f => { const i = f.querySelector('.pl img'); return i && i.complete && i.naturalWidth > 0; })", timeout=30000)
     doc = synthesis_on_screen(page)["doc"]
-    page.wait_for_function("() => responses.filter(r => r.chain_id != null).every(r => r.bookmark_type)", timeout=90000)      # the save behind the writing: the page marks the chains when the server has them
+    page.wait_for_timeout(1500)                                # a save behind the writing, were there one, would have reached the server by now
     fav_dir = os.path.join(wa, "storage", user, "favourites", tid)
-    favs = [json.load(open(f)) for f in glob.glob(os.path.join(fav_dir, "*.json"))]
+    saving = lambda: page.evaluate("""() => { const p = document.getElementById('saveButton'), m = document.querySelector('#workflowMapModal .wf-thread .wf-thread-mark'), t = document.getElementById('summaryPopup');
+        return { marks: responses.filter(r => r.chain_id != null).map(r => r.bookmark_type || null), pill: [p.querySelector('.save-label').textContent, p.classList.contains('saved'), p.getAttribute('data-tip')],
+                 box: m ? m.classList.contains('saved') : null, said: getComputedStyle(t).display !== 'none' ? t.textContent.trim() : '',
+                 tall: [...document.querySelectorAll('#synthesisModal .sy-docbar .ui-btn')].map(e => Math.round(e.getBoundingClientRect().height)) }; }""")      # noqa: E731
+    unsaved, stored = saving(), glob.glob(os.path.join(fav_dir, "*.json"))
     kept = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".json")))
     shown = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".figures.json")))
     new = usage_rows(wa, edition, user)[rows0:]
     check("Write: the document - its title, what it is made of, the opening citing its chains, the key numbers' table, the section as renamed with its figure drawn, the limitations, the "
-          "appendix where a supporting plot went -, kept with the thread, and the plots it shows with it. The thread is saved whole with it - every chain stored alongside, quietly - and "
-          "the page marks them so",
+          "appendix where a supporting plot went -, kept with the thread, and the plots it shows with it. The writing saves nothing (0382): no chain of the thread is in Saved workflows "
+          "and the page marks none; the document's bar offers Save after Change and PDF, the map's box carries its bookmark empty, and the top bar's pill reads Save",
           doc["h1"] == mod.SYNTHESIS_TITLE and doc["by"].startswith(f"Synthesis of {4 - marks.count('out')} of the thread's 4 chains: 1 key, {marks.count('supporting')} supporting")
           and doc["h2"][:2] == ["Key numbers", "1. What the trial found"] and "Limitations and open questions" in doc["h2"] and "1" in doc["cites"] and doc["numbers"] >= 1
-          and doc["figures"] and all(f[1] for f in doc["figures"]) and doc["figures"][0][0].startswith("Figure 1.") and doc["ways"] == ["Change", "PDF"]
+          and doc["figures"] and all(f[1] for f in doc["figures"]) and doc["figures"][0][0].startswith("Figure 1.") and doc["ways"] == ["Change", "PDF", "Save"]
           and kept["document"]["title"] == mod.SYNTHESIS_TITLE and kept["document"]["sections"][0]["heading"] == "What the trial found" and set(shown) == set(kept["document"]["plots"])
           and not set(left) & set(kept["document"]["plots"])
-          and len(favs) == 4 and all(d.get("bookmark_type") == "trajectory" for d in favs)
-          and page.evaluate("() => responses.filter(r => r.chain_id != null).map(r => r.bookmark_type)") == ["trajectory"] * 4, (doc, sorted(shown), [d.get("bookmark_type") for d in favs]))
+          and not stored and unsaved["marks"] == [None] * 4 and unsaved["box"] is False and unsaved["pill"] == ["Save", False, "Save this chain"]
+          and len(unsaved["tall"]) == 3 and len(set(unsaved["tall"])) == 1, (doc, sorted(shown), stored, unsaved))
+    page.click("#synthesisModal [data-act='save']")
+    page.wait_for_function("() => responses.filter(r => r.chain_id != null).every(r => r.bookmark_type)", timeout=90000)      # the page marks the chains when the server has them
+    page.wait_for_function("() => !document.querySelector('#synthesisModal [data-act=\"save\"]')", timeout=10000)
+    saved_, ways = saving(), synthesis_on_screen(page)["doc"]["ways"]
+    favs = [json.load(open(f)) for f in glob.glob(os.path.join(fav_dir, "*.json"))]
+    check("Save, in the document's bar (0382): the thread is saved whole with its synthesis - every chain stored alongside, the page marking them so - and the page says it; the bar reads "
+          "Saved - as tall as the buttons beside it -, the map's box carries its bookmark filled, and the top bar's pill reads Saved on a chain kept with its thread",
+          len(favs) == 4 and all(d.get("bookmark_type") == "trajectory" for d in favs) and saved_["marks"] == ["trajectory"] * 4 and ways == ["Change", "PDF", "Saved"]
+          and saved_["box"] is True and saved_["pill"] == ["Saved", True, "Saved with its thread"] and "Saved the whole thread" in saved_["said"]
+          and len(saved_["tall"]) == 3 and len(set(saved_["tall"])) == 1,
+          (saved_, ways, [d.get("bookmark_type") for d in favs]))
     check("... every call of the synthesis - the marks, the outline, the section, the opening - on the Synthesis seat, under one chain of its own, which is no chain of the thread; the "
           "writing was the one query of the month's" + (" (the self-hosted edition counts none)" if edition != "hosted" else ""),
           [r["agent"] for r in new] == ["Synthesis"] * 4 and len({str(r["chain_id"]) for r in new}) == 1 and not thread_run(wa, user, tid, new[0]["chain_id"])
@@ -332,10 +348,10 @@ def walk_synthesis(page, mod, wa, edition, user):
     m2 = conversation_map(page)
     page.click("#workflowMapModal .wf-thread")            # picked: the panel holds it while the pointer goes to its button
     check("back on the map the synthesis is a box over the chains, centred on them, and the bar is gone (0375): the box says how many chains, and the day; the pointer on it lights the "
-          "chains it is written from, the key one and the supporting ones apart, the others dimmed; its panel names them, and its button opens the document",
+          "chains it is written from, the key one and the supporting ones apart, the others dimmed; its panel names them - and says it is saved (0382) -, and its button opens the document",
           m2["synthesis"][0] == "Synthesis" and m2["synthesis"][1].startswith(f"{4 - marks.count('out')} chains · ") and m2["bar"] is None and placed == {"over": True, "centred": True}
           and (lit["key"], lit["sup"], lit["dim"]) == (1, marks.count("supporting"), marks.count("out")) and (m2["foot_head"], m2["foot_go"]) == ("Synthesis", "Open")
-          and ["Key", "chain 1"] in m2["rows"], (m2["synthesis"], m2["bar"], placed, lit, m2["foot_go"], m2["rows"]))
+          and ["Key", "chain 1"] in m2["rows"] and m2["foot_tags"][-1:] == ["saved"], (m2["synthesis"], m2["bar"], placed, lit, m2["foot_go"], m2["rows"], m2["foot_tags"]))
     page.click("#nodeTaskContent .wf-go")
     page.wait_for_selector("#synthesisModal .sy-doc .sy-cite", timeout=10000)
     page.click("#synthesisModal .sy-doc .sy-cite[data-n='1']")
@@ -1312,7 +1328,7 @@ def walk_saved(page, st, mod, wa, edition, user, tid, cid2):
     page.click("#saveButton")
     page.wait_for_selector("#saveMenu", state="visible", timeout=10000)
     page.click("#saveMenu .it[data-act='favourite']")
-    page.wait_for_function("() => document.getElementById('saveButton').classList.contains('saved')", timeout=30000)
+    page.wait_for_function("() => (responses[currentResponseIndex] || {}).bookmark_type === 'individual' && document.getElementById('saveButton').classList.contains('saved')", timeout=30000)
     mem = kept_memory(storage, lambda v: any(r["run"] == str(cid2) and "picked" in r["marks"] for r in v["runs"]))
     kept = {r["run"]: r for r in mem["runs"] if r["thread"] == str(tid)}
     first = lambda report: re.split(r"(?<=[.!?])\s", next(ln for ln in report.splitlines() if ln.strip() and not ln.startswith("#")), maxsplit=1)[0]      # a report's opening sentence
@@ -2115,7 +2131,7 @@ def walk_draft(page, st, mod, wa, edition, user):
         page.click("#saveButton")
         page.wait_for_selector("#saveMenu", state="visible", timeout=10000)
         page.click("#saveMenu .it[data-act='favourite']")
-        page.wait_for_function("() => document.getElementById('saveButton').classList.contains('saved')", timeout=30000)
+        page.wait_for_function("() => (responses[currentResponseIndex] || {}).bookmark_type === 'individual' && document.getElementById('saveButton').classList.contains('saved')", timeout=30000)
 
     def remembered(until):
         view = kept_memory(storage, until)
@@ -3090,14 +3106,14 @@ def main():
             menu_items = page.evaluate("() => [...document.querySelectorAll('#saveMenu .it b')].map(e => e.textContent)")
             check("the Save pill opens its menu: Save as favourite and Save as routine", menu_items == ["Save as favourite", "Save as routine"], menu_items)
             page.click("#saveMenu .it[data-act='favourite']")
-            page.wait_for_function("() => document.getElementById('saveButton').classList.contains('saved')", timeout=30000)
+            page.wait_for_function("() => (responses[currentResponseIndex] || {}).bookmark_type === 'individual' && document.getElementById('saveButton').classList.contains('saved')", timeout=30000)
             saved = page.evaluate("""() => { const p = document.getElementById('saveButton'), t = document.getElementById('summaryPopup');
                 return { pill: [getComputedStyle(p).display, p.className, p.textContent.trim()], said: getComputedStyle(t).display !== 'none' ? t.textContent : '',
                          dialog: !!document.getElementById('rankModal'), thread: String(currentData.thread_id), chain: String(currentData.chain_id) }; }""")
             fav4 = os.path.join(workdir, "webapp", "storage", USER, "favourites", saved["thread"], saved["chain"] + ".json")
             fav4_doc = json.load(open(fav4)) if os.path.exists(fav4) else {}
-            check("Save as favourite is one click (2.8): no dialog and no rating - the page says it is saved, the chain stored alongside becomes the one picked, and the pill stays, marked saved (its menu still offers Save as routine)",
-                  saved["pill"][0] != "none" and "saved" in saved["pill"][1].split() and saved["pill"][2] == "Save" and "Saved as favourite" in saved["said"] and not saved["dialog"]
+            check("Save as favourite is one click (2.8): no dialog and no rating - the page says it is saved, the chain stored alongside becomes the one picked, and the pill stays, marked saved and reading Saved (0382; its menu still offers Save as routine)",
+                  saved["pill"][0] != "none" and "saved" in saved["pill"][1].split() and saved["pill"][2] == "Saved" and "Saved as favourite" in saved["said"] and not saved["dialog"]
                   and fav4_doc.get("bookmark_type") == "individual" and "rank" not in fav4_doc, (saved, sorted(fav4_doc)[:14]))
             mem = kept_memory(store_dir, lambda v: any(r["run"] == saved["chain"] and r["marks"] == ["picked"] for r in v["runs"]))
             check("... and in memory the chain is the one picked, the others still alongside",

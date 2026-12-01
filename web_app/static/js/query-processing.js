@@ -487,18 +487,21 @@ function updateSaveButton() {
     const currentResponse = responses[currentResponseIndex];
 
     // the pill shows on any finished chain in view (2026-10-10, routines): saved or not, since its menu offers Save as
-    // routine beside Save as favourite; a running chain, a brief not yet run, or none, hides it. A saved chain marks the pill .saved.
+    // routine beside Save as favourite; a running chain, a brief not yet run, or none, hides it. A chain in Saved
+    // workflows - picked, or kept with its thread - marks the pill .saved and has it read Saved (0382: a thread saved
+    // with its synthesis left the pill reading Save, as did a chain picked).
+    const label = saveButton.querySelector('.save-label'), reads = saved => { saveButton.classList.toggle('saved', saved); if (label) label.textContent = saved ? 'Saved' : 'Save'; };
     const finished = currentResponse && currentResponse.status !== 'running' && currentResponse.status !== 'framing' && (currentResponse.bookmark_type || currentResponse.chain_id);
     if (!finished) {
         saveButton.style.display = 'none';
-        saveButton.classList.remove('saved');
+        reads(false);
         if (window.RoutinesUI && typeof window.RoutinesUI.hideSaveMenu === 'function') window.RoutinesUI.hideSaveMenu();
         return;
     }
     saveButton.style.display = 'block';
-    const saved = currentResponse.bookmark_type === 'individual';
-    saveButton.classList.toggle('saved', saved);
-    saveButton.setAttribute('data-tip', saved ? 'Saved · Save as routine' : 'Save this chain');
+    const mark = currentResponse.bookmark_type;
+    reads(!!mark);
+    saveButton.setAttribute('data-tip', mark === 'individual' ? 'Saved · Save as routine' : (mark ? 'Saved with its thread' : 'Save this chain'));
 }
 
 //--------------------

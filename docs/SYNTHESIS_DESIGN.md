@@ -1,6 +1,7 @@
 # The synthesis of a thread
 
-Built in 0373 (2026-11-29). It replaced the version 1 synthesis, which 0372 took out.
+Built in 0373 (2026-11-29). It replaced the version 1 synthesis, which 0372 took out. Saving it is a step of its
+own since 0382 (2026-12-01).
 
 A thread grows as the person asks: chains that establish something, chains that check or explain it, first tries,
 dead ends, branches. The synthesis puts the thread together into one document the person keeps: what the
@@ -19,6 +20,9 @@ and the box), `pdf-export.js` (the print both use).
 | **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers and marks its plots; takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
 | **Outline** | renames, reorders, adds and removes sections; drags chains, numbers and plots between them - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out, × under Not in a section a chain or a number | one call proposes the title and the sections, and what each uses: key plots only |
 | **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations |
+
+Then the document is shown, and **Save** - in its bar, after Change and PDF - saves the thread with it
+(*The document and where it is kept*).
 
 Pick shows the thread as lines. A line follows each chain's first follow-up; any other follow-up starts a line of
 its own, named for the chain it goes on from ("From chain 4"). The lines stand in the order their first chains were
@@ -84,9 +88,30 @@ plots' captions and labels, the chains by number for the citations, the chains i
 chains the thread had, when, and what its calls cost. Beside it `<thread>.figures.json`, the plots the document
 shows as the page sent them: a Plotly figure as JSON text, or a PNG data address. At most 40 MB of plots in all.
 
-A thread has one synthesis. Writing one saves the thread whole to Saved workflows, as Save trajectory did. A thread
-that is not saved is discarded at the next sign-in, its synthesis with it (`web_app/cleanup.py`); a saved thread
-deleted, or its last chain, takes its synthesis along.
+A thread has one synthesis. The record is written when the document is: it stays with the thread. A thread that is
+not saved is discarded at the next sign-in, its synthesis with it (`web_app/cleanup.py`); a saved thread deleted, or
+its last chain, takes its synthesis along.
+
+**Saving** (0382). Until then, writing a synthesis saved its thread whole to Saved workflows, and said nothing: the
+person was shown the document with the cross as the one way on, and could not tell whether it was kept. The product
+owner had saving made a step of its own, and chose where it shows from mockups (B and D of four).
+
+- *Writing saves nothing* in a thread that is not saved. The synthesis lives with its thread, to open again from the
+  Workflow map, and goes with it.
+- *Save*, in the document's bar after Change and PDF: a bookmark that reads **Save**. It saves the thread whole
+  (`saveToFavourites('all')`, the save of every chain alongside), and the page says so. While it is stored the
+  button reads *Saving…*; then the bar reads **Saved**, which is no button.
+- *Any save of the thread takes the synthesis along*: a chain picked from the top bar's pill saves the thread too,
+  and the clean-up keeps the synthesis of a saved thread.
+- *A synthesis is saved where every chain it is written from is in Saved workflows* (`kept()`; a chain saved carries
+  its mark on the page, `bookmark_type`). So in a thread that is saved already, writing one saves the thread again,
+  quietly: a chain added since, and cited, is kept with the document. Without that, the clean-up would take the
+  chain and leave a document citing it.
+- *The Workflow map* shows it: the synthesis box carries the bookmark, empty until saved and filled after, and its
+  panel has a tag, *not saved* or *saved*.
+- *The top bar's pill* reads **Saved**, its bookmark filled, on any chain that is in Saved workflows: one picked
+  ("Saved · Save as routine"), and one kept with its thread ("Saved with its thread"). Until 0382 it read Save on
+  both, and marked only the one picked. Its menu is as it was.
 
 ## The routes
 
@@ -136,7 +161,7 @@ share the instance's stream.
   and zoom. Escape shuts that view before the dialog.
 - **The dialog** covers the page past the rail and the top bar, as the code trace does. In the document a chain
   cited is a chip; a click shuts the dialog and the drawer and brings that chain on screen. Change goes back to Pick.
-  A bar says how many chains were added since it was written.
+  A bar says how many chains were added since it was written; at its end stand Change, PDF and Save (0382).
 - **Saved workflows**: the card of a thread with a synthesis has a Synthesis button beside Routine. It opens the
   document to read - no steps; Open the workflow, PDF -, the thread not loaded. A chain cited there opens the
   workflow at that chain.
@@ -154,4 +179,5 @@ share the instance's stream.
 `tests/analyst/test_synthesis.py` (the record, the calls, the store), `test_synthesis.js` (the page module on the
 mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), `test_documents_app.py` (the
 cleanup); the stack walk writes a synthesis of a thread of four chains in a real browser, and the gallery has its
-states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_read`, `synthesis_bar`, `synthesis_map`).
+states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_saved`, `synthesis_read`, `synthesis_bar`,
+`synthesis_map`).

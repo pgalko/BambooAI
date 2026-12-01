@@ -87,7 +87,8 @@ STATES = {
     'next_shown': ARCHITECT + "galleryArchitect.next(true);",          # the questions of one way in the list's place, one of them run (§2.24)
     'synthesis_pick': PLOTLY + SYNTHESIS + "gallerySynthesis.pick();",          # a thread's synthesis: Pick, the marks suggested, a chain opened - its numbers, its plots
     'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses
-    'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the key numbers, the figures
+    'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the key numbers, the figures; its bar offers Save
+    'synthesis_saved': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc(true);",      # ... and of a thread saved with it: the bar reads Saved (0382)
     'synthesis_read': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.reader();",      # the document from Saved workflows: read only, Open the workflow and PDF
     'synthesis_bar': DAGRE + SYNTHESIS + "gallerySynthesis.bar();",             # the Workflow map before a synthesis is written: the bar that starts one (0375)
     'synthesis_map': DAGRE + SYNTHESIS + "gallerySynthesis.map(true);",         # the Workflow map: the thread's box over the chains, the pointer on it - the chains it is written from lit

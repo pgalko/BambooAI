@@ -415,7 +415,8 @@ window.WorkflowGraph = (function () {
             hb.className = 'wf-thread';                                      // a box as a chain's is, and none of the chains'
             hb.style.left = ((info.width || 0) - HEAD_WIDE) / 2 + 'px';
             hb.style.top = '30px'; hb.style.width = HEAD_WIDE + 'px'; hb.style.height = '52px';
-            hb.innerHTML = box.icon + '<span class="wf-thread-t"><span class="wf-node-label">' + esc(box.panel.title) + '</span><span class="wf-node-chain">' + esc(box.sub) + '</span></span>';
+            hb.innerHTML = box.icon + '<span class="wf-thread-t"><span class="wf-node-label">' + esc(box.panel.title) + '</span><span class="wf-node-chain">' + esc(box.sub) + '</span></span>' +
+                (box.mark ? '<span class="wf-thread-mark' + (box.saved ? ' saved' : '') + '">' + box.mark + '</span>' : '');      // its bookmark, filled once it is saved (0382)
             hb.addEventListener('mouseenter', function () { clearHighlight(wrapper); lightUp(wrapper, box.lit); tell(HEAD); });
             hb.addEventListener('mouseleave', function () { clearHighlight(wrapper); atRest(); tell(picked); });
             hb.addEventListener('click', function () { pick(HEAD); });

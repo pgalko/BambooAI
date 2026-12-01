@@ -554,6 +554,10 @@ The Save pill's menu: *Save as favourite* ("this chain, in Saved workflows"; "Sa
 routine's origin the second item reads "next version of '<routine>', or a new one"; on a chain a routine was made
 from, "made from this chain: <name> v1 · again, or as a next version".
 
+The pill itself reads **Saved**, its bookmark filled, on a chain that is in Saved workflows: one picked, and - since
+0382 - one kept with its thread; until then it read Save on both and marked only the one picked
+(docs/SYNTHESIS_DESIGN.md, *Saving*).
+
 ### S1 — Save as routine (dialog)
 
 ```
