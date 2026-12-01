@@ -1435,6 +1435,13 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-doc .sy-by { margin-bottom: 16px; font-size: var(--fs-meta); color: var(--text-tertiary); }
 #synthesisModal .sy-cite { display: inline-block; margin: 0 1px; padding: 0 5px; white-space: nowrap; border: 1px solid var(--chip-kernel-border); border-radius: 8px; font-family: var(--font-mono); font-size: 10.5px; line-height: 15px; color: var(--c-kernel); vertical-align: 1px; cursor: pointer; }
 #synthesisModal .sy-cite:hover { background: var(--bg-tertiary); }
+/* the line a question about the document is typed in (0387): a note under the paragraph, its field and its button */
+#synthesisModal .xp-ask { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; }
+#synthesisModal .xp-note.xp-ask:focus-within { border-color: var(--c-model); }
+#synthesisModal .xp-ask > svg { flex-shrink: 0; width: 14px; height: 14px; stroke: var(--c-model); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#synthesisModal .xp-ask input { flex: 1; min-width: 0; height: 26px; padding: 0; border: none; outline: none; background: none; color: var(--text-primary); font-family: var(--font-ui); font-size: var(--fs-body); }
+#synthesisModal .xp-ask button { flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; background: var(--accent-color); cursor: pointer; }
+#synthesisModal .xp-ask button svg { width: 13px; height: 13px; stroke: var(--bg-primary); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 #synthesisModal .sy-flag { text-decoration: underline dotted var(--warning-color); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 #synthesisModal .sy-numbers { margin: 4px 0 6px; font-size: var(--fs-meta); }
 #synthesisModal .sy-numbers td { color: var(--text-secondary); }

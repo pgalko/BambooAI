@@ -15,12 +15,17 @@ document as it is kept.
   POST /synthesis/write                 {thread_id, chains, picks, outline, figures, instructions} - as a stream: how far
                                         the writing is, {"type": "synthesis_progress", done, of}, then
                                         {"synthesis": the record}
+  POST /synthesis/ask                   {thread_id, chains, passage, at, quote, question} - as a stream: the answer as it
+                                        is written, then {"synthesis": {"asked": everything asked about the document so
+                                        far, the new exchange last}}
 
 A step that fails answers {"synthesis": {"error": the reason}}. The marks are kept from the first step on, so the
 dialog opens where it was left; so are the person's instructions for the document (0386), as the page last sent
-them - with an outline, or with the writing. Suggesting and outlining are authorised as a query is and not counted; the writing is
+them - with an outline, or with the writing. What was asked about the document (0387) is kept with it, and goes when
+another is written in its place. Suggesting and outlining are authorised as a query is and not counted; the writing is
 counted - on the hosted edition a synthesis is one query - and its calls, the earlier ones of the same synthesis with
-them, are charged when it ends; a synthesis left unwritten, when the session ends (bambooai.py, synthesis).
+them, are charged when it ends; a synthesis left unwritten, when the session ends (bambooai.py, synthesis). A question
+about the document is a query of its own, as a question about an analysis is: authorised, counted and charged like one.
 """
 from flask import Blueprint, jsonify, request, session
 
@@ -47,14 +52,15 @@ def _asked():
     return str(thread), chains, data
 
 
-def _step(thread, work, failed, settle=False):
-    """A step, streamed: `work(llm, nb, progress)` on the instance (bambooai.py, synthesis); `settle`: the writing.
-    `failed`: what the person is told where it fails for another reason than the model's reply."""
+def _step(thread, work, failed, settle=False, beside=False):
+    """A step, streamed: `work(llm, nb, progress)` on the instance (bambooai.py, synthesis); `settle`: the writing;
+    `beside`: a question about the document. `failed`: what the person is told where it fails for another reason than
+    the model's reply."""
     instance = _app().get_bamboo_ai(session['session_id'])
 
     def run():
         try:
-            return {'synthesis': instance.synthesis(thread, work, settle=settle)}
+            return {'synthesis': instance.synthesis(thread, work, settle=settle, beside=beside)}
         except Failed as exc:
             return {'synthesis': {'error': str(exc)}}
         except Exception as exc:                             # noqa: BLE001
@@ -153,9 +159,36 @@ def write():
         doc = synthesis.write(llm, mat, picks, plan, progress, instructions)
         store.keep_figures(thread, synthesis.figures_of(data.get('figures'), doc))
         record.update(picks=picks, outline=plan, made_for=synthesis.fingerprint(picks), document=doc, instructions=instructions)
+        record.pop('asked', None)                            # what was asked about the document written before went with it
         store.write(thread, record)
         return record
     return _step(thread, work, 'The synthesis was not written', settle=True)
+
+
+@synthesis_bp.route('/synthesis/ask', methods=['POST'])
+@requires_auth
+def ask():
+    """A question about a passage of the document, answered and kept with it (0387). A query of its own, as a question
+    about an analysis is."""
+    thread, chains, data = _asked()
+    if thread is None:
+        return data
+    try:
+        asked = synthesis.questioned(data)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    refused = _app().query_refusal()
+    if refused is not None:
+        return refused
+    store = _store()
+
+    def work(llm, nb, progress):
+        record = store.read(thread)
+        said = synthesis.answer(llm, synthesis.material(nb, chains), record, asked)
+        record['asked'] = (record.get('asked') or []) + [said]
+        store.write(thread, record)
+        return {'asked': record['asked']}
+    return _step(thread, work, 'No answer was written', beside=True)
 
 
 def _first(nb, mat):

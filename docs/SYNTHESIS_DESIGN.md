@@ -2,17 +2,20 @@
 
 Built in 0373 (2026-11-29). It replaced the version 1 synthesis, which 0372 took out. Saving it is a step of its
 own since 0382 (2026-12-01); since 0385 it is one dialog, from the Workflow map and from Saved workflows alike;
-since 0386 the person can say what the document is to make of the material (*Custom instructions*).
+since 0386 the person can say what the document is to make of the material (*Custom instructions*); since 0387 the
+document can be asked about (*Asking about the document*).
 
 A thread grows as the person asks: chains that establish something, chains that check or explain it, first tries,
 dead ends, branches. The synthesis puts the thread together into one document the person keeps: what the
 exploration found, which chains it rests on, and how sure it is. The person decides what goes in. The model
 suggests and writes; it computes nothing, and no plot is drawn again.
 
-Code: `analyst/synthesis.py` (the record, the four calls, the store), `analyst/synthesis.md` (the four calls'
-instructions), `web_app/synthesis_routes.py`, `bambooai/bambooai.py` (`synthesis`, `_synthesis_seat`),
-`web_app/static/js/synthesis.js` (the dialog, the map's bar and box, the card's button), `workflowGraph.js` (the bar
-and the box), `pdf-export.js` (the print both use).
+Code: `analyst/synthesis.py` (the record, the five calls, the store), `analyst/synthesis.md` (the five calls'
+instructions), `analyst/explain.py` (what a question takes of the page, its conversation),
+`web_app/synthesis_routes.py`, `bambooai/bambooai.py` (`synthesis`, `_synthesis_seat`),
+`web_app/static/js/synthesis.js` (the dialog, the map's bar and box, the card's button), `selection.js` and
+`explain.js` (the bar; a passage marked and its note), `workflowGraph.js` (the bar and the box), `pdf-export.js`
+(the print both use).
 
 ## The three steps
 
@@ -57,7 +60,7 @@ dropped.
 
 ## The calls
 
-Four, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, else `medium`):
+Five, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, else `medium`):
 
 - **suggest** reads the first question and every chain - its numbers and plots by id, how it ended - and replies with
   a JSON object: every chain's mark and why (a line at most), the numbers kept, the plots' marks. A chain it does not
@@ -70,6 +73,8 @@ Four, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, 
   the figures that will stand after it, numbered. It writes two or three paragraphs and cites chains as `[chain 4]`.
 - **closing** reads the sections, the chains' own limitations and the numbers, and writes the opening (three to five
   sentences, the answer first) and three to six points of limitations.
+- **ask** (0387) answers a question about a passage of the written document, in a few plain sentences (*Asking about
+  the document*).
 
 The outline, a section and the closing also read the person's instructions for the document, where there are any
 (*Custom instructions*).
@@ -112,12 +117,42 @@ is made; C made it the first card of the outline.)
   (`instructed()`). The page takes it as it is typed, so the dialog drawn again shows it as it stands; the box is
   held while a step is made.
 
+## Asking about the document
+
+Added in 0387. The product owner: extend the highlights' Ask and Copy to the synthesis, so that a person can ask
+about its content. The query box is out of sight behind the dialog; of three mockups for where the question is
+typed he chose A, a line under the paragraph. (B was a line at the foot of the dialog, the passage quoted over it;
+C moved the dialog aside to show the page's own query box.)
+
+- **The bar.** Text selected in the document gets the page's selection bar, Ask and Copy (`selection.js`: the
+  content pane and the document are its two places). Copy copies as anywhere.
+- **Ask** opens a line under the passage's paragraph - in a list, at the end of the item -, the cursor in it: the
+  question is typed where its answer will stand. Enter, or the button, sends it. Escape takes the line away and
+  leaves the dialog; so does leaving the line with nothing typed.
+- **The answer** is one call (`answer()`, the `ask` part of `synthesis.md`) on the document, the numbers it keeps,
+  the chains it is written from and what was asked before: a few plain sentences, no number the document or its
+  chains do not hold, nothing computed. It shows as it is written. What takes a new result, or the document written
+  another way, is said and not attempted. No analysis starts.
+- **The note.** The passage stays marked, and what was asked about it stands in a note under its paragraph: the
+  newest answer open, each earlier question a line. One note is open at a time; a click on a marked passage opens
+  its note, or shuts it. Words selected in a marked passage, or in its note, are asked about at that passage, and
+  the answer joins the note. This is the Answer tab's look and behaviour, drawn with its tools (`ExplainUI.text`);
+  the marks and notes `explain.js` handles itself are the content pane's alone.
+- **Kept** with the synthesis (`asked` on the record), each exchange at its passage: the text as the page finds it
+  again, and which of its occurrences in the document. A passage the document no longer has keeps its mark and its
+  note at the document's foot. The PDF has neither marks nor notes. Written again, the document is another: what
+  was asked about the one before goes with it, and the question before replacing says so.
+- **A query.** On the hosted edition a question counts as one query, as a question about an analysis does (*Seat,
+  chain and charge*).
+- **Shut, the dialog holds nothing**: its marks and notes are not left in the page.
+
 ## The document and where it is kept
 
 `<storage>/<user>/syntheses/<thread>.json`: the marks, the reasons, the outline, the marks it was made for, the
-person's instructions, and the document - title, opening, limitations, sections (heading, text, figures), the
-numbers' order and their parts, the plots' captions and labels, the chains by number for the citations, the chains
-it is written from by mark, how many chains the thread had, when, and what its calls cost. Beside it
+person's instructions, what was asked about the document, and the document - title, opening, limitations, sections
+(heading, text, figures), the numbers' order and their parts, the plots' captions and labels, the chains by number
+for the citations, the chains it is written from by mark, how many chains the thread had, when, and what its calls
+cost. Beside it
 `<thread>.figures.json`, the plots the document shows as the page sent them: a Plotly figure as JSON text, or a PNG
 data address. At most 40 MB of plots in all.
 
@@ -155,6 +190,7 @@ owner had saving made a step of its own, and chose where it shows from mockups (
 | `POST /synthesis/pick` | the chains as the synthesis reads them and the marks: suggested the first time, or when asked again; with them, the person's instructions as kept |
 | `POST /synthesis/outline` | the outline: made where there is none, the marks changed, or asked again - then under the instructions the page sends, which are kept |
 | `POST /synthesis/write` | the document, written under the instructions the page sends; the stream says how far it is (`synthesis_progress`) |
+| `POST /synthesis/ask` | a question about a passage of the document, answered: the stream carries the answer as it is written, then everything asked so far |
 
 Each POST is a stream, as an analysis is, and ends on `{"synthesis": ...}` or `{"synthesis": {"error": ...}}`. The
 page lists the chains it shows (`{n, id, plots}`); the server reads them from the record.
@@ -168,6 +204,11 @@ hosted edition one synthesis is one query - and the chain is charged then, the c
 with it. The marks and the outline are authorised as a query is and not counted. A synthesis left unwritten is
 charged when the instance goes, as a brief with no analysis is. A writing that failed settles its chain too; the
 next synthesis starts a chain of its own. Usage lists the chain as "A thread's synthesis".
+
+A question about the document (0387) is a query of its own, as a question about an analysis is: one call on the same
+seat, logged as the Explainer's under a chain of its own, authorised, counted and charged when it ends
+(`synthesis(..., beside=True)`). The chain of a synthesis being made is left as it is. Usage lists it as "A passage
+or a plot explained".
 
 Nothing else runs beside a step: the page holds a question, a set of next questions and a plain version while a step
 is made, and the dialog does not open while an analysis runs or another call beside the analyses is made. They
@@ -218,6 +259,7 @@ share the instance's stream.
 
 `tests/analyst/test_synthesis.py` (the record, the calls, the store), `test_synthesis.js` (the page module on the
 mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), `test_documents_app.py` (the
-cleanup); the stack walk writes a synthesis of a thread of four chains in a real browser, under instructions typed
-into the box, and the gallery has its states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`,
-`synthesis_saved`, `synthesis_bar`, `synthesis_map`).
+cleanup); `test_explain.js` and `test_selection.js` (the tools lent, the bar's second place); the stack walk writes a
+synthesis of a thread of four chains in a real browser, under instructions typed into the box, and asks about it;
+the gallery has its states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_saved`,
+`synthesis_asked`, `synthesis_asking`, `synthesis_bar`, `synthesis_map`).

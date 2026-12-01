@@ -3,7 +3,8 @@ document. A chain as the synthesis reads it - its report's parts, its numbers, i
 checked; the person's marks held to the chains; the three calls - the marks suggested, the outline, the writing a
 section at a time, then the opening and the limitations - each with what its model reads and what comes of its reply,
 a number that is none of those kept asked for again and then marked; the person's instructions for the document, as
-the calls carry them; the document as it is kept, with its plots. No
+the calls carry them; a question about a passage of the document, answered; the document as it is kept, with its
+plots. No
 network and no model: the replies are scripted. The routes and the instance are in test_app_path.py, the cleanup in
 test_documents_app.py, the page in test_synthesis.js and tests/e2e/test_stack.py. An invented field trial."""
 import json
@@ -12,12 +13,14 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, ROOT]
 
 from analyst import architect                                    # noqa: E402
+from analyst import explain                                      # noqa: E402
 from analyst import synthesis as S                               # noqa: E402
 from analyst.notebook import Notebook, Run, Turn                 # noqa: E402
 
@@ -73,9 +76,9 @@ NB = Notebook("t1", runs={r.id: r for r in (RUN1, RUN2, RUN3, RUN4, RUN5, RUN6)}
 
 # ------------------------------------------------------------------------------- the instructions
 names = sorted(S.PROMPTS)
-check("the instructions: one file, four parts - the marks suggested, the outline, a section, the opening with the limitations - each saying what the model receives and what it replies, "
-      "and that it computes nothing",
-      names == ["closing", "outline", "section", "suggest"] and all("## What you receive" in S.PROMPTS[n] and "## Your reply" in S.PROMPTS[n] for n in names)
+check("the instructions: one file, five parts - the marks suggested, the outline, a section, the opening with the limitations, a question about the document - each saying what the model "
+      "receives and what it replies, and that it computes nothing",
+      names == ["ask", "closing", "outline", "section", "suggest"] and S.PROMPTS["ask"].startswith("You answer a question about a synthesis") and all("## What you receive" in S.PROMPTS[n] and "## Your reply" in S.PROMPTS[n] for n in names)
       and all(re.search(r"You do not (?:analyse|compute)|Compute none", S.PROMPTS[n]) for n in names)
       and S.PROMPTS["suggest"].startswith("You mark the chains of a data exploration") and S.PROMPTS["outline"].startswith("You plan a synthesis")
       and S.PROMPTS["section"].startswith("You write one section of a synthesis") and S.PROMPTS["closing"].startswith("You write the opening and the limitations"),
@@ -85,6 +88,16 @@ check("... a section and the closing may write a number only as one of the numbe
       and all("`" + m + "`" in S.PROMPTS["suggest"] for m in S.MARKS), None)
 check("... the outline places each key plot in the section it shows, and no supporting plot: the appendix holds those",
       "each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section." in " ".join(S.PROMPTS["outline"].split()), None)
+_ask = " ".join(S.PROMPTS["ask"].split())
+check("the ask part (0387): a question about a passage of the document is answered and no more - a few plain sentences, in the question's language -; a number about the data is one the "
+      "document or its chains hold, and none is computed; what takes a new result, or the document written another way, is said in a sentence and not attempted; what was asked before "
+      "is built on. It lists what it reads - the document, its numbers, its chains, the conversation, where the passage stands, the passage, the question - and replies with the answer alone",
+      "1. Answer what is asked about the passage, and stop. A few plain sentences, about eighty words; more only where the question asks for more. In the language of ASKED." in _ask
+      and "5. A number about the data is one the document or its chains hold: under NUMBERS, in the document, or in a chain's lines. Give no other, and compute none." in _ask
+      and "6. Where the question asks for something to be computed, changed or tried, say in one sentence what it takes: a new question in the thread for a new result; Change, in the "
+          "document's bar, to have the document written another way. Do not attempt it." in _ask
+      and "7. CONVERSATION is what the person asked about this document before, about this passage and about others. Build on it" in _ask
+      and all(f"- {part}:" in _ask for part in ("DOCUMENT", "NUMBERS", "CHAINS", "CONVERSATION", "WHERE", "PASSAGE", "ASKED")) and _ask.endswith("## Your reply The answer and nothing else."), None)
 _DOMAIN = re.compile(r"\b(athletes?|altitude|sea.level|heart.rate|HR|HRmax|hr_max|pace|runners?|race|marathon|venues?|surfaces?|terrain|km|laps?|weekly load|gap years|site name|F1|Formula|drivers?)\b", re.I)
 _said = {f"synthesis.md {n}": t for n, t in S.PROMPTS.items()}
 _said.update({f"synthesis.py {k}": v for k, v in vars(S).items() if k.isupper() and isinstance(v, str)})
@@ -312,6 +325,63 @@ check("write, under the person's instructions (0386): every call - each section,
 check("the numbers of a text that are none of those kept: a citation of chains and a figure's number aside; a number written as a kept line writes it is kept",
       S.unkept("B leads by +0.55 [chain 12] [chains 3, 14] (Figure 2) (Figures A1 and A2), not 0.61.", ["B - A: +0.55 (95% CI +0.36 to +0.74) t/ha"]) == ["0.61"]
       and S.unkept("From +0.36 to +0.74.", ["B - A: +0.55 (95% CI +0.36 to +0.74) t/ha"]) == [], S.unkept("B leads by +0.55 [chain 12] (Figure 2), not 0.61.", ["+0.55"]))
+
+# ------------------------------------------------------------------------------- a question about the document
+def why_value(fn, *args):
+    """What a request is refused with, in words; None where it is taken."""
+    try:
+        fn(*args)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+RAW = {"passage": "  C is level with A ", "at": 1, "quote": " level\nwith A ", "question": " Level in what sense? ", "tab": "answer", "view": "technical", "more": 1}
+asked1 = S.questioned(RAW)
+_no = lambda **change: why_value(S.questioned, {**RAW, **change})          # noqa: E731
+check("questioned (0387): what the page asks about a passage of the document, as it is kept - the passage as the page finds it again and which of its occurrences, the words selected and "
+      "the question, each without the blanks at its ends, and nothing else of the request; it stands in the synthesis, whatever tab the request names. Words selected that are not given "
+      "are the passage. What cannot be taken is said in an explanation's words: no passage, no occurrence, a passage too long, no question, a request that is no object",
+      asked1 == {"tab": "synthesis", "view": "", "passage": "C is level with A", "at": 1, "quote": "level\nwith A", "question": "Level in what sense?"}
+      and S.questioned({**RAW, "quote": None})["quote"] == "C is level with A"
+      and [_no(passage=" "), _no(at="1"), _no(at=-1), _no(at=True)] == [explain.NO_PLACE] * 4 and _no(passage="x" * 8001) == explain.TOO_LONG and _no(question=" ") == explain.NO_QUESTION
+      and why_value(S.questioned, None) == explain.NO_PLACE, asked1)
+RECORD = {"picks": PICKS, "document": doc}
+DOC_READ = ("# Regime B ahead of A; C level with A\n\nB is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2].\n\n## 1. B is ahead of A\n" + SEC1B + "\n\n## 2. C is level with A\n" + SEC2
+            + "\n\n## Limitations and open questions\n- Six seasons on one site [chain 1].\n- The replay of chain 2 gave other numbers.\n- Not every soil was sampled alike.")
+NUMS_READ = ("- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n"
+             "- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)")
+CHAINS_READ = ("=== chain 1 (key) ===\nQUESTION: Does regime B raise yield over regime A once soil type is taken into account?\nFOUND: Regime B gives more grain than A on the same soil\n"
+               "IN SHORT: On the same soil, regime B gives 0.55 t/ha more grain than regime A, with a range from 0.36 to 0.74.\nLIMITS: Six seasons on one site. Repeat on a second site.\n\n"
+               "=== chain 2 (supporting) ===\nQUESTION: And how does regime C compare with A on the same footing?\nFOUND: Regime C is level with regime A\n"
+               "IN SHORT: The gap is 0.04 t/ha; its range takes in zero.")
+m10 = Model(("It means the gap takes in zero [chain 2].", {"cost": 0.0031}))
+said1 = S.answer(m10, MAT, RECORD, asked1)
+sys10, user10, kw10 = m10.seen[0]
+check("answer: one call - the ask part of the instructions, at a lowered effort - that reads the document as its reader has it - the title, the opening, the sections under their numbers, "
+      "the limitations under the page's own heading -, the numbers it keeps each with its chain, the chains it is written from - key, then supporting: each its question, what it found, "
+      "its report's first part and, where it gave any, its limits -, where the passage stands, the words selected and the question. The exchange as it is kept: what was asked, the "
+      "answer, what the call cost, when",
+      len(m10.seen) == 1 and sys10 == S.PROMPTS["ask"] and kw10.get("effort") == S.EFFORT and S.LIMITS_HEAD == "Limitations and open questions"
+      and user10 == "DOCUMENT:\n" + DOC_READ + "\n\nNUMBERS:\n" + NUMS_READ + "\n\nCHAINS:\n\n" + CHAINS_READ + "\n\nWHERE: in the synthesis\n\nPASSAGE:\nlevel\nwith A\n\nASKED:\nLevel in what sense?"
+      and {k: v for k, v in said1.items() if k != "when"} == {**asked1, "answer": "It means the gap takes in zero [chain 2].", "cost": 0.0031} and abs(said1["when"] - time.time()) < 60, user10)
+asked2 = S.questioned({"passage": "C is level with A", "at": 1, "quote": "zero", "question": "Why zero?"})
+m11 = Model("Because the range runs from below zero to above it.")
+said2 = S.answer(m11, [c for c in MAT if c["id"] != "r2"], dict(RECORD, asked=[said1]), asked2)
+user11 = m11.seen[0][1]
+check("... a question asked later reads what was asked about the document before - the conversation, named this document's - and, at a passage asked about before, says so by that "
+      "question's number; a chain that is no longer on record is left out of what it reads",
+      ("\n\nCONVERSATION (what the person asked about this document before, oldest first):\n[1] Selected in the synthesis: level with A\n    Asked: Level in what sense?\n"
+       "    You answered: It means the gap takes in zero [chain 2].\n\nWHERE: at the passage of [1] again\n\nPASSAGE:\nzero\n\nASKED:\nWhy zero?") in user11
+      and user11.endswith("ASKED:\nWhy zero?") and "=== chain 2" not in user11 and "=== chain 1 (key) ===" in user11 and said2["answer"].startswith("Because the range"), user11[-700:])
+m12 = Model("", "  ")
+check("... no answer to keep: a thread with no document written, and a document asked about as often as one may be, are said so and no call is made; an empty reply is asked for once "
+      "more - in an explanation's words, which ask for the answer -, and empty twice it ends on the reason, the calls counted",
+      why_not(lambda: S.answer(Model(), MAT, {"picks": PICKS}, asked1)) == (S.NOT_WRITTEN, 0) and S.NOT_WRITTEN == "This thread has no synthesis written: there is nothing to ask about."
+      and why_not(lambda: S.answer(Model(), MAT, dict(RECORD, asked=[said1] * explain.EXCHANGES), asked1)) == (S.ASKED_OUT, 0)
+      and S.ASKED_OUT == "This synthesis was asked about 100 times, and that is the most."
+      and why_not(lambda: S.answer(m12, MAT, RECORD, asked1)) == ("No explanation was written: the model's reply could not be used (it is empty).", 2)
+      and m12.seen[1][1] == m12.seen[0][1] + "\n\nYour last reply could not be read: it is empty. Reply with the answer and nothing else.", [u[-90:] for s, u, k in m12.seen])
 
 # ------------------------------------------------------------------------------- as it is kept
 work = tempfile.mkdtemp(prefix="synthesis_")

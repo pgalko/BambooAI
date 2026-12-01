@@ -24,7 +24,11 @@
 // longer has keeps its note at the tab's foot. Marks and notes are drawn into a tab and never kept in a chain's
 // markup: the page's copy of a chain is taken when its run ends, before anything can be asked about it.
 //
-// window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build }
+// A thread's synthesis is asked about the same way, in its own dialog (synthesis.js, 0387): the tools for a passage
+// in a text - read, found, marked, its note put under it - are lent to it as ExplainUI.text. The marks handled here
+// are the content pane's alone.
+//
+// window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build, text }
 
 (function () {
     'use strict';
@@ -58,7 +62,8 @@
     function view(tab) { return tab === 'answer' ? currentData.summaryViewMode || 'technical' : ''; }
     // the text of a tab: what the report, the code or the output is drawn into
     function body(tab) { const root = byId('content-' + tab); return root ? root.querySelector('.markdown-content') : null; }
-    function marksOf(k) { return Array.from(document.querySelectorAll('.xp-mark[data-k="' + k + '"]')); }
+    // the marks of a note - the content pane's: the synthesis's dialog has marks of its own, numbered as these are (synthesis.js)
+    function marksOf(k) { return Array.from(byId('contentOutput').querySelectorAll('.xp-mark[data-k="' + k + '"]')); }
     // the plots of the tab on screen, in order: the page's own cards, each with its plot's id - the library that draws
     // an interactive plot builds a box of the cards' class inside it, which is no plot; and a plot's name, as its card
     // says it
@@ -183,13 +188,14 @@
     // ------------------------------------------------------------ the note
     // The note under the text its passage ends in. In a block of code: after the line - the text is cut behind the
     // line's end, and the note stands there. In a list: at the end of the item, so that the list stays one. Elsewhere:
-    // after the part of the tab's text that holds the passage - its paragraph, its heading, its table
-    function put(note, last) {
+    // after the part of the text that holds the passage - its paragraph, its heading, its table. `text`: the text the
+    // passage stands in - a tab's, where none is given
+    function put(note, last, text) {
         const pre = last.closest('pre'), item = last.closest('li');
         if (!pre && item) { item.append(note); return; }
         if (!pre) {
             let block = last;
-            while (!block.parentNode.matches('.markdown-content')) block = block.parentNode;
+            while (!(text ? block.parentNode === text : block.parentNode.matches('.markdown-content'))) block = block.parentNode;
             block.after(note);
             return;
         }
@@ -266,12 +272,12 @@
     function drawn() { if (watch) watch.takeRecords(); }
     // the answer being written, as far as it has come, in its note
     function tick() {
-        const live = document.querySelector('.xp-note .live .a');
+        const live = byId('contentOutput').querySelector('.xp-note .live .a');
         if (live) { live.textContent = asking.answer.trim(); drawn(); }
     }
     // the note of a place brought into view, where it is drawn
     function show(at) {
-        const note = document.querySelector('.xp-note[data-k="' + notes().findIndex(n => n.key === at) + '"]');
+        const note = byId('contentOutput').querySelector('.xp-note[data-k="' + notes().findIndex(n => n.key === at) + '"]');
         if (note && note.scrollIntoView) note.scrollIntoView({ block: 'nearest' });
     }
 
@@ -389,7 +395,11 @@
 
     function initialize() {
         // a press may end as a selection: what is selected is known only once the browser has settled it (selection.js)
-        document.addEventListener('click', e => { const mark = e.target.closest ? e.target.closest('.xp-mark') : null; if (mark) setTimeout(() => toggle(mark), 0); });
+        // - a mark in the content pane: the synthesis's dialog handles its own (synthesis.js)
+        document.addEventListener('click', e => {
+            const mark = e.target.closest ? e.target.closest('.xp-mark') : null;
+            if (mark && byId('contentOutput').contains(mark)) setTimeout(() => toggle(mark), 0);
+        });
         // a tab drawn again - or drawn on: the code highlighted, the formulas set - has lost its marks: they are put
         // back when the browser says what changed. A change in a tab that holds no passages is none of this module's:
         // an interactive plot draws inside itself over and over, and the plots of a finished analysis stay as drawn
@@ -400,5 +410,7 @@
         watch.observe(byId('contentOutput'), { childList: true, subtree: true });
     }
 
-    window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build };
+    window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build,
+                         // a passage in a text - read, found, marked, its note put under it: the synthesis's document uses these too
+                         text: { key, sign, read, count, find, held, wrap, unmark, lose, put, fill } };
 })();

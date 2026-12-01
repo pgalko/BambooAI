@@ -14,6 +14,11 @@ call is given all of it (conversation()), so a question builds on the answers be
 the run (Run.explained) together with where its passage stands (taken()): the page marks the passage and shows under
 it what was asked there. Exchanges with the same place are one note; the first of them is about the passage itself,
 the later ones about words selected there or in the answers under it.
+
+A passage of a thread's synthesis is asked about the same way (analyst/synthesis.py, answer(); 0387): it stands in no
+tab but in the synthesis - SYNTHESIS -, and its exchanges are kept with the synthesis. What is taken of the page's
+request (taken()), where a passage stands (where()), the conversation (conversation()) and the reading of the answer
+(read()) are the ones here.
 """
 from __future__ import annotations
 
@@ -34,6 +39,8 @@ with open(os.path.join(os.path.dirname(__file__), "explain.md"), encoding="utf-8
 # passage is a plot, by its name there
 TABS = {"answer": "the Answer tab", "code": "the Code tab", "code_exec_results": "the Results tab", "plot": "the Plots tab"}
 PLOT = "plot"
+SYNTHESIS = "synthesis"          # no tab: a passage of a thread's synthesis stands in its document (analyst/synthesis.py)
+PLACES = {**TABS, SYNTHESIS: "the synthesis"}      # where a passage can stand, as the prompt says it
 # the two versions of the Answer tab: a passage stands in one of them
 VIEWS = {"technical": "the technical report", "simplified": "the report in plain language"}
 EFFORT = ("low", "medium")       # a short answer over what is in view: the seat's effort is lowered for it
@@ -68,14 +75,15 @@ def place(asked: dict) -> tuple:
     return asked["tab"], asked["view"], asked["at"], asked["passage"]
 
 
-def taken(data: dict) -> dict:
+def taken(data: dict, tabs=TABS) -> dict:
     """What the page asks, as it is kept: where the passage stands - `tab`, for the Answer tab `view`, which of its two
     versions; `passage`, the text as the page finds it again, and `at`, which of its occurrences there - then `quote`,
-    the words selected, and `question`. Raises ValueError with the reason, in words for the person."""
+    the words selected, and `question`. `tabs`: where a passage may stand - an analysis' tabs; for a question about a
+    synthesis, SYNTHESIS alone. Raises ValueError with the reason, in words for the person."""
     data = data if isinstance(data, dict) else {}
     tab, view, at = data.get("tab"), data.get("view") or "", data.get("at")
     passage, quote, question = (data.get(key).strip() if isinstance(data.get(key), str) else "" for key in ("passage", "quote", "question"))
-    if tab not in TABS or view not in (VIEWS if tab == "answer" else ("",)) or not passage or not isinstance(at, int) or isinstance(at, bool) or at < 0:
+    if tab not in tabs or view not in (VIEWS if tab == "answer" else ("",)) or not passage or not isinstance(at, int) or isinstance(at, bool) or at < 0:
         raise ValueError(NO_PLACE)
     if len(passage) > PASSAGE_CHARS or len(quote) > PASSAGE_CHARS:
         raise ValueError(TOO_LONG)
@@ -97,12 +105,12 @@ def where(asked: list, k: int) -> str:
     first = next(i for i, x in enumerate(asked) if place(x) == place(asked[k]))
     if first < k:
         return f"at the passage of [{first + 1}] again"
-    return f"in {TABS[asked[k]['tab']]}" + (f", {VIEWS[asked[k]['view']]}" if asked[k]["view"] else "")
+    return f"in {PLACES[asked[k]['tab']]}" + (f", {VIEWS[asked[k]['view']]}" if asked[k]["view"] else "")
 
 
-def conversation(asked: list) -> str:
-    """What was asked about the analysis before, oldest first, each under its number: where its passage stands, the
-    words selected, the question and the answer. The newest answers whole while together they fit
+def conversation(asked: list, of: str = "this analysis") -> str:
+    """What was asked about the analysis before - or about `of` -, oldest first, each under its number: where its
+    passage stands, the words selected, the question and the answer. The newest answers whole while together they fit
     CONVERSATION_CHARS; the older ones cut to their opening. '' where nothing was asked."""
     whole, room = len(asked), CONVERSATION_CHARS
     while whole and room >= len(asked[whole - 1]["answer"]):
@@ -110,7 +118,7 @@ def conversation(asked: list) -> str:
         room -= len(asked[whole]["answer"])
     lines = [f"[{k + 1}] Selected {where(asked, k)}: {_line(x['quote'], LINE_CHARS)}\n    Asked: {_line(x['question'], LINE_CHARS)}\n"
              f"    You answered: {x['answer'] if k >= whole else _line(x['answer'], OPENING_CHARS)}" for k, x in enumerate(asked)]
-    return "CONVERSATION (what the person asked about this analysis before, oldest first):\n" + "\n".join(lines) if lines else ""
+    return f"CONVERSATION (what the person asked about {of} before, oldest first):\n" + "\n".join(lines) if lines else ""
 
 
 def analysis(nb: Notebook, run: Run) -> str:

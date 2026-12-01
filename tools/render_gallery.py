@@ -89,6 +89,8 @@ STATES = {
     'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses
     'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the key numbers, the figures; its bar offers Save
     'synthesis_saved': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc(true);",      # ... and of a thread saved with it: the bar reads Saved (0382)
+    'synthesis_asked': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.asked();",       # the document asked about (0387): its passages marked, a note open under its paragraph
+    'synthesis_asking': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.asking();",     # ... and a question being typed in the line under a paragraph
     'synthesis_bar': DAGRE + SYNTHESIS + "gallerySynthesis.bar();",             # the Workflow map before a synthesis is written: the bar that starts one (0375)
     'synthesis_map': DAGRE + SYNTHESIS + "gallerySynthesis.map(true);",         # the Workflow map: the thread's box over the chains, the pointer on it - the chains it is written from lit
 }

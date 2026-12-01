@@ -13,6 +13,11 @@ The synthesis is made in three steps, and nothing in it is computed or drawn aga
            (write()). Every number in the text is one of the numbers kept: a text with another is written once more,
            told which; a number that stays is marked on the page (the document's `flags`).
 
+A passage of the document can be asked about (answer(), 0387): one call answers in a few plain sentences, from the
+document, the numbers it keeps and the chains it is written from. The exchange is kept with the synthesis, at its
+passage, and goes with the document when another is written in its place. It is an explanation's engine that takes
+the page's request, keeps the conversation and reads the answer (analyst/explain.py).
+
 The person can say what the document is to make of all this - what to lead with, what to stress or play down, what
 to give in detail (instructed(), 0386). Their instructions are the last part of the prompt of every call of the
 writing, and of the outline's when it is made under them. They shape the text and add nothing to it: a number
@@ -38,7 +43,7 @@ import threading
 import time
 from typing import Callable, Dict, List, Optional
 
-from analyst import architect
+from analyst import architect, explain
 from analyst.notebook import Notebook, Run
 from analyst.report import numbers_missing
 from analyst.routines import corrected_by, parse_result_line
@@ -50,7 +55,7 @@ def _prompts() -> Dict[str, str]:
     return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
 
 
-PROMPTS = _prompts()             # the instructions of the four calls: suggest, outline, section, closing
+PROMPTS = _prompts()             # the instructions of the five calls: suggest, outline, section, closing, ask
 MARKS = ("key", "supporting", "out")
 ENDED = ("answered", "stopped", "failed", "asked")      # a chain that ended; a brief not yet run, or a chain running, is none of the synthesis
 EFFORT = ("low", "medium")       # judgement and prose over a given record, not long thought: the seat's effort is lowered to this
@@ -71,6 +76,9 @@ UNKEPT = ("Your text has numbers that are not among NUMBERS: {numbers}. Write it
 NO_CHAINS = "No chain of this thread has ended: there is nothing to put together yet."
 NOTHING_KEPT = "No chain is marked Key or Supporting: mark one, then go on."
 NO_SECTION = "The outline has no section: add one, or make the outline again."
+NOT_WRITTEN = "This thread has no synthesis written: there is nothing to ask about."
+ASKED_OUT = f"This synthesis was asked about {explain.EXCHANGES} times, and that is the most."
+LIMITS_HEAD = "Limitations and open questions"      # the document's last part, as the page heads it (synthesis.js)
 _TAGS_RE = re.compile(r"^(?:\((?:test|corrects)[^)]*\)\s*)+")      # a RESULT line's own tags: whose test it is, what it corrects
 _CITE_RE = re.compile(r"\[chains?\s+[^\]]*\]|\(?\b(?:Figures?|Fig\.)\s+A?\d+(?:\s*(?:,|and|&)\s*A?\d+)*\)?", re.I)
 _ID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
@@ -467,6 +475,45 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
             "cites": {str(c["n"]): c["id"] for c in chains},
             "kept": {m: [r for r, v in use.items() if v == m] for m in ("key", "supporting")},
             "chains": len(chains), "when": time.time(), "cost": round(cost, 4)}
+
+
+# ------------------------------------------------------------------ a question about the document
+def questioned(data) -> dict:
+    """What the page asks about a passage of the document (0387), as it is kept: explain.taken() of a passage that
+    stands in the synthesis - `passage`, the text as the page finds it again in the document, and `at`, which of its
+    occurrences there; `quote`, the words selected; `question`. Raises ValueError with the reason, in words for the
+    person."""
+    return explain.taken({**(data if isinstance(data, dict) else {}), "tab": explain.SYNTHESIS, "view": ""}, tabs=(explain.SYNTHESIS,))
+
+
+def _read(doc: dict) -> str:
+    """The document as its reader has it: its title, its opening, its sections under their numbers, its limitations."""
+    sections = "\n\n".join(f"## {k + 1}. {s['heading']}\n{s['text']}" for k, s in enumerate(doc["sections"]))
+    return f"# {doc['title']}\n\n{doc['opening']}\n\n{sections}\n\n## {LIMITS_HEAD}\n" + "\n".join(f"- {p}" for p in doc["limitations"])
+
+
+def answer(llm: Callable, chains: List[dict], record: dict, asked: dict) -> dict:
+    """One question about a passage of the document (ask in synthesis.md), answered by one call - asked once more
+    where the reply is empty. `asked`: the request as questioned() returns it. The call reads the document, the
+    numbers it keeps, the chains it is written from - those still on record -, what was asked about the document
+    before, and where the passage stands: in the synthesis, or at the passage of an earlier question. Returns the
+    exchange as it is kept with the synthesis - `asked` with "answer", "cost" and "when"; raises architect.Failed with
+    the reason, in words for the person."""
+    doc, before = record.get("document"), record.get("asked") or []
+    if not isinstance(doc, dict):
+        raise architect.Failed(NOT_WRITTEN)
+    if len(before) >= explain.EXCHANGES:
+        raise architect.Failed(ASKED_OUT)
+    by_id = {c["id"]: c for c in chains}
+    heads = ["\n".join(_head(by_id[r], role) + ([f"LIMITS: {by_id[r]['limits']}"] if by_id[r]["limits"] else []))
+             for role in ("key", "supporting") for r in doc["kept"][role] if r in by_id]
+    talk, now = explain.conversation(before, "this document"), before + [asked]
+    parts = ["DOCUMENT:\n" + _read(doc),
+             "NUMBERS:\n" + ("\n".join(f"- {doc['facts'][i]['text']} (chain {doc['facts'][i]['n']})" for i in doc["numbers"]) or "(none)"),
+             "CHAINS:\n\n" + ("\n\n".join(heads) or "(none on record)")]
+    parts += ([talk] if talk else []) + [f"WHERE: {explain.where(now, len(now) - 1)}", f"PASSAGE:\n{asked['quote']}", f"ASKED:\n{asked['question']}"]
+    text, _, cost = architect.ask(llm, PROMPTS["ask"], "\n\n".join(parts), explain.read, EFFORT, explain.AGAIN, explain.UNREAD)
+    return {**asked, "answer": text, "cost": round(cost, 4), "when": time.time()}
 
 
 # ------------------------------------------------------------------ as it is kept

@@ -443,7 +443,7 @@ class Scenario:
             return "", self.architect(user)
         if system.startswith("You propose the questions to analyse next"):
             return "", self.next_questions(user)
-        if system.startswith("You explain"):
+        if system.startswith(("You explain", "You answer a question about a synthesis")):      # a passage of an analysis, or of a thread's synthesis (0387)
             return "", self.explain(user)
         if system.startswith("You are drawing the figures"):
             return "", self.figures(user)
@@ -467,7 +467,8 @@ class Scenario:
     def explain(self, user):
         """An explanation, read off its prompt: it says back the words the person selected, where the prompt says they
         stand, and how many questions the conversation holds - so a walk can tell that each of them reached the model;
-        and, where a picture rode with the prompt - a plot's -, that it did."""
+        and, where a picture rode with the prompt - a plot's -, that it did. A question about a passage of a thread's
+        synthesis is answered the same way: its prompt names the same parts."""
         where = (re.search(r"^WHERE: (.*)$", user, re.M) or [None, ""])[1]
         passage = (re.search(r"^PASSAGE:\n(.*?)\n\n(?:PICTURE: |ASKED:\n)", user, re.S | re.M) or [None, ""])[1]
         said = EXPLAINED.format(passage=" ".join(passage.split()), where=where, before=len(re.findall(r"^\[\d+\] Selected ", user, re.M)))

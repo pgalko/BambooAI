@@ -10,13 +10,18 @@
 // document's bar, saves the thread whole with it, and reads Saved from then; a synthesis not saved stays with its
 // thread, and goes with it.
 //
+// The document can be asked about (0387): text selected in it gets the page's bar (selection.js), and Ask opens a line
+// under the paragraph - the question is typed where its answer will stand. One call answers; the passage stays
+// marked, and what was asked about it stands in a note under it, as in a tab of an analysis. What was asked is kept
+// with the synthesis, and goes when the document is written again.
+//
 // The dialog is opened from the Workflow map (workflowGraph.js, head()): until a synthesis is written, from the bar at
 // the top of the map - Create Synthesis -; then from its box over the chains, which lights the chains it is written
 // from under the pointer (0375: one box, dashed until written, did both). In Saved workflows, the card of a thread
 // with a synthesis has a Synthesis button: the workflow is brought on screen and the dialog opens on it - the one
 // dialog, with every control (0385: until then a reader of its own; fromCard()).
 //
-// window.SynthesisUI = { head, open, holds, dressCard, build, lines, WORDS, state, records } - the dialog is made on
+// window.SynthesisUI = { head, open, holds, dressCard, asks, build, lines, WORDS, state, records } - the dialog is made on
 // first use; the ways in - the map's bar and box, the card's button - carry their own handlers
 
 (function () {
@@ -43,7 +48,8 @@
         unwritten: 'Nothing is written yet', outlineHelp: 'Click a name to change it. Drag sections, or the chains, numbers and plots between them. In a section × takes an item out of it; elsewhere × leaves it out of the synthesis.',
         write: 'Write', minute: 'About a minute.', query: ' Counts as one query.', outlineAgain: 'Outline again', back: 'Back to pick',
         instructions: { name: 'Custom instructions', optional: '— optional', hint: 'What to lead with, what to stress or play down, what to give in detail.' },
-        replace: when => 'This replaces the synthesis written on ' + when + '.', replaceYes: 'Replace', replaceNo: 'Keep it',
+        replace: (when, asked) => 'This replaces the synthesis written on ' + when + (asked ? ', and what was asked about it' : '') + '.', replaceYes: 'Replace', replaceNo: 'Keep it',
+        ask: { hint: 'Ask about the words you selected', send: 'Ask', wait: 'An answer is being written. Wait for it.' },
         working: { pick: 'Marking the chains…', outline: 'Making the outline…', write: (d, of) => 'Writing ' + (d < of - 1 ? 'section ' + (d + 1) + ' of ' + (of - 1) : 'the opening') + '…' },
         keyNumbers: 'Key numbers', what: 'What', chainCol: 'Chain', numberCol: 'Number', limitsHead: 'Limitations and open questions',
         appendix: 'Appendix: supporting plots', contents: 'Contents', openingToc: 'Opening',
@@ -61,10 +67,14 @@
     const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
     const BOOKMARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
     const MARKS = ['key', 'supporting', 'out'];
+    const ASK_ICON = '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+    const SEND_ICON = '<svg viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+    const QUESTION = 4000;         // characters of a question about the document, at most: as a question is kept (analyst/brief.py, QUESTION_CHARS)
     const INSTRUCTIONS = 1000;     // characters of the person's instructions for the document, at most: as the engine bounds them (analyst/synthesis.py, INSTRUCTIONS_CHARS)
 
     const st = { open: false, thread: null, step: 'pick', chains: [], picks: null, why: {}, outline: null, instructions: '', record: null, figures: {},
-                 opened: {}, folded: {}, busy: '', progress: null, confirm: false, saving: false };
+                 opened: {}, folded: {}, busy: '', progress: null, confirm: false, saving: false,
+                 note: '', line: null, asking: null };      // what was asked about the document: the note that is open, the question being typed, the exchange being written
     const records = {};            // of each thread the page has asked about: {record} as the server keeps it, or {asking: true}
     let modal = null, opener = null;
 
@@ -223,7 +233,7 @@
                 '<button class="ui-btn ghost sm sy-add" data-act="add-sec">' + WORDS.addSection + '</button>' + tray + fixed(...WORDS.limits) +
                 fixed(...WORDS.appendixPart, appendixPlots().map(id => build.item('pt', id)).join('')) + '</div>';
             const when = st.record && st.record.document ? day(st.record.document.when) : '';
-            const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
+            const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when, ((st.record && st.record.asked) || []).length > 0)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
                 '<button class="ui-btn sm" data-act="keep">' + WORDS.replaceNo + '</button></span></div>' : '';
             // the person's instructions for the document (0386), over Write: a field of the kit, held while a step is made
             const box = '<div class="ui-field sy-instructions"><label for="sy-instructions">' + WORDS.instructions.name + ' <span class="ui-muted">' + WORDS.instructions.optional + '</span></label>' +
@@ -271,7 +281,7 @@
             const keep = kept(doc) ? '<span class="ui-btn sm sy-keep saved" title="' + esc(WORDS.keep.kept) + '">' + BOOKMARK + WORDS.keep.saved + '</span>'
                 : '<button class="ui-btn sm sy-keep" data-act="save" title="' + esc(WORDS.keep.tip) + '"' + (st.saving ? ' disabled' : '') + '>' + BOOKMARK + (st.saving ? WORDS.keep.saving : WORDS.keep.save) + '</button>';
             const bar = '<div class="sy-docbar">' + (more ? '<span class="new"><i></i>' + esc(WORDS.since(more)) + '</span>' : '') + '<span class="sp"></span>' +
-                '<button class="ui-btn sm" data-act="change">' + WORDS.change + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button>' + keep + '</div>';
+                '<button class="ui-btn sm" data-act="change"' + (st.busy ? ' disabled' : '') + '>' + WORDS.change + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button>' + keep + '</div>';
             return '<div class="sy-body doc">' + toc + '<div class="sy-docwrap" id="sy-top">' + bar + '<article class="sy-doc"><h1>' + esc(doc.title) + '</h1><p class="sy-by">' +
                 esc(build.by(doc)) + '</p>' + build.article(doc, false) + '</article></div></div>';
         }
@@ -301,14 +311,25 @@
         modal.addEventListener('click', onClick);
         modal.addEventListener('change', onChange);
         modal.addEventListener('focusout', onEdit);
-        modal.addEventListener('input', e => { if (e.target.id === 'sy-instructions') st.instructions = e.target.value; });      // the instructions, as they are typed: the dialog drawn again shows them as they stand
+        // what is typed is taken as it is typed - the instructions, a question about the document -: the dialog drawn again shows it as it stands
+        modal.addEventListener('input', e => {
+            if (e.target.id === 'sy-instructions') st.instructions = e.target.value;
+            else if (st.line && e.target.closest && e.target.closest('.xp-ask')) st.line.question = e.target.value;
+        });
+        modal.addEventListener('submit', e => { e.preventDefault(); send(); });
+        // the line of a question left with nothing typed goes
+        modal.addEventListener('focusout', e => { if (st.line && !st.line.question.trim() && e.target.closest && e.target.closest('.xp-ask')) { st.line = null; draw(); } });
         modal.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.getAttribute && e.target.getAttribute('data-edit')) { e.preventDefault(); e.target.blur(); } });
         modal.addEventListener('dragstart', onDrag);
         modal.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('[data-drop], .sy-sec')) e.preventDefault(); });
         modal.addEventListener('drop', onDrop);
         // Escape shuts the dialog, but not while a plot is open full size over it: that view shuts first (content-rendering.js),
-        // so the dialog hears the key before it does
-        document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !fullSize()) { e.stopPropagation(); close(); } }, true);
+        // so the dialog hears the key before it does. A question being typed goes first, and the dialog stays
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape' || !st.open || fullSize()) return;
+            e.stopPropagation();
+            if (st.line) { st.line = null; draw(); } else close();
+        }, true);
         return modal;
     }
     function draw() {
@@ -317,9 +338,12 @@
         const sub = WORDS.sub(items().filter(ended).length);
         const body = st.step === 'doc' ? build.doc() : (st.step === 'outline' ? build.outline() : build.pick());
         const scrolled = Array.from(m.querySelectorAll('.sy-list, .sy-outline, .sy-docwrap, .sy-side')).map(el => [el.className, el.scrollTop]);
+        const typing = !!m.querySelector('.xp-ask input') && document.activeElement === m.querySelector('.xp-ask input');
         m.innerHTML = '<div class="sy-dlg" data-step="' + st.step + '">' + build.head(sub) + body + '</div>';
         scrolled.forEach(([cls, top]) => { const el = m.querySelector('.' + cls.split(' ')[0]); if (el && top) el.scrollTop = top; });
         drawPlots(m);
+        dress();
+        if (typing && m.querySelector('.xp-ask input')) m.querySelector('.xp-ask input').focus();      // a question being typed stays the one typed into
     }
     // The plots - of the chains in Pick and in the outline, as the page holds them; of the document, as kept -, each a
     // picture of the plot drawn at the size it was made for, shrunk where it stands: its words shrink with it, so nothing
@@ -370,9 +394,10 @@
         const x = m.querySelector('.sy-head .x');
         if (x && typeof x.focus === 'function') x.focus();
     }
+    // shut, the dialog holds nothing: the marks and the notes of a document asked about are not left in the page (0387)
     function close() {
         st.open = false; st.confirm = false;
-        if (modal) modal.style.display = 'none';
+        if (modal) { modal.style.display = 'none'; modal.innerHTML = ''; }
         if (opener && typeof opener.focus === 'function') { try { opener.focus(); } catch (e) { /* gone */ } }
         opener = null;
     }
@@ -380,25 +405,28 @@
     // ------------------------------------------------------------ the server
     function thread() { return typeof currentData !== 'undefined' && currentData && currentData.thread_id != null ? String(currentData.thread_id) : null; }
     // a step that makes model calls: one at a time, never beside an analysis or another call beside the analyses - they share the instance's stream
+    const waiting = () => (st.busy === 'ask' ? WORDS.ask.wait : WORDS.wait);
     function blocked() {
-        if (st.busy) { say(WORDS.wait); return true; }
+        if (st.busy) { say(waiting()); return true; }
         if (running()) { say(WORDS.busy); return true; }
         return ['NextQuestionsUI', 'ExplainUI', 'SimplifyUI'].some(k => window[k] && window[k].holds());
     }
     // A step asked of the server. While it is made the dialog holds its other steps, and the page every analysis
     // (holds()): so the hold is given back where the step does not start - held on, it would keep the page from
-    // every analysis until it was loaded again (0385)
-    function call(url, body, busy, take) {
+    // every analysis until it was loaded again (0385). `live(text)`: what the model writes, as it comes - an answer is
+    // shown while it is written. A refusal of the account's says why in its message
+    function call(url, body, busy, take, live) {
         let out = {}, sent;
         st.busy = busy; st.error = ''; st.progress = null;
         try { draw(); sent = post(url, body); } catch (e) { st.busy = ''; throw e; }
         return sent.then(r => window.ArchitectUI.readStream(r, d => {
             if (d.type === 'synthesis_progress') { st.progress = { done: Number(d.done) || 0, of: Number(d.of) || 1 }; draw(); }
             else if (d.synthesis) out = d.synthesis;
-            else if (d.error || d.routine_error) out = { error: d.error || d.routine_error };
+            else if (d.message || d.error || d.routine_error) out = { error: d.message || d.error || d.routine_error };
+            else if (live && typeof d.text === 'string') live(d.text);
         })).catch(() => { out = { error: WORDS.none + ': ' + WORDS.unreachable + '.' }; }).then(() => {
             st.busy = ''; st.progress = null;
-            if (out.error || (!out.chains && !out.outline && !out.document)) st.error = out.error || WORDS.none + '.';
+            if (out.error || (!out.chains && !out.outline && !out.document && !out.asked)) st.error = out.error || WORDS.none + '.';
             else take(out);
             draw();
             return !out.error;
@@ -426,6 +454,7 @@
         // (0385: Change on a document this page had not written drew Pick from marks no opening had set)
         st.chains = []; st.picks = { chains: {}, numbers: [], plots: {}, off: [] }; st.why = {};
         st.instructions = '';                                        // the person's instructions come with the marks, as the synthesis keeps them (pick)
+        st.note = ''; st.line = null; st.asking = null;              // no note open, no question being typed
         Object.keys(held).forEach(k => delete held[k]);
         if (st.record.document) { st.step = 'doc'; show(); figuresOf(tid); return; }
         st.step = 'pick';
@@ -473,11 +502,105 @@
         Promise.resolve(saveToFavourites('all', !!quiet)).catch(() => false).then(() => { st.saving = false; draw(); redraw(); });
     }
 
+    // ------------------------------------------------------------ what was asked about the document (0387)
+    // A passage of the document is asked about as a passage of an analysis is, with that module's tools (explain.js,
+    // ExplainUI.text). Ask on a selection opens a line under the passage's paragraph, where the question is typed and
+    // its answer will stand; the passage stays marked, and what was asked about it is a note under it - one note open
+    // at a time, a click on a marked passage opens its note or shuts it. A question about words selected in a note,
+    // or in a marked passage, joins that note. Every drawing of the dialog draws the document afresh, so the marks,
+    // the open note and the line are put into it after each (dress()). The exchanges are the synthesis's: the server
+    // keeps them, and the record brings them back. The PDF is drawn of its own, and has none of this
+    const ASK = { tab: 'synthesis', view: '' };      // where a passage of the document stands, as an exchange says it (analyst/explain.py, SYNTHESIS)
+    const tools = () => window.ExplainUI.text;
+    const article = () => (modal && st.open && st.step === 'doc' ? modal.querySelector('.sy-doc') : null);
+    // What was asked, as notes: exchanges at one passage are one note, in the order the passages were first asked
+    // about, the exchange being written among them; the passage a question is being typed for is a note too, with
+    // nothing asked yet
+    function notes() {
+        const out = [], at = x => { let n = out.find(o => o.key === tools().key(x)); if (!n) out.push(n = { key: tools().key(x), passage: x.passage, at: x.at, asked: [] }); return n; };
+        ((st.record && st.record.asked) || []).concat(st.asking ? [st.asking] : []).forEach(x => at(x).asked.push(x));
+        if (st.line) at(st.line);
+        return out;
+    }
+    // The document dressed: every passage asked about marked where the text has it - at the document's foot where it
+    // has it no more -; the open note under its passage; the line of the question being typed under its passage, or
+    // under that passage's note
+    function dress() {
+        const text = article();
+        if (!text) return;
+        const T = tools(), all = notes(), marksOf = k => Array.from(text.querySelectorAll('.xp-mark[data-k="' + k + '"]'));
+        all.forEach((n, k) => { const map = T.read(text), span = T.find(map, n); if (span) T.wrap(map, span, k); else if (n.asked.length) T.lose(text, n, k); });
+        const open = all.findIndex(n => n.key === st.note), typed = st.line ? all.findIndex(n => n.key === T.key(st.line)) : -1;
+        let note = null;
+        if (open >= 0 && all[open].asked.length && marksOf(open).length) {
+            note = document.createElement('div');
+            note.className = 'xp-note'; note.dataset.k = open;
+            T.put(note, marksOf(open).pop(), text);
+            T.fill(note, all[open]);
+        }
+        if (typed >= 0 && marksOf(typed).length) {
+            const line = document.createElement('form');
+            line.className = 'xp-note xp-ask'; line.dataset.k = typed;
+            line.innerHTML = ASK_ICON + '<input type="text" maxlength="' + QUESTION + '" placeholder="' + esc(WORDS.ask.hint) + '" aria-label="' + esc(WORDS.ask.hint) + '" value="' + esc(st.line.question) + '">' +
+                '<button type="submit" title="' + WORDS.ask.send + '" aria-label="' + WORDS.ask.send + '">' + SEND_ICON + '</button>';
+            if (note && typed === open) note.after(line); else T.put(line, marksOf(typed).pop(), text);
+        }
+    }
+    // Where a selection in the document can be asked about: its passage - the document's text it holds, and which of
+    // its occurrences there - and the words selected. A selection in a note, or one that touches a marked passage, is
+    // at that note's passage: the question is a follow-up. Nothing while a step is being made, or where the selection
+    // lies outside the document
+    function passageAt(range) {
+        const text = article(), node = range.commonAncestorContainer, el = node.nodeType === 1 ? node : node.parentElement;
+        if (!text || st.busy || !text.contains(el)) return null;
+        const T = tools(), note = el.closest('.xp-note'), mark = note || Array.from(text.querySelectorAll('.xp-mark')).find(m => range.intersectsNode(m));
+        const others = note ? [] : Array.from(text.querySelectorAll('.xp-note'));      // a selection that runs across a note holds none of its words
+        others.forEach(o => { o.hidden = true; });
+        const quote = String(window.getSelection()).trim();
+        others.forEach(o => { o.hidden = false; });
+        if (mark) { const n = notes()[mark.dataset.k]; return n ? Object.assign({ passage: n.passage, at: n.at, quote }, ASK) : null; }
+        const map = T.read(text), span = T.held(map, range);
+        if (!span) return null;
+        const passage = map.text.slice(span[0], span[1] + 1);
+        return Object.assign({ passage, at: T.count(map.text, passage, span[0]), quote }, ASK);
+    }
+    // Ask on a selection (selection.js): the line under the passage's paragraph, the cursor in it. A passage asked about
+    // before has its note open over the line
+    function start(at) {
+        if (!article() || st.busy) return;
+        st.line = Object.assign({ question: '' }, at);
+        if (notes().find(n => n.key === tools().key(at)).asked.length) st.note = tools().key(at);
+        draw();
+        const box = modal.querySelector('.xp-ask input');
+        if (box) box.focus();
+    }
+    // The question typed, asked: the line gives way to the passage's note, open on the question, and the answer is
+    // shown in it as it is written; what the server then keeps is what the document is drawn with. Where no answer was
+    // made the reason is said, and the question goes
+    function send() {
+        const where = st.line, question = String((where && where.question) || '').trim();
+        if (!where || !question || blocked()) return;
+        const mine = st.asking = Object.assign({}, where, { question, answer: '', live: true });
+        st.line = null; st.note = tools().key(mine);
+        call('/synthesis/ask', { thread_id: st.thread, chains: listing(), passage: mine.passage, at: mine.at, quote: mine.quote, question }, 'ask',
+             out => { st.record.asked = out.asked; st.asking = null; },
+             text => { const box = article() && article().querySelector('.xp-note .live .a'); mine.answer += text; if (box) box.textContent = mine.answer.trim(); })
+            .then(() => { st.asking = null; if (st.error) { say(st.error); st.error = ''; } draw(); });
+    }
+    // a click on a marked passage: its note opens, or shuts - not where the press ended as a selection, which is the bar's
+    function toggle(k) {
+        const n = notes()[k];
+        if (!n || !n.asked.length || String(window.getSelection()).trim()) return;
+        st.note = st.note === n.key ? '' : n.key;
+        draw();
+    }
+
     // ------------------------------------------------------------ what the person does
     function onClick(e) {
         const t = e.target;
         if (t === modal) { close(); return; }
-        const b = t.closest ? t.closest('[data-act]') : null;
+        const b = t.closest ? t.closest('[data-act]') : null, mark = !b && t.closest ? t.closest('.xp-mark') : null;
+        if (mark) setTimeout(() => toggle(mark.dataset.k), 0);      // what is selected is known once the browser has settled it
         if (!b || b.hasAttribute('disabled')) return;
         const act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
         if (act === 'close') close();
@@ -651,8 +774,10 @@
     // an analysis may not start while a step of the synthesis is being made: they would share the instance's stream
     function holds() {
         if (!st.busy) return false;
-        say(WORDS.wait);
+        say(waiting());
         return true;
     }
-    window.SynthesisUI = { head, open, holds, dressCard, build, lines, WORDS, state: st, records };
+    window.SynthesisUI = { head, open, holds, dressCard, build, lines, WORDS, state: st, records,
+                           // the document as a place where text is selected and asked about (selection.js): its element while it is on screen, a selection's place, Ask on a place
+                           asks: { root: article, place: passageAt, start } };
 })();

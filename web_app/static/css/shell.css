@@ -138,8 +138,8 @@ body.br-hint .left-panel .icon-row .attach-menu-container, body.br-hint .left-pa
 .left-panel .icon-row .br-chip button { width: 18px; height: 18px; padding: 0; border: none; border-radius: 4px; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
 .left-panel .icon-row .br-chip button:hover { background: var(--bg-tertiary); color: var(--text-primary); }
 /* ---- asking about a selection (2026-11-27; selection.js): the bar beside selected text, the quote on the query box ---- */
-.selection-bar { position: fixed; z-index: 1001; display: none; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border-secondary); border-radius: var(--r-2); background: var(--bg-secondary); box-shadow: var(--shadow-medium); user-select: none; }
-.selection-bar.on { display: inline-flex; }
+.selection-bar { position: fixed; z-index: 1003; display: none; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--border-secondary); border-radius: var(--r-2); background: var(--bg-secondary); box-shadow: var(--shadow-medium); user-select: none; }
+.selection-bar.on { display: inline-flex; }      /* over the synthesis's dialog too: text is selected in its document (0387) */
 .selection-bar button { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: none; border-radius: var(--r-1); background: none; color: var(--text-primary); font-family: var(--font-ui); font-size: var(--fs-meta); cursor: pointer; }
 .selection-bar button:hover { background: var(--bg-tertiary); }
 .selection-bar button.ask { color: var(--c-model); }

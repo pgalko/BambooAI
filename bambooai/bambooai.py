@@ -1645,27 +1645,34 @@ class BambooAI:
         self.store.save(self.notebook)
         return run.explained
 
-    def synthesis(self, thread_id, work, settle=False):
+    def synthesis(self, thread_id, work, settle=False, beside=False):
         """A step of a thread's synthesis (analyst/synthesis.py, web_app/synthesis_routes.py): `work(llm, nb, progress)`
         reads the thread's record and makes the step's calls, on the Synthesis seat, logged as the Synthesis's under the
         chain of the thread's synthesis - its own, no analysis' -, kept until the synthesis is written. `settle`: the step
         is the writing, and the chain is charged then, the calls of the earlier steps with it: on the hosted edition a
-        synthesis is one query. One left unwritten is charged when the instance goes (cleanup). What `work` raises is
-        raised, the calls it made charged all the same. `progress(done, of)` tells the page how far the writing is.
-        Returns what `work` returns."""
+        synthesis is one query. One left unwritten is charged when the instance goes (cleanup). `beside`: the step is a
+        question about the synthesis as it is written (0387): its call is logged as the Explainer's under a chain of its
+        own and charged when it ends, as a question about an analysis is (_beside) - the chain of a synthesis being made
+        is left as it is. What `work` raises is raised, the calls it made charged all the same. `progress(done, of)`
+        tells the page how far the writing is. Returns what `work` returns."""
         self._ready(thread_id)
-        if str(thread_id) not in self._synthesising:
-            self._synthesising[str(thread_id)] = utils.next_chain_id()
-        seat, chain = self._synthesis_seat(), self._synthesising[str(thread_id)]
-        self._unsettled.add(chain)
+        if beside:
+            chain = utils.next_chain_id()
+        else:
+            if str(thread_id) not in self._synthesising:
+                self._synthesising[str(thread_id)] = utils.next_chain_id()
+            chain = self._synthesising[str(thread_id)]
+            self._unsettled.add(chain)
+        seat, label = self._synthesis_seat(), "Explainer" if beside else "Synthesis"
         try:
-            return work(lambda system, user, **kw: self._llm(system, user, seat=seat, label="Synthesis", chain=chain, **kw), self.notebook,
+            return work(lambda system, user, **kw: self._llm(system, user, seat=seat, label=label, chain=chain, **kw), self.notebook,
                         lambda done, of: self.output_manager.output_queue.put(json.dumps({"type": "synthesis_progress", "done": done, "of": of})))
         finally:
             if settle:                                 # written, or tried: a synthesis written again is a query of its own
                 self._synthesising.pop(str(thread_id), None)
                 self._unsettled.discard(chain)
-                self._charge(chain, "The synthesis")
+            if settle or beside:
+                self._charge(chain, "A question about a synthesis" if beside else "The synthesis")
 
     def simplify(self, thread_id, run_id):
         """The report of a finished analysis in plain language, written when the person asks for it (analyst/session.py

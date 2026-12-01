@@ -1,7 +1,8 @@
 // Asking about a selection (web_app/static/js/selection.js; 2026-11-27, the product owner's pick of three mockups): text
 // selected in the content pane gets a small bar - Ask, Copy - that takes no focus; Ask puts the selection on the query
 // box as a quote, and the question typed there is asked about the passage and explained where it stands (explain.js,
-// tests/analyst/test_explain.js). A plot is quoted whole, by its chat button, its picture beside its name.
+// tests/analyst/test_explain.js). A plot is quoted whole, by its chat button, its picture beside its name. The
+// document of a thread's synthesis is a second place where text is selected (0387): Ask there is the synthesis's own.
 // The module is driven here on the mini DOM, with stand-ins for what the mini DOM has not - the browser's selection and
 // the boxes of its lines - and the page's hooks are read from the source. The real thing, in a real browser on the real
 // page, is tests/e2e/test_selection.py.
@@ -197,6 +198,33 @@ const quoteOn = () => quote.classList.contains('on');
   window.SelectionUI = S;
   check('... and on a page without this module, the words alone', $('queryInput').value === '');
 
+  // ---- a second place where text is selected: the document of a thread's synthesis, while it is on screen (0387)
+  const article = doc.createElement('article'); article.innerHTML = '<p id="docline">Regime B gives more grain than A</p>'; doc.body.appendChild(article);
+  const syn = { on: true, can: true, started: [] };
+  window.SynthesisUI = { asks: { root: () => (syn.on ? article : null), place: range => (syn.can && range ? { passage: picked.text, at: 0, quote: picked.text } : null), start: at => syn.started.push(at.quote) } };
+  S.unquote(); $('queryInput').blur();
+  const inDoc = await select(900, 175, 'more grain', $('docline'));
+  const offered = [inDoc.on, bar.classList.contains('copies')];
+  bar.querySelector('.ask').dispatch('click');
+  const askedThere = [syn.started.slice(), quoteOn(), at().on, doc.activeElement === $('queryInput')];
+  syn.can = false;
+  const cannot = [(await select(900, 175, 'more grain', $('docline'))).on, bar.classList.contains('copies')];
+  bar.querySelector('.copy').dispatch('click');
+  const copiedThere = copies;
+  await tick(1000);
+  syn.can = true; syn.on = false;
+  const shut = (await select(900, 175, 'more grain', $('docline'))).on;
+  syn.on = true; await select(900, 175, 'more grain', $('docline')); await select();
+  bar.querySelector('.ask').dispatch('click');
+  const backInPane = [quoteOn(), syn.started.length];
+  S.unquote(); delete window.SynthesisUI;
+  check('the document of a thread\'s synthesis is a second place where text is selected (0387): a selection in it gets the bar, and Ask there is the synthesis\'s own - the place is handed to '
+    + 'it, where the question is typed under the paragraph: nothing goes onto the query box, and the cursor is not put there. Where the synthesis says the selection cannot be asked about, '
+    + 'the bar copies; while its document is not on screen, a selection there gets no bar. The bar asks where the selection lies: after one in the document, one in the pane is quoted on '
+    + 'the query box as before',
+    same(offered, [true, false]) && same(askedThere, [['more grain'], false, false, false]) && same(cannot, [true, true]) && copiedThere === copies && copies >= 2 && shut === false
+    && same(backInPane, [true, 1]), [offered, askedThere, cannot, shut, backInPane]);
+
   // ---- the page's hooks, from the source
   const qp = js('query-processing.js'), ar = js('architect.js'), core = js('core.js'), cr = js('content-rendering.js'), shell = css('shell.css');
   const under = (dir, sub = '') => fs.readdirSync(path.join(dir, sub), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? under(dir, path.join(sub, e.name)) : [path.join(sub, e.name)]));
@@ -222,9 +250,10 @@ const quoteOn = () => quote.classList.contains('on');
   const left = [...scripts, ...sheets, ['index.html', html]].filter(([, s]) => OLD.some(o => s.includes(o))).map(([f]) => f);
   check('the popup this replaces is gone whole: its markup, its handlers, its variables, its scroll hooks, its styles', left.length === 0 && !/let (currentSelection|selectedText)\b/.test(core), left);
   check('a passage is no longer sent to the analyst under a question: its heading is written nowhere on the page', scripts.filter(([, s]) => s.includes('Task Context')).map(([f]) => f).join() === '');
-  check('shell.css: the bar is fixed, shown only while it is on - without Ask where it copies -, and Ask is greyed and takes no press while the query box is held, as a plot\'s chat button is; the quote is shown only while '
-    + 'it is on, on one clipped line, a plot\'s picture - once there is one - in the mark\'s place',
-    shell.includes('.selection-bar { position: fixed; z-index: 1001; display: none;') && shell.includes('.selection-bar.on { display: inline-flex; }')
+  check('shell.css: the bar is fixed - over the synthesis\'s dialog too, in whose document text is selected (0387) -, shown only while it is on - without Ask where it copies -, and Ask is greyed and takes no press while '
+    + 'the query box is held, as a plot\'s chat button is; the quote is shown only while it is on, on one clipped line, a plot\'s picture - once there is one - in the mark\'s place',
+    shell.includes('.selection-bar { position: fixed; z-index: 1003; display: none;') && shell.includes('.selection-bar.on { display: inline-flex; }')
+    && Number(/#synthesisModal \{[^}]*z-index: (\d+);/.exec(css('dialogs.css'))[1]) < 1003
     && shell.includes('.selection-bar.copies .ask, .selection-bar.copies .sep { display: none; }')
     && shell.includes('body.composer-locked .selection-bar button.ask, body.composer-locked #content-plot .plot-query-btn { opacity: .4; pointer-events: none; }') && shell.includes('.left-panel .query-quote { display: none;')
     && /\.left-panel \.query-quote img \{ display: none; [^}]*\}/.test(shell) && shell.includes('.left-panel .query-quote img[src] { display: block; }') && shell.includes('.left-panel .query-quote img[src] + svg { display: none; }')

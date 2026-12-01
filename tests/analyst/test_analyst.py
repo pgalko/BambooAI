@@ -3949,6 +3949,14 @@ check("explain.where: where an exchange's passage stands, in the prompt's words 
       "passage again, by its number. The same words at another occurrence are another place",
       [ex.where(_e3, k) for k in range(6)] == ["in the Answer tab, the technical report", "at the passage of [1] again", "in the Code tab", "in the Answer tab, the report in plain language",
                                                "in the Results tab", "in the Answer tab, the technical report"], [ex.where(_e3, k) for k in range(6)])
+_esyn = {**_etaken, "tab": "synthesis", "view": ""}
+check("explain, a passage of a thread's synthesis (0387): it stands in no tab of an analysis, so a request that names the synthesis is refused - unless it is taken for a synthesis, where "
+      "the synthesis alone is a place and a tab is none; where it stands is said in the prompt's words, and the conversation is named for what it is about",
+      _eno(tab="synthesis", view="") == ex.NO_PLACE and ex.taken({**_eraw, "tab": "synthesis", "view": ""}, tabs=(ex.SYNTHESIS,)) == _esyn
+      and _raises_value(lambda d: ex.taken(d, tabs=(ex.SYNTHESIS,)), _eraw) == ex.NO_PLACE and ex.SYNTHESIS == "synthesis" and ex.SYNTHESIS not in ex.TABS
+      and ex.where([_esyn], 0) == "in the synthesis" and ex.where([_esyn, dict(_esyn, quote="apart")], 1) == "at the passage of [1] again"
+      and ex.conversation([dict(_e3[0], tab="synthesis", view="")], "this document").startswith(
+          "CONVERSATION (what the person asked about this document before, oldest first):\n[1] Selected in the synthesis: cannot be told apart\n"), ex.where([_esyn], 0))
 _econv = ("CONVERSATION (what the person asked about this analysis before, oldest first):\n"
           "[1] Selected in the Answer tab, the technical report: cannot be told apart\n    Asked: Why can they not be told apart?\n    You answered: The gap on sand is within the noise.\n"
           "[2] Selected at the passage of [1] again: the noise\n    Asked: What is noise here?\n    You answered: How much plots of one regime differ.\n\nIt is the spread.\n"

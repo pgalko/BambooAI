@@ -354,10 +354,12 @@ nothing. No plot is drawn again.
    number that stays is underlined. Instructions shape the text; they add no facts.
 
 The document cites its chains (a click opens one), lists the numbers you kept, shows the plots you chose - a click
-opens one full size - and exports to PDF. **Save**, beside PDF, saves the thread with it; the thread's card in
-**Saved workflows** then has a **Synthesis** button that opens it, on its workflow. A synthesis you do not save
-stays with its thread, and goes with it. A thread has one synthesis; writing again replaces it, after asking. On the
-hosted service a synthesis counts as one query. See
+opens one full size - and exports to PDF. Select text in it to **Ask** about it or **Copy** it: the question is
+typed under the paragraph and answered there, in a note that is kept with the synthesis and left out of the PDF.
+**Save**, beside PDF, saves the thread with it; the thread's card in **Saved workflows** then has a **Synthesis**
+button that opens it, on its workflow. A synthesis you do not save stays with its thread, and goes with it. A thread
+has one synthesis; writing again replaces it, after asking. On the hosted service a synthesis counts as one query,
+and so does each question about it. See
 [`docs/SYNTHESIS_DESIGN.md`](docs/SYNTHESIS_DESIGN.md).
 
 ### Saved analyses as memory

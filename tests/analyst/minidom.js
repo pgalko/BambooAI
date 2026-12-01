@@ -128,4 +128,34 @@ function fragment(html, id) {
   while ((m = re.exec(html))) { if (m[0].startsWith('</')) { depth--; if (depth === 0) return html.slice(start, m.index + m[0].length); } else if (!m[0].endsWith('/>')) depth++; }
   return html.slice(start);
 }
-module.exports = { Element, Text, makeDocument, parseInto, fragment };
+// The browser's selection, as far as a module reads it, for a suite to set (it was test_explain.js's own until the
+// synthesis's document took passages too, 0387): a range from a character of one text to a character of another, over
+// the document's texts. pick(root, phrase, nth) selects a phrase under an element - its n-th occurrence in the
+// element's text as it is written - and returns the range; clear() selects nothing; `selection` is what the suite
+// gives the module as window.getSelection()
+function makeSelection(doc) {
+  const texts = (n = doc.body, all = []) => { for (const c of n.children) { if (c.nodeType === 3) all.push(c); else texts(c, all); } return all; };
+  const hidden = t => { for (let e = t.parent; e; e = e.parent) if (e.hidden) return true; return false; };
+  function range(a, ao, z, zo) {
+    const at = (node, off) => [texts().indexOf(node), off], order = (p, q) => p[0] - q[0] || p[1] - q[1];
+    const up = n => { const out = []; for (; n; n = n.parent) out.push(n); return out; };
+    return {
+      get commonAncestorContainer() { return a === z ? a : up(z).find(n => up(a).includes(n)); },
+      comparePoint: (node, off) => (order(at(node, off), at(a, ao)) < 0 ? -1 : order(at(node, off), at(z, zo)) > 0 ? 1 : 0),
+      intersectsNode: node => (node.nodeType === 3 ? [node] : texts(node)).some(t => order(at(t, t.data.length), at(a, ao)) > 0 && order(at(t, 0), at(z, zo)) < 0),
+      // the words selected, as the browser gives them: none of what is hidden
+      toString: () => { const all = texts(); return all.slice(all.indexOf(a), all.indexOf(z) + 1).filter(t => !hidden(t)).map(t => t.data.slice(t === a ? ao : 0, t === z ? zo : t.data.length)).join(''); },
+    };
+  }
+  let picked = null;
+  function pick(root, phrase, nth = 0) {
+    const all = texts(root), raw = all.map(t => t.data).join('');
+    let k = -1;
+    for (let i = 0; i <= nth; i++) { k = raw.indexOf(phrase, k + 1); if (k < 0) throw new Error('not in the text: ' + phrase); }
+    const point = (off, end) => { let sum = 0; for (const t of all) { if (off < sum + t.data.length || (end && off === sum + t.data.length)) return [t, off - sum]; sum += t.data.length; } throw new Error('past the text'); };
+    picked = range(...point(k, false), ...point(k + phrase.length, true));
+    return picked;
+  }
+  return { pick, clear: () => { picked = null; }, selection: { toString: () => (picked ? picked.toString() : ''), get rangeCount() { return picked ? 1 : 0; }, getRangeAt: () => picked } };
+}
+module.exports = { Element, Text, makeDocument, parseInto, fragment, makeSelection };

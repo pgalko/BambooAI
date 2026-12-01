@@ -316,7 +316,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-01: after 2.9.5, not yet released (patches 0370-0386, of which 0378 takes 0376 and 0377 back
+- **Status 2026-12-01: after 2.9.5, not yet released (patches 0370-0387, of which 0378 takes 0376 and 0377 back
   and 0383 and 0384 are the clean-up of 0379-0381; executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
   Dictation seat's speech model - OpenAI's GPT Transcribe on OpenRouter as shipped, and where a configuration has no
@@ -338,7 +338,9 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   own: writing one saves nothing in a thread not yet saved, Save in the document's bar saves the thread whole with it,
   and the bar, the map's box and the top bar's Save pill then read Saved (0382); from Saved workflows a synthesis
   opens on its workflow, in the same dialog (0385); a box at the Outline takes the person's instructions for the
-  document - what to lead with, stress or play down -, which the writing follows and the synthesis keeps (0386).
+  document - what to lead with, stress or play down -, which the writing follows and the synthesis keeps (0386);
+  text selected in the document gets the page's bar, and Ask is typed in a line under the paragraph and answered
+  there in a note, kept with the synthesis - a query of its own, as a question about an analysis is (0387).
   What the Pathfinder hands over
   (0379-0381; docs/ARCHITECT_DESIGN.md §2.26): its instructions open on the two parts of its work - with the person,
   then for the Analyst - and say what the Analyst can do with what it is given, so the question states what is settled

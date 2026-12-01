@@ -3,13 +3,14 @@
 // The module driven on the mini DOM with a scripted server: what each step sends and what the person sees of what
 // comes back, the marks and the outline as the person changes them, the box for the person's instructions for the
 // document, the writing's progress, the replacement asked
-// before, the chains cited, the box's light on the map, the plots as pictures and full size. Then the page's hooks,
+// before, the chains cited, the box's light on the map, the plots as pictures and full size, the document asked about -
+// the line under a paragraph, the note, the marks -. Then the page's hooks,
 // read from the source. The real thing, in
 // a real browser on the real page, is in tests/e2e/test_stack.py. An invented field trial.
 // Run: node tests/analyst/test_synthesis.js
 'use strict';
 const fs = require('fs'), path = require('path');
-const { makeDocument, fragment } = require(path.join(__dirname, 'minidom.js'));
+const { makeDocument, fragment, makeSelection } = require(path.join(__dirname, 'minidom.js'));
 const web = path.join(__dirname, '..', '..', 'web_app');
 const js = f => fs.readFileSync(path.join(web, 'static', 'js', f), 'utf8');
 const engine = fs.readFileSync(path.join(web, '..', 'analyst', 'synthesis.py'), 'utf8');
@@ -44,6 +45,11 @@ window.ArchitectUI = { readStream: async (r, each) => { (await r.text()).split('
 // the plotting library: a picture of a figure made at once, its address counting the pictures made; a plot full size, as the page's own view shows one
 const images = []; global.Plotly = { toImage: (fig, opts) => { images.push([fig, opts]); return Promise.resolve('data:image/png;base64,' + images.length); } };
 const zoomed = []; global.showPlotFullscreen = (name, fig) => zoomed.push([name, fig]);
+// explain.js lends the synthesis its tools for a passage in a text (0387): loaded as the page loads it, with what those
+// ask of the page that the mini DOM has not - the filter of the texts' walker, the formulas' renderer, the browser's selection
+global.NodeFilter = { SHOW_TEXT: 4 }; global.protectLatexDelimiters = () => ({ placeholders: [] }); global.renderLatex = () => {};
+const sel = makeSelection(doc); window.getSelection = () => sel.selection;
+require(path.join(web, 'static', 'js', 'explain.js'));
 require(path.join(web, 'static', 'js', 'synthesis.js'));
 const S = window.SynthesisUI;
 const tick = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
@@ -298,6 +304,115 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     [printed, images]);
   ['printLayout', 'renderPdfHead', 'dressForPrint', 'printNode'].forEach(k => { delete global[k]; });
 
+  // ---- the document asked about (0387): the bar's Ask opens a line under the paragraph; the answer is a note there
+  const modalEl = $('#synthesisModal'), article = () => $('#synthesisModal .sy-doc'), askLine = () => $('#synthesisModal .sy-doc .xp-ask'), askBox = () => askLine() && askLine().querySelector('input');
+  const passageMarks = () => $$('#synthesisModal .sy-doc .xp-mark').map(m => m.getAttribute('data-k') + ':' + m.textContent + (m.classList.contains('lost') ? ' (lost)' : ''));
+  const notesIn = () => $$('#synthesisModal .sy-doc .xp-note').filter(n => !n.classList.contains('xp-ask'));
+  const foldsOf = n => n.querySelectorAll('details').map(d => [d.querySelector('summary').textContent, d.hasAttribute('open'), d.classList.contains('live'), d.querySelector('.a').textContent]);
+  const wait = (ms = 5) => new Promise(r => setTimeout(r, ms));
+  const type = words => { askBox().value = words; modalEl.dispatch('input', askBox()); };
+  const P1 = 'more grain than A', X = (passage, quote, question, answer) => ({ tab: 'synthesis', view: '', passage, at: 0, quote, question, answer, cost: 0.01, when: 1795950100 });
+  const at1 = S.asks.place(sel.pick(article(), P1));
+  check('the document is a place where text is selected and asked about (0387): while it is on screen its element is the page\'s to offer the bar in; a selection in it has a place - the '
+    + 'passage as the document\'s text has it and which of its occurrences, the words selected -, which stands in the synthesis',
+    S.asks.root() === article() && !!article() && same(at1, { passage: P1, at: 0, quote: P1, tab: 'synthesis', view: '' }), at1);
+  calls.length = 0;
+  S.asks.start(at1);
+  const opened1 = { marks: passageMarks(), form: askLine().tag, after: askLine().previousElementSibling.tag, focus: doc.activeElement === askBox(), hint: askBox().getAttribute('placeholder'),
+                    most: askBox().getAttribute('maxlength'), named: askBox().getAttribute('aria-label'), button: askLine().querySelector('button').getAttribute('type') + ':' + askLine().querySelector('button').getAttribute('title'),
+                    notes: notesIn().length, calls: calls.length };
+  modalEl.dispatch('submit', askLine()); await tick();
+  const emptySent = calls.length;
+  type('Why does B lead?');
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
+  const escaped = [!!askLine(), passageMarks().length, modalEl.style.display, S.state.line];
+  S.asks.start(at1); modalEl.dispatch('focusout', askBox());
+  const leftEmpty = [!!askLine(), modalEl.style.display];
+  S.asks.start(at1); type('Why does B lead?'); modalEl.dispatch('focusout', askBox());
+  const leftTyped = [!!askLine(), S.state.line.question];
+  check('Ask on a selection opens a line under the passage\'s paragraph - option A of the product owner\'s mockups: the question is typed where its answer will stand. The passage is '
+    + 'marked, the line is a form with its field and its button, the cursor in the field, which says what it is for; nothing is asked yet, and with nothing typed nothing is sent. '
+    + 'Escape takes the line away and leaves the dialog; so does leaving the field with nothing typed - a question typed stays, as typed',
+    same(opened1, { marks: ['0:' + P1], form: 'form', after: 'p', focus: true, hint: 'Ask about the words you selected', most: '4000', named: 'Ask about the words you selected', button: 'submit:Ask', notes: 0, calls: 0 }) && emptySent === 0
+    && same(escaped, [false, 0, 'flex', null]) && same(leftEmpty, [false, 'flex']) && same(leftTyped, [true, 'Why does B lead?']), [opened1, emptySent, escaped, leftEmpty, leftTyped]);
+  // the question sent: the answer is shown as it is written - the reader here stops after each line of the stream until the suite lets it go on
+  let answerNow; answers['/synthesis/ask'] = () => new Promise(r => { answerNow = lines => r({ lines }); });
+  const plainRead = window.ArchitectUI.readStream, gates = [];
+  window.ArchitectUI.readStream = async (r, each) => { for (const l of (await r.text()).split('\n').filter(x => x.trim())) { each(JSON.parse(l)); await new Promise(go => gates.push(go)); } };
+  const next = async () => { gates.shift()(); await tick(); };
+  let kept1 = false; toasts.length = 0;
+  modalEl.dispatch('submit', askLine(), { preventDefault() { kept1 = true; } }); await tick();
+  const X1 = X(P1, P1, 'Why does B lead?', 'It leads on every soil.');
+  const meantime = { call: calls[calls.length - 1], line: !!askLine(), note: notesIn().map(foldsOf), under: notesIn()[0] && notesIn()[0].previousElementSibling.tag, marks: passageMarks(), holds: S.holds(),
+                   said: toasts.slice(-1)[0], change: $('#synthesisModal [data-act="change"]').hasAttribute('disabled'), place: S.asks.place(sel.pick(article(), 'A third sentence')), busy: S.state.busy };
+  answerNow([{ text: 'It ' }, { text: 'leads on every soil.' }, { synthesis: { asked: [X1] } }]); await tick();
+  const live1 = notesIn().map(foldsOf);
+  await next();
+  const live2 = notesIn().map(foldsOf);
+  await next(); await next();
+  window.ArchitectUI.readStream = plainRead;
+  const answered = { note: notesIn().map(foldsOf), under: notesIn()[0].previousElementSibling.tag, marks: passageMarks(), record: S.state.record.asked, page: S.records.t1.record.asked, holds: S.holds(),
+                     change: $('#synthesisModal [data-act="change"]').hasAttribute('disabled'), line: !!askLine() };
+  check('the question sent - by the form, whose own sending the page keeps from the browser: the passage as placed, the words selected and the question go to the server with the thread and '
+    + 'its chains. While the answer is written the line has given way to the passage\'s note, open on the question, under the paragraph; nothing starts beside it - the page says an '
+    + 'answer is being written -, Change is held, and no other passage can be asked about. The answer shows as it is written',
+    kept1 && same(meantime.call, ['/synthesis/ask', { thread_id: 't1', chains: [{ n: 1, id: '101', plots: 2 }, { n: 2, id: '102', plots: 1 }, { n: 3, id: '103', plots: 0 }, { n: 4, id: '104', plots: 1 }],
+                                                    passage: P1, at: 0, quote: P1, question: 'Why does B lead?' }])
+    && meantime.line === false && same(meantime.note, [[['Why does B lead?', true, true, '']]]) && meantime.under === 'p' && same(meantime.marks, ['0:' + P1]) && meantime.holds === true
+    && meantime.said === 'An answer is being written. Wait for it.' && meantime.change === true && meantime.place === null && meantime.busy === 'ask'
+    && same(live1, [[['Why does B lead?', true, true, 'It']]]) && same(live2, [[['Why does B lead?', true, true, 'It leads on every soil.']]]), [meantime, live1, live2]);
+  check('... answered: what the server keeps is what the document is drawn with - the passage stays marked, and its note stands under the paragraph with the question and the answer; the '
+    + 'exchange is the synthesis\'s, on the page\'s copy of its record too; nothing is held any more',
+    same(answered, { note: [[['Why does B lead?', true, false, 'It leads on every soil.']]], under: 'p', marks: ['0:' + P1], record: [X1], page: [X1], holds: false, change: false, line: false }), answered);
+  sel.clear();
+  click($('#synthesisModal .sy-doc .xp-mark')); await wait();
+  const shutNote = notesIn().length;
+  sel.pick(article(), 'grain'); click($('#synthesisModal .sy-doc .xp-mark')); await wait();
+  const stillShut = notesIn().length;
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark')); await wait();
+  const openNote = notesIn().length;
+  const inMark = S.asks.place(sel.pick(article(), 'grain than')), at2 = S.asks.place(sel.pick(notesIn()[0], 'every soil'));
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark')); await wait();
+  S.asks.start(inMark);
+  const overLine = [notesIn().length, askLine().previousElementSibling === notesIn()[0]];
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
+  S.asks.start(at2);
+  const underNote = askLine().previousElementSibling === notesIn()[0];
+  const X2 = X(P1, 'every soil', 'Also on sand?', 'On sand it cannot be told.');
+  answers['/synthesis/ask'] = () => ({ lines: [{ synthesis: { asked: [X1, X2] } }] });
+  type('Also on sand?'); modalEl.dispatch('submit', askLine()); await tick();
+  const followed = { sent: (c => [c.passage, c.at, c.quote, c.question])(calls[calls.length - 1][1]), note: notesIn().map(foldsOf), marks: passageMarks() };
+  check('a click on a marked passage shuts its note, and opens it again - not where the press ended as a selection, which is the bar\'s. Words selected in the marked passage, or in its '
+    + 'note, are asked about at that passage: its note opens where it was shut, the line stands under the note, and the answer joins it - the newest open, each earlier question a line',
+    same([shutNote, stillShut, openNote], [0, 0, 1]) && same(inMark, { passage: P1, at: 0, quote: 'grain than', tab: 'synthesis', view: '' })
+    && same(at2, { passage: P1, at: 0, quote: 'every soil', tab: 'synthesis', view: '' }) && same(overLine, [1, true]) && underNote
+    && same(followed, { sent: [P1, 0, 'every soil', 'Also on sand?'], note: [[['Why does B lead?', false, false, 'It leads on every soil.'], ['Also on sand?', true, false, 'On sand it cannot be told.']]], marks: ['0:' + P1] }),
+    [shutNote, stillShut, openNote, inMark, at2, overLine, underNote, followed]);
+  // a second passage, in a list: the line and the note stand at the end of its item; a question being typed stays when the dialog is drawn again
+  const P3 = 'Six seasons only';
+  S.asks.start(S.asks.place(sel.pick(article(), P3)));
+  const inItem = [askLine().parent.tag, passageMarks()];
+  type('Only six?'); sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="0"]')); await wait();
+  const redrawn = [askBox().getAttribute('value'), doc.activeElement === askBox(), notesIn().length];
+  const X3 = X(P3, P3, 'Only six?', 'Yes: the trial ran six seasons.');
+  answers['/synthesis/ask'] = () => ({ lines: [{ synthesis: { asked: [X1, X2, X3] } }] });
+  modalEl.dispatch('submit', askLine()); await tick();
+  const second = { note: notesIn().map(foldsOf), within: notesIn()[0].parent.tag, marks: passageMarks() };
+  check('... a passage in a list is asked about at the end of its item - the line, then the note. A question being typed stays, and the cursor with it, when the dialog is drawn again - '
+    + 'here by another note shut. One note is open at a time: the newest asked',
+    same(inItem, ['li', ['0:' + P1, '1:' + P3]]) && same(redrawn, ['Only six?', true, 0])
+    && same(second, { note: [[['Only six?', true, false, 'Yes: the trial ran six seasons.']]], within: 'li', marks: ['0:' + P1, '1:' + P3] }), [inItem, redrawn, second]);
+  // no answer: the reason is said, and the question goes
+  const tryAsk = async (answer, words) => { answers['/synthesis/ask'] = answer; toasts.length = 0; S.asks.start(S.asks.place(sel.pick(article(), 'A third sentence'))); type(words); modalEl.dispatch('submit', askLine()); await tick();
+    return [toasts.slice(), passageMarks().length, !!askLine(), S.state.record.asked.length, S.holds(), S.state.busy]; };
+  const failedAsk = await tryAsk(() => ({ lines: [{ synthesis: { error: 'No answer was written: the provider is away' } }] }), 'Which?');
+  const refusedAsk = await tryAsk(() => ({ lines: [{ error: 'authorization_failed', message: 'You need $0.010 per query but your balance is $0.00.' }] }), 'Which?');
+  const noServer = await tryAsk('down', 'Which?');
+  check('no answer: the reason is said - the server\'s own; a refusal of the account\'s in its message, not its code; a server that cannot be reached -, the question goes with its mark, '
+    + 'what was asked before stays, and nothing is held',
+    same(failedAsk, [['No answer was written: the provider is away'], 2, false, 3, false, '']) && same(refusedAsk, [['You need $0.010 per query but your balance is $0.00.'], 2, false, 3, false, ''])
+    && same(noServer, [['Nothing came back: the server could not be reached.'], 2, false, 3, false, '']), [failedAsk, refusedAsk, noServer]);
+
   // ---- the box written; a cite; the next Write asks first
   const lit = S.head(CHAINS);
   check('the map\'s box, written: how many chains and the day; the pointer on it lights the boxes it is written from - the key ones and the others apart, by their places -; the panel says its '
@@ -357,8 +472,10 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   click($('#synthesisModal [data-act="write"]'));
   const asked = [text($('#synthesisModal .sy-confirm')), $('#synthesisModal [data-act="write"]').hasAttribute('disabled'), calls.length];
   click($('#synthesisModal [data-act="keep"]'));
-  check('a synthesis written: Change goes back to Pick with the marks, and on to the outline as it was, with no call; Write again first says it replaces the one written, and Keep it writes nothing',
-    same(back, ['pick', 4]) && /^This replaces the synthesis written on .+\. Replace Keep it$/.test(asked[0]) && asked[1] === true && asked[2] === 0 && !$('#synthesisModal .sy-confirm') && calls.length === 0, [back, asked]);
+  check('a synthesis written: Change goes back to Pick with the marks, and on to the outline as it was, with no call; Write again first says it replaces the one written - and, where the '
+    + 'document was asked about, what was asked with it (0387) -, and Keep it writes nothing',
+    same(back, ['pick', 4]) && /^This replaces the synthesis written on .+, and what was asked about it\. Replace Keep it$/.test(asked[0]) && asked[1] === true && asked[2] === 0 && !$('#synthesisModal .sy-confirm') && calls.length === 0
+    && S.WORDS.replace('3 Dec 2026', false) === 'This replaces the synthesis written on 3 Dec 2026.', [back, asked]);
   wish().value = 'Keep it short.'; $('#synthesisModal').dispatch('input', wish());
   click($('#synthesisModal [data-act="outline-again"]')); await tick();
   const replanned = [calls.map(c => [c[0], c[1].again, c[1].instructions]), wish().textContent];
@@ -368,11 +485,36 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   click($('#synthesisModal [data-act="write"]')); click($('#synthesisModal [data-act="replace"]')); await tick();
   check('written again in a thread that is in Saved workflows (0382): the thread is saved whole with it, quietly - so a chain added since, and cited, is kept too -, and the bar reads Saved',
     S.state.step === 'doc' && same(saved, [['all', true]]) && same(bar(), ['Change', 'PDF', 'Saved']), [S.state.step, saved.slice(), bar()]);
+  check('... and what was asked about the document written before is gone with it (0387): the record that comes back holds none, and the new document has no mark',
+    !('asked' in S.state.record) && $$('#synthesisModal .sy-doc .xp-mark').length === 0 && $$('#synthesisModal .sy-doc .xp-note').length === 0, S.state.record.asked);
   const rewritten = (c => [c[0], c[1].instructions])(calls[calls.length - 1]);
   check('the person\'s instructions, a synthesis written (0386): back at the Outline the box holds those it was written under, to change; changed, they go with an outline asked for again - '
     + 'made under them -, stand in the box still, and go with the writing that replaces the document',
     same(boxAgain, [TYPED, false]) && same(replanned, [[['/synthesis/outline', true, 'Keep it short.']], 'Keep it short.']) && same(rewritten, ['/synthesis/write', 'Keep it short.']),
     [boxAgain, replanned, rewritten]);
+  // opened again: the marks stand, no note open; a passage the document has no more keeps its note at the foot; the PDF has neither
+  click($('#synthesisModal [data-act="close"]'));
+  const rootShut = [S.asks.root(), $('#synthesisModal').innerHTML];
+  S.records.t1.record.asked = [X1, X2, X3];      // as the server keeps what was asked, and gives it to a page with the record
+  S.head(CHAINS).open(); await tick();
+  const again387 = [passageMarks(), notesIn().length, !!askLine(), S.state.step];
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark')); await wait();
+  const leftOpen = notesIn().length;
+  click($('#synthesisModal [data-act="close"]')); S.head(CHAINS).open(); await tick();
+  const openedShut = notesIn().length;
+  const whole = S.state.record.document;
+  S.state.record.document = Object.assign({}, whole, { opening: 'Another opening, written by hand [chain 1].' });
+  click($('#synthesisModal [data-act="close"]')); S.head(CHAINS).open(); await tick();
+  const lost = [passageMarks(), $('#synthesisModal .sy-doc .xp-lost') && $('#synthesisModal .sy-doc .xp-lost').parent === article()];
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark.lost')); await wait();
+  const lostNote = [notesIn().map(n => foldsOf(n).length), notesIn()[0] && notesIn()[0].previousElementSibling.className];
+  S.state.record.document = whole;
+  click($('#synthesisModal [data-act="close"]')); S.head(CHAINS).open(); await tick();
+  check('opened again, the document shows what was asked about it: its passages marked, no note open - whatever note the opening before left open - and none of it while the dialog is shut: shut, the dialog holds nothing, so no mark of its own is left in the page. A passage the document has no more keeps '
+    + 'its mark at the document\'s foot, and its note opens there. The PDF, drawn of its own, has no mark and no note',
+    same(rootShut, [null, '']) && same(again387, [['0:' + P1, '1:' + P3], 0, false, 'doc']) && same([leftOpen, openedShut], [1, 0]) && same(lost, [['1:' + P3, '0:' + P1 + ' (lost)'], true]) && same(lostNote, [[2], 'xp-lost'])
+    && !/xp-/.test(S.build.article(whole, true)) && same(passageMarks(), ['0:' + P1, '1:' + P3]), [rootShut, again387, lost, lostNote]);
+  delete S.records.t1.record.asked;
   S.head(CHAINS).open(); await tick();
   went.length = 0;
   const onDoc = S.state.step;
@@ -454,6 +596,10 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('a step that fails says why in the side, and the dialog stays; a server that cannot be reached says so',
     failedPick === 'The suggestion could not be made: the model\'s reply could not be read (it marks no chain).' && text($('#synthesisModal .sy-error')) === 'Nothing came back: the server could not be reached.'
     && $('#synthesisModal').style.display === 'flex' && !S.holds(), [failedPick, text($('#synthesisModal .sy-error'))]);
+  answers['/synthesis/pick'] = () => ({ lines: [{ error: 'authorization_failed', message: 'You need $0.010 per query but your balance is $0.00. Please add funds to continue.' }] });
+  click($('#synthesisModal [data-act="suggest"]')); await tick();
+  check('... a refusal of the account\'s says why in its own words, not in its code (0387: the side showed the code)',
+    text($('#synthesisModal .sy-error')) === 'You need $0.010 per query but your balance is $0.00. Please add funds to continue.', text($('#synthesisModal .sy-error')));
   const big = doc.createElement('div'); big.id = 'plotFullscreenModal'; big.className = 'plot-fullscreen-modal visible'; doc.body.appendChild(big);
   doc.dispatch('keydown', doc.body, { key: 'Escape' });
   const underBig = $('#synthesisModal').style.display;
@@ -514,10 +660,20 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && dlgCss.includes('#synthesisModal .sy-keep.saved svg { fill: currentColor; }') && /#synthesisModal \.sy-keep\.saved, #synthesisModal \.sy-keep\.saved:hover \{[^}]*cursor: default;/.test(dlgCss)
     && shellCss.includes('#workflowMapModal .wf-thread-mark.saved svg { fill: currentColor; }') && /#workflowMapModal \.wf-thread-mark \{[^}]*margin-left: auto;/.test(shellCss)
     && shellCss.includes('.topbar #saveButton.saved svg { fill: currentColor; }'), null);
+  check('asking about the document, from the sources (0387): the form\'s own sending is kept from the browser and is the question\'s; Escape takes a question being typed away before it '
+    + 'shuts the dialog; the document is offered to the page as a place where text is selected; the line is a note with its field and its button; a question is as long as one is kept; '
+    + 'the limitations\' heading is the one the engine reads the document under; no function of the module is declared twice',
+    src.includes("modal.addEventListener('submit', e => { e.preventDefault(); send(); });") && src.includes("if (st.line) { st.line = null; draw(); } else close();")
+    && src.includes('asks: { root: article, place: passageAt, start } };') && src.includes("line.className = 'xp-note xp-ask';")
+    && (names => names.length > 40 && new Set(names).size === names.length)(src.match(/\bfunction [A-Za-z_]\w*/g))      // no function of the module declared twice: the later would take the earlier's calls
+    && dlgCss.includes('#synthesisModal .xp-ask { display: flex; align-items: center;') && /#synthesisModal \.xp-ask input \{[^}]*border: none; outline: none; background: none;/.test(dlgCss)
+    && /#synthesisModal \.xp-ask button \{[^}]*border-radius: 50%; background: var\(--accent-color\);/.test(dlgCss)
+    && src.includes('const QUESTION = 4000;') && fs.readFileSync(path.join(web, '..', 'analyst', 'brief.py'), 'utf8').includes('\nQUESTION_CHARS = 4000 ')
+    && engine.includes('\nLIMITS_HEAD = "Limitations and open questions" ') && S.WORDS.limitsHead === 'Limitations and open questions', null);
   const kitCss = fs.readFileSync(path.join(web, 'static', 'css', 'components.css'), 'utf8');
   check('the instructions\' box, from the sources (0386): what is typed is taken as it is typed; the box is a field of the kit, whose rule puts the note beside a field\'s name in plain case - '
     + 'the routine dialog has such a note too, and its own copy of the rule is gone -; the box\'s height, and its look while it is held, are the dialog\'s',
-    src.includes("modal.addEventListener('input', e => { if (e.target.id === 'sy-instructions') st.instructions = e.target.value; });")
+    src.includes("if (e.target.id === 'sy-instructions') st.instructions = e.target.value;")
     && kitCss.includes('.ui-field > label .ui-muted { text-transform: none; letter-spacing: 0; }') && !dlgCss.includes('.ui-field > label .ui-muted')
     && js('routines.js').includes('<div class="ui-field"><label>Purpose <span class="ui-muted">')
     && dlgCss.includes('#synthesisModal .sy-instructions textarea { height: 104px; line-height: 1.5; }') && dlgCss.includes('#synthesisModal .sy-instructions textarea:disabled { opacity: .55; }'), null);
@@ -535,7 +691,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     + 'the print\'s appendix is one a row',
     cr.includes('function showPlotFullscreen(name, fig) {') && cr.includes("showPlotFullscreen(`Plot ${plotNum}`, plotlyDiv && plotlyDiv.data ? { data: plotlyDiv.data, layout: plotlyDiv.layout } : (plotImage ? { png: plotImage.src } : null));")
     && !cr.includes('fullscreenSourceContainer') && src.includes("showPlotFullscreen(WORDS.plotOf(n, id.split(':')[1]), shown);")
-    && src.includes("document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && !fullSize()) { e.stopPropagation(); close(); } }, true);")
+    && src.includes("if (e.key !== 'Escape' || !st.open || fullSize()) return;") && src.includes("if (st.line) { st.line = null; draw(); } else close();\n        }, true);")
     && !pe.includes('.sy-app') && !/sy-app\b/.test(src) && !src.includes('newPlot'), null);
   check('the styles of the plots (0374): a thumbnail the whole picture shrunk into its box, its shape kept, a click on it opens the plot; a caption cut to its first lines - two on a chip, '
     + 'three on a card -; a figure the picture at the size it was drawn, shrunk to the document, which is wider than its text; a chain\'s chip on one line, and the key numbers\' chain column '

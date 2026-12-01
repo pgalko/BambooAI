@@ -235,7 +235,8 @@ def walk_synthesis(page, mod, wa, edition, user):
     a box over the chains, centred, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved
     workflows the thread's card has a Synthesis button that opens it on its workflow, in the same dialog (0385) - where, past Change, the box holds the instructions it was written under.
     Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
-    chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). Returns the thread; the map is left open on the chain that was on screen."""
+    chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). The document is asked about (0387): words selected in it get the page's
+    bar, Ask opens a line under the paragraph, and the answer is a note there, kept with the synthesis. Returns the thread; the map is left open on the chain that was on screen."""
     tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
     rows0, month0 = len(usage_rows(wa, edition, user)), month_queries(page)
     open_maps(page, "workflow")
@@ -352,6 +353,50 @@ def walk_synthesis(page, mod, wa, edition, user):
           "chain of the thread; the writing was the one query of the month's" + (" (the self-hosted edition counts none)" if edition != "hosted" else ""),
           [r["agent"] for r in new] == ["Synthesis"] * 5 and len({str(r["chain_id"]) for r in new}) == 1 and not thread_run(wa, user, tid, new[0]["chain_id"])
           and month_queries(page) == month0 + (1 if edition == "hosted" else 0), ([(r["agent"], r["chain_id"]) for r in new], month0))
+    # the document asked about (0387): words selected with the mouse, the page's bar, Ask, the line under the paragraph, the answer a note; then words of the answer
+    rows1, month1 = len(usage_rows(wa, edition, user)), month_queries(page)
+    words = " ".join(page.evaluate("() => document.querySelector('#synthesisModal .sy-doc .sy-by').nextElementSibling.firstChild.textContent").split()[1:4])
+    note_js = """() => { const d = document.querySelector('#synthesisModal .sy-doc'), n = d.querySelector('div.xp-note');
+        return { under: n ? n.previousElementSibling.tagName : null, folds: n ? [...n.querySelectorAll('details')].map(x => [x.querySelector('summary').textContent, x.open, x.querySelector('.a').textContent.trim()]) : [],
+                 marks: [...new Set([...d.querySelectorAll('.xp-mark')].map(m => m.dataset.k))].map(k => [...d.querySelectorAll('.xp-mark[data-k="' + k + '"]')].map(m => m.textContent).join('')) }; }"""
+    def ask_here(root, phrase, question, answers, key="Enter"):
+        select_words(page, root, phrase)
+        up = page.evaluate("""() => { const b = document.querySelector('.selection-bar'), r = b.getBoundingClientRect();
+            return { over: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), ask: !b.classList.contains('copies') }; }""")
+        page.click(".selection-bar .ask")
+        page.wait_for_selector("#synthesisModal .sy-doc .xp-ask input", timeout=5000)
+        line = page.evaluate("""() => { const f = document.querySelector('#synthesisModal .sy-doc .xp-ask'), i = f.querySelector('input');
+            return { focus: document.activeElement === i, after: f.previousElementSibling.tagName + (f.previousElementSibling.className ? '.' + f.previousElementSibling.className : ''), hint: i.placeholder,
+                     box: document.getElementById('queryQuote').classList.contains('on'), bar: document.querySelector('.selection-bar').classList.contains('on') }; }""")
+        page.keyboard.type(question)
+        page.keyboard.press(key)
+        if key == "Enter":
+            page.wait_for_function("(n) => { const d = [...document.querySelectorAll('#synthesisModal .sy-doc .xp-note details')]; return d.length === n && !d.some(x => x.classList.contains('live')); }", arg=answers, timeout=90000)
+        page.wait_for_timeout(200)
+        return up, line
+    up1, line1 = ask_here("#synthesisModal .sy-doc", words, "What is this about?", 1)
+    asked1 = page.evaluate(note_js)
+    up2, line2 = ask_here("#synthesisModal .sy-doc .xp-note .a", "They stand", "Never sent", 1, key="Escape")
+    escaped = page.evaluate("() => [!!document.querySelector('#synthesisModal .xp-ask'), getComputedStyle(document.getElementById('synthesisModal')).display, document.querySelectorAll('#synthesisModal .sy-doc .xp-note details').length]")
+    up3, line3 = ask_here("#synthesisModal .sy-doc .xp-note .a", "They stand", "Where exactly?", 2)
+    asked2 = page.evaluate(note_js)
+    asks, record2 = usage_rows(wa, edition, user)[rows1:], json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".json")))
+    said = lambda phrase, where, before: mod.EXPLAINED.format(passage=phrase, where=where, before=before)      # noqa: E731
+    check("the document asked about (0387): words selected in it with the mouse get the page's bar - over the dialog, with Ask -; Ask opens a line under the paragraph, the cursor in it, "
+          "and nothing goes onto the query box. The question sent with Enter, its answer is a note under the paragraph, the passage marked: the call read the words selected and where "
+          "they stand - in the synthesis. Words selected in the answer are asked about at that passage: the line stands under the note; Escape takes a question being typed away and "
+          "leaves the dialog and the note; sent, the answer joins the note - the call read the first question, and that the passage is its",
+          up1 == {"over": True, "ask": True} and line1 == {"focus": True, "after": "P", "hint": "Ask about the words you selected", "box": False, "bar": False}
+          and asked1 == {"under": "P", "folds": [["What is this about?", True, said(words, "in the synthesis", 0)]], "marks": [words]}
+          and up2 == {"over": True, "ask": True} and line2["after"] == "DIV.xp-note" and escaped == [False, "flex", 1]
+          and asked2 == {"under": "P", "folds": [["What is this about?", False, said(words, "in the synthesis", 0)], ["Where exactly?", True, said("They stand", "at the passage of [1] again", 1)]], "marks": [words]},
+          (words, up1, line1, asked1, line2, escaped, asked2))
+    check("... each question was one call beside the synthesis - the Explainer's, under a chain of its own that is neither the synthesis's nor a run of the thread - and a query of the "
+          "month's (the self-hosted edition counts none); the synthesis keeps what was asked, at its passage",
+          [r["agent"] for r in asks] == ["Explainer"] * 2 and len({str(r["chain_id"]) for r in asks}) == 2 and not {str(r["chain_id"]) for r in asks} & {str(r["chain_id"]) for r in new}
+          and not any(thread_run(wa, user, tid, r["chain_id"]) for r in asks) and month_queries(page) == month1 + (2 if edition == "hosted" else 0)
+          and [(x["tab"], x["passage"], x["at"], x["quote"], x["question"]) for x in record2.get("asked", [])] == [("synthesis", words, 0, words, "What is this about?"), ("synthesis", words, 0, "They stand", "Where exactly?")]
+          and record2["asked"][1]["answer"] == said("They stand", "at the passage of [1] again", 1), ([(r["agent"], r["chain_id"]) for r in asks], month1, record2.get("asked")))
     page.click("#synthesisModal .sy-doc .sy-fig .pl")
     page.wait_for_function("() => document.getElementById('plotFullscreenModal').classList.contains('visible')", timeout=10000)
     page.wait_for_timeout(300)
@@ -393,6 +438,8 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.wait_for_function("() => { const m = document.getElementById('synthesisModal'); return m && getComputedStyle(m).display !== 'none' && m.querySelector('.sy-doc'); }", timeout=20000)
     from_card = synthesis_on_screen(page)
     library = page.evaluate("() => getComputedStyle(document.getElementById('workflowManagerModal')).display")
+    card_marks = page.evaluate("""() => { const d = document.querySelector('#synthesisModal .sy-doc');
+        return [[...d.querySelectorAll('.xp-mark')].map(m => m.textContent).join(''), d.querySelectorAll('.xp-note').length]; }""")
     page.click('#synthesisModal [data-act="change"]')      # on a page that has only just loaded the thread: the first live case held the page for good here
     page.wait_for_function("() => document.querySelectorAll('#synthesisModal .sy-chain').length > 0 && !document.querySelector('#synthesisModal .sy-working')", timeout=20000)
     changed, held = synthesis_on_screen(page), page.evaluate("() => SynthesisUI.state.busy")
@@ -404,14 +451,15 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.evaluate("(c) => navigateToChainId(c)", on)
     page.wait_for_function("(c) => String(currentData.chain_id) === c", arg=on, timeout=20000)
     check("Saved workflows: the thread's card has a Synthesis button beside Routine; it brings the workflow on screen and opens the dialog on it - the one the map opens (0385: it was a "
-          "reader of its own, with Open the workflow and PDF as its ways out): the library shuts, and the document stands with its steps and its bar - Change, PDF, Saved. Change, on a "
+          "reader of its own, with Open the workflow and PDF as its ways out): the library shuts, and the document stands with its steps and its bar - Change, PDF, Saved - and with the "
+          "passage asked about marked, its note shut: what was asked comes with the record (0387). Change, on a "
           "page that has only just loaded the thread, goes to Pick with the marks as they are kept, and nothing is held; on to the Outline - the one kept, as the person left it, and no "
           "call made for it -, the box holds the instructions the synthesis was written under (0386)",
           from_card["step"] == "doc" and from_card["steps"] and from_card["doc"]["ways"] == ["Change", "PDF", "Saved"] and from_card["doc"]["h1"] == mod.SYNTHESIS_TITLE
           and from_card["sub"] == "this thread · 4 chains" and library == "none"
           and changed["step"] == "pick" and [r[2] for r in changed["rows"]] == [{"key": "Key", "supporting": "Supporting", "out": "Leave out"}[m] for m in marks] and held == ""
-          and again == [[wish, False], "What the trial found", 0],
-          (from_card, library, changed["step"], changed["rows"], held, again))
+          and again == [[wish, False], "What the trial found", 0] and card_marks == [words, 0],
+          (from_card, library, changed["step"], changed["rows"], held, again, card_marks))
     # a chain's box clicked on the Workflow map (0375): one that answered, not on screen
     k = next(i + 1 for i, r in enumerate(runs) if r.get("status") == "answered" and ids[i] != on)
     open_maps(page, "workflow")

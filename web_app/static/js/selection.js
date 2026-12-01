@@ -11,6 +11,9 @@
 // chat button (content-rendering.js): its name on the box, its picture beside it. The quote goes when the box is
 // emptied (core.js emptyComposer), by its ×, and with the analysis it was taken from.
 //
+// A thread's synthesis has the bar too (0387): in its document Ask opens a line under the paragraph, where the
+// question is typed and its answer will stand (synthesis.js) - the query box is not in view there.
+//
 // window.SelectionUI = { initialize, send, unquote, plot }
 
 (function () {
@@ -28,9 +31,19 @@
     let pressed = false;   // the press under way began in the content pane, with the main button
     let later = 0;         // the timer that takes the bar away after a copy
     let place = null;      // where the passage quoted on the query box stands, with its words (explain.js place())
+    let host = null;       // where the selection the bar stands beside lies (hosts())
 
     const byId = id => document.getElementById(id);
     const selected = () => { const s = window.getSelection(); return s && s.rangeCount ? s.toString().trim() : ''; };
+    // Where text can be selected for the bar, and what Ask does there. The content pane: the passage goes onto the query
+    // box and is explained where it stands (explain.js). The document of a thread's synthesis, while it is on screen:
+    // the question is typed under the passage's paragraph (synthesis.js). Each: its element, a selection's place in it -
+    // nothing where it cannot be asked about - and Ask on a place
+    function hosts() {
+        const doc = window.SynthesisUI ? window.SynthesisUI.asks : null, text = doc ? doc.root() : null;
+        return [{ root: byId('contentOutput'), place: range => window.ExplainUI.place(range), ask: quote }].concat(text ? [{ root: text, place: doc.place, ask: doc.start }] : []);
+    }
+    const hostOf = node => hosts().find(h => h.root.contains(node)) || null;
 
     function hide() {
         clearTimeout(later);
@@ -47,12 +60,13 @@
     // The bar outside the end of the selection the pointer left it at - over its first line or under its last, not on
     // the selection. Where the window has no room there, at the other end; and where it has none at either - a
     // selection taller than the window - at the window's edge on the pointer's side. With Ask only where the selection
-    // can be explained
-    function show(range, x, y) {
+    // can be asked about, where it lies (`from`)
+    function show(range, x, y, from) {
         const box = range.getBoundingClientRect(), line = [...range.getClientRects()].find(r => r.height) || box;
         clearTimeout(later);
+        host = from;
         bar.querySelector('.copy span').textContent = WORDS.copy;
-        bar.classList.toggle('copies', !window.ExplainUI.place(range));
+        bar.classList.toggle('copies', !host.place(range));
         bar.classList.add('on');
         const w = bar.offsetWidth, h = bar.offsetHeight, low = window.innerHeight - h - GAP;
         const over = box.top - h - GAP, under = box.bottom + GAP, [near, far] = y <= line.bottom ? [over, under] : [under, over];
@@ -61,14 +75,15 @@
         bar.style.top = (fits(near) ? near : fits(far) ? far : Math.max(GAP, Math.min(near, low))) + 'px';
     }
 
-    // The end of a press that began in the content pane, once the browser has settled what is selected (a click inside a
-    // selection clears it only after the mouse-up): the bar for a selection that lies in the pane, wherever the pointer
-    // was let go. None for text selected in a field being typed in
+    // The end of a press that began where text can be selected, once the browser has settled what is selected (a click
+    // inside a selection clears it only after the mouse-up): the bar for a selection that lies in one such place,
+    // wherever the pointer was let go. None for text selected in a field being typed in
     function offer(e) {
         const range = selected() ? window.getSelection().getRangeAt(0) : null, held = range && range.commonAncestorContainer;
         const where = held && (held.nodeType === 1 ? held : held.parentElement);
         const typing = document.activeElement.matches('input, textarea, [contenteditable]');
-        if (where && !typing && byId('contentOutput').contains(where)) show(range, e.clientX, e.clientY);
+        const from = where && !typing ? hostOf(where) : null;
+        if (from) show(range, e.clientX, e.clientY, from);
         else hide();
     }
 
@@ -79,8 +94,8 @@
         later = setTimeout(hide, COPIED_MS);
     }
 
-    // Ask: a place onto the query box - the selection's, a plot's -, the cursor there; the left pane opened first where
-    // it is folded away. No place: nothing can be asked there
+    // Ask, in the content pane: a place onto the query box - the selection's, a plot's -, the cursor there; the left pane
+    // opened first where it is folded away. No place: nothing can be asked there
     function quote(at) {
         const pane = byId('leftPanel');
         hide();
@@ -109,11 +124,15 @@
             '<button type="button" class="copy">' + ICON.copy + '<span>' + WORDS.copy + '</span></button>';
         document.body.appendChild(bar);
         bar.addEventListener('mousedown', e => e.preventDefault());      // a press on the bar is not a click elsewhere: the selection stays
-        bar.querySelector('.ask').addEventListener('click', () => quote(selected() ? window.ExplainUI.place(window.getSelection().getRangeAt(0)) : null));
+        bar.querySelector('.ask').addEventListener('click', () => {
+            const at = selected() && host ? host.place(window.getSelection().getRangeAt(0)) : null;
+            hide();
+            if (at) host.ask(at);
+        });
         bar.querySelector('.copy').addEventListener('click', copy);
-        // a press anywhere but on the bar takes the bar away; one with the main button that begins in the content pane may
-        // end as a selection there (the other buttons are the browser's: its own menu, its scrolling)
-        document.addEventListener('mousedown', e => { if (!bar.contains(e.target)) { hide(); pressed = e.button === 0 && byId('contentOutput').contains(e.target); } });
+        // a press anywhere but on the bar takes the bar away; one with the main button that begins where text can be
+        // selected may end as a selection there (the other buttons are the browser's: its own menu, its scrolling)
+        document.addEventListener('mousedown', e => { if (!bar.contains(e.target)) { hide(); pressed = e.button === 0 && !!hostOf(e.target); } });
         document.addEventListener('mouseup', e => { if (pressed) { pressed = false; setTimeout(() => offer(e), 0); } });
         // the bar goes, too, with what it stood beside: Esc, the window resized, the selection scrolled or gone - also
         // gone from under it when its tab is drawn again, as a running analysis draws it, which the browser does not announce

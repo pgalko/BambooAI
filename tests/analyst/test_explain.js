@@ -8,7 +8,7 @@
 // Run: node tests/analyst/test_explain.js
 'use strict';
 const fs = require('fs'), path = require('path');
-const { makeDocument } = require(path.join(__dirname, 'minidom.js'));
+const { makeDocument, makeSelection } = require(path.join(__dirname, 'minidom.js'));
 const web = path.join(__dirname, '..', '..', 'web_app');
 const js = f => fs.readFileSync(path.join(web, 'static', 'js', f), 'utf8'), css = f => fs.readFileSync(path.join(web, 'static', 'css', f), 'utf8');
 const html = fs.readFileSync(path.join(web, 'templates', 'index.html'), 'utf8');
@@ -18,30 +18,8 @@ const doc = makeDocument(); global.document = doc;
 global.NodeFilter = { SHOW_TEXT: 4 };
 
 // ---- the browser's selection: a range from a character of one text to a character of another, over the page's texts
-const texts = (n = doc.body, all = []) => { for (const c of n.children) { if (c.nodeType === 3) all.push(c); else texts(c, all); } return all; };
-const hidden = t => { for (let e = t.parent; e; e = e.parent) if (e.hidden) return true; return false; };
-function range(a, ao, z, zo) {
-  const at = (node, off) => [texts().indexOf(node), off], order = (p, q) => p[0] - q[0] || p[1] - q[1];
-  const up = n => { const out = []; for (; n; n = n.parent) out.push(n); return out; };
-  return {
-    get commonAncestorContainer() { return a === z ? a : up(z).find(n => up(a).includes(n)); },
-    comparePoint: (node, off) => (order(at(node, off), at(a, ao)) < 0 ? -1 : order(at(node, off), at(z, zo)) > 0 ? 1 : 0),
-    intersectsNode: node => (node.nodeType === 3 ? [node] : texts(node)).some(t => order(at(t, t.data.length), at(a, ao)) > 0 && order(at(t, 0), at(z, zo)) < 0),
-    // the words selected, as the browser gives them: none of what is hidden
-    toString: () => { const all = texts(); return all.slice(all.indexOf(a), all.indexOf(z) + 1).filter(t => !hidden(t)).map(t => t.data.slice(t === a ? ao : 0, t === z ? zo : t.data.length)).join(''); },
-  };
-}
-let picked = null;
-// a phrase selected under an element: its n-th occurrence in the element's text as it is written
-function pick(root, phrase, nth = 0) {
-  const all = texts(root), raw = all.map(t => t.data).join('');
-  let k = -1;
-  for (let i = 0; i <= nth; i++) { k = raw.indexOf(phrase, k + 1); if (k < 0) throw new Error('not in the text: ' + phrase); }
-  const point = (off, end) => { let sum = 0; for (const t of all) { if (off < sum + t.data.length || (end && off === sum + t.data.length)) return [t, off - sum]; sum += t.data.length; } throw new Error('past the text'); };
-  picked = range(...point(k, false), ...point(k + phrase.length, true));
-  return picked;
-}
-const selection = { toString: () => (picked ? picked.toString() : ''), get rangeCount() { return picked ? 1 : 0; }, getRangeAt: () => picked };
+// (minidom.js). pick(root, phrase, nth): a phrase selected under an element - its n-th occurrence in the element's text
+const { selection, pick, clear } = makeSelection(doc);
 
 // ---- the scripted server: the next request is answered by `server`; a stream is fed and ended by the suite
 const calls = []; let server = () => Promise.reject(new Error('offline'));
@@ -203,7 +181,7 @@ async function asked(where, question, answer) {
     doc.querySelectorAll('.xp-note').length === 1 && note().parent === item && item.children[item.children.length - 1] === note() && same(folds().map(f => f[0]), ['Clear by how much?'])
     && same(marks(), ['0:cannot be told', '0: apart', '1:On clay the lead is clear.']), [marks(), note() && note().parent.tag]);
   const before = calls.length;
-  picked = null;
+  clear();
   await click(text('answer').querySelector('strong .xp-mark'));
   const opened = [note().previousSibling.tag, folds().map(f => f.slice(0, 2)), doc.querySelectorAll('.xp-note').length];
   await click(text('answer').querySelectorAll('.xp-mark')[1]);
@@ -211,7 +189,7 @@ async function asked(where, question, answer) {
   pick(text('answer'), 'told');
   await click(text('answer').querySelector('strong .xp-mark'));
   const selecting = !note();
-  picked = null;
+  clear();
   check('a click on a marked passage opens its note - every question asked there, the newest open - and shuts the other; a click on it again shuts it; a press that ended as a selection opens nothing. No click asks anything',
     same(opened, ['p', [[QUESTION, false], ['What is noise here?', true]], 1]) && shut && selecting && calls.length === before && same(marks(), ['0:cannot be told', '0: apart', '1:On clay the lead is clear.']), [opened, shut, selecting]);
 
@@ -244,7 +222,7 @@ async function asked(where, question, answer) {
   check('... a follow-up that gets no answer leaves its note as it was, open on what was asked before', same(again, [['No.'], STAY, true, false]) && same(folds().map(f => f.slice(0, 3)), [['Clear by how much?', true, false]]), [again, folds()]);
 
   const sets = renderLatex; global.renderLatex = () => { throw new Error('the formulas\' renderer is not loaded'); };
-  picked = null;
+  clear();
   await click(text('answer').querySelector('strong .xp-mark'));
   const unset = folds().map(f => f.slice(0, 2));
   await click(text('answer').querySelectorAll('li')[1].querySelector('.xp-mark'));
@@ -483,7 +461,7 @@ async function asked(where, question, answer) {
       $('content-plot').querySelectorAll('.plot-container').length === 4 && cards().length === 3 && inner() && inner().classList.contains('plotly') && !inner().querySelector('.xp-note')
       && inner().innerHTML === '<div class="svg-container"><p>drawn by the library</p></div>' && same(spots.map(s => [s.passage, s.at]), [['Plot 1', 0], ['Plot 2', 0], ['Plot 2', 1]]), inner() && inner().outerHTML);
 
-    picked = null; await click(text('answer').querySelector('.xp-mark'));
+    clear(); await click(text('answer').querySelector('.xp-mark'));
     caption(0).querySelectorAll('details')[1].removeAttribute('open');
     const was = caption(0), takes = watch.taken, shutNow = !passageNote();
     await drawn(cards()[1].querySelector('.js-plotly-plot'), cards()[1], $('content-plot'));
@@ -536,19 +514,54 @@ async function asked(where, question, answer) {
     + 'function tells this module a text that still holds a formula\'s source',
     same(guards, [['content-rendering.js', 2], ['explain.js', 1]]) && cr.includes('let finalContent = markdownToHtml(data);') && js('simplify.js').includes('let html = markdownToHtml(text);')
     && js('explain.js').includes('markdownToHtml(x.answer)'), guards);
+  // ---- the tools for a passage in a text, lent to the synthesis's document (0387)
+  const T = E.text, lentText = doc.createElement('article'); doc.body.appendChild(lentText);
+  lentText.innerHTML = '<p>The lead holds on clay.</p><ul><li>On sand it cannot be told.</li></ul>';
+  const lentNote = { passage: 'holds on clay', at: 0, asked: [{ question: 'Why there?', answer: 'It is the widest gap.', quote: 'holds on clay' }] };
+  const lentMap = T.read(lentText); T.wrap(lentMap, T.find(lentMap, lentNote), 0);
+  const lentBox = doc.createElement('div'); lentBox.className = 'xp-note'; T.put(lentBox, lentText.querySelector('.xp-mark'), lentText); T.fill(lentBox, lentNote);
+  const inList = { passage: 'cannot be told', at: 0 }, listMap = T.read(lentText); T.wrap(listMap, T.find(listMap, inList), 1);
+  const listBox = doc.createElement('div'); listBox.className = 'xp-note'; T.put(listBox, lentText.querySelectorAll('.xp-mark')[1], lentText);
+  const lent = [Object.keys(T).sort().join(), lentText.querySelectorAll('.xp-mark').map(m => m.dataset.k + ':' + m.textContent), lentText.elements.map(e => e.tag + (e.className ? '.' + e.className : '')),
+                lentBox.querySelector('summary').textContent, lentBox.dataset.n, listBox.parent.tag, T.read(lentText).text.includes('Why there?'),
+                T.key({ tab: 'synthesis', view: '', at: 0, passage: 'holds on clay' })];
+  const openBefore = doc.querySelectorAll('.markdown-content .xp-note').map(n => n.dataset.k).join();
+  await click(lentText.querySelector('.xp-mark'));
+  const openAfter = doc.querySelectorAll('.markdown-content .xp-note').map(n => n.dataset.k).join();
+  check('the tools for a passage in a text are lent to the synthesis\'s document (0387), which is no tab: a text read, a passage found and marked in it, its note put under its paragraph - in '
+    + 'a list at the end of its item - within the text given, and filled; the note\'s words are none of the text. A mark outside the content pane is none of this module\'s: a click on it '
+    + 'opens and shuts nothing in the pane',
+    same(lent, ['count,fill,find,held,key,lose,put,read,sign,unmark,wrap', ['0:holds on clay', '1:cannot be told'], ['p', 'div.xp-note', 'ul'], 'Why there?', '1', 'li', false, 'synthesis\n\n0\nholds on clay'])
+    && openBefore === openAfter && E.build.note(lentNote).startsWith('<details open><summary>Why there?</summary>'), [lent, openBefore, openAfter]);
+  // a passage of the pane whose note has the number of a mark outside it: opened, its note stands under it in the pane
+  const paneMark = $('contentOutput').querySelectorAll('.xp-mark').find(m => ['0', '1'].includes(m.dataset.k) && !m.classList.contains('lost'));
+  if (doc.querySelector('.markdown-content .xp-note')) await click(doc.querySelector('.markdown-content .xp-note').previousElementSibling.querySelector('.xp-mark') || paneMark);
+  if (!doc.querySelector('.markdown-content .xp-note')) await click(paneMark);
+  const paneNote = doc.querySelectorAll('.xp-note').filter(n => n !== lentBox && n !== listBox && !n.closest('#content-plot'));
+  check('... and what this module marks and notes is the content pane\'s: a note whose number a mark outside the pane has too - the synthesis\'s dialog numbers its own, and keeps them in the page '
+    + 'while it is shut - opens under its own passage, in the pane, and the marks outside the pane stay as they are',
+    !!paneMark && paneNote.length === 1 && $('contentOutput').contains(paneNote[0]) && !lentText.contains(paneNote[0]) && paneNote[0].dataset.k === paneMark.dataset.k
+    && same(lentText.querySelectorAll('.xp-mark').map(m => m.dataset.k + ':' + m.textContent), ['0:holds on clay', '1:cannot be told']),
+    [paneMark && paneMark.dataset.k, paneNote.map(n => [n.dataset.k, $('contentOutput').contains(n)]), lentText.querySelectorAll('.xp-mark').length]);
+  lentText.parent.children = lentText.parent.children.filter(c => c !== lentText);
+  const BOTH = ':is(#contentOutput, #synthesisModal)';
   check('tabs.css: a marked passage is underlined and tinted, and takes a click; a note is set off from the text it stands in - in the code it reads as text, not as code; the answer being written ends on a cursor',
-    /#contentOutput \.xp-mark \{[^}]*border-bottom: 1px dashed var\(--c-model\);[^}]*background: var\(--accent-bg-hover\);[^}]*cursor: pointer; \}/.test(tabsCss)
-    && /#contentOutput \.xp-note \{[^}]*border-left: 2px solid var\(--c-model\);[^}]*font-family: var\(--font-ui\);[^}]*white-space: normal;[^}]*\}/.test(tabsCss)
-    && tabsCss.includes('#contentOutput .xp-lost {') && tabsCss.includes('#contentOutput .xp-note .live .a { white-space: pre-wrap; }') && tabsCss.includes('#contentOutput .xp-note .live .a::after {'), '');
+    /\n:is\(#contentOutput, #synthesisModal\) \.xp-mark \{[^}]*border-bottom: 1px dashed var\(--c-model\);[^}]*background: var\(--accent-bg-hover\);[^}]*cursor: pointer; \}/.test(tabsCss)
+    && /\n:is\(#contentOutput, #synthesisModal\) \.xp-note \{[^}]*border-left: 2px solid var\(--c-model\);[^}]*font-family: var\(--font-ui\);[^}]*white-space: normal;[^}]*\}/.test(tabsCss)
+    && tabsCss.includes(BOTH + ' .xp-lost {') && tabsCss.includes(BOTH + ' .xp-note .live .a { white-space: pre-wrap; }') && tabsCss.includes(BOTH + ' .xp-note .live .a::after {'), '');
+  check('... and looks the same in the document of a thread\'s synthesis, which is asked about the same way (0387): every rule of a mark and of a note holds in the content pane and in the '
+    + 'synthesis\'s dialog alike, and none is the pane\'s alone - the plots\' quiet notes aside, which are the Plots tab\'s',
+    (tabsCss.match(/^:is\(#contentOutput, #synthesisModal\) [^{]*\.xp-/gm) || []).length === 18 && !/^#contentOutput [^{]*\.xp-/m.test(tabsCss)
+    && (tabsCss.match(/^#content-plot \.xp-note/gm) || []).length === 3, (tabsCss.match(/^[^\n{]*\.xp-[^{]*\{/gm) || []).length);
   const send = qp.slice(qp.indexOf('function handleQuerySubmit('), qp.indexOf("window.authService.fetch('/query'"));
   check('a plot\'s chat button puts the plot on the query box: its own question row is gone - markup, handlers, styles - and with it the page\'s way of sending a picture with an analysis',
     cr.includes('if (plotContainer && window.SelectionUI) window.SelectionUI.plot(plotContainer);') && !cr.includes('handleQuerySubmit(') && send.length > 2000 && !/\bimage\b/.test(send)
     && [cr, tabsCss, css('styles.css')].every(s => !/plot-query-(form|input|submit)/.test(s)) && (cr.match(/plot-query-btn/g) || []).length === 2, '');
   check('tabs.css: what was asked about a plot is quiet, as a caption is - no box of its own, no rule between its questions, the open one not in bold -, by rules that come after the note\'s own; the plot\'s button shows '
     + 'the count of its questions; an answer written without the picture says so in small letters',
-    /\n#content-plot \.xp-note \{ position: static; [^}]*border: none; [^}]*background: none; \}/.test(tabsCss) && tabsCss.includes('\n#content-plot .xp-note details[open] > summary { font-weight: 500; }') && tabsCss.indexOf('\n#content-plot .xp-note {') > tabsCss.indexOf('#contentOutput .xp-note .live .a::after {')
+    /\n#content-plot \.xp-note \{ position: static; [^}]*border: none; [^}]*background: none; \}/.test(tabsCss) && tabsCss.includes('\n#content-plot .xp-note details[open] > summary { font-weight: 500; }') && tabsCss.indexOf('\n#content-plot .xp-note {') > tabsCss.indexOf(BOTH + ' .xp-note .live .a::after {')
     && /\n#content-plot \.xp-note details\[open\] \+ details, #content-plot \.xp-note details \+ details\[open\] \{[^}]*border-top: none; \}/.test(tabsCss)
-    && tabsCss.includes('#content-plot .plot-query-btn.asked::after { content: attr(data-n); }') && /#contentOutput \.xp-note \.blind \{[^}]*font-size: var\(--fs-meta\);/.test(tabsCss), '');
+    && tabsCss.includes('#content-plot .plot-query-btn.asked::after { content: attr(data-n); }') && /:is\(#contentOutput, #synthesisModal\) \.xp-note \.blind \{[^}]*font-size: var\(--fs-meta\);/.test(tabsCss), '');
 
   let fails = 0; for (const [n, ok, d] of results) { console.log((ok ? '  ok   ' : '  FAIL ') + n + (ok ? '' : '  <- ' + (typeof d === 'string' ? d : JSON.stringify(d)))); if (!ok) fails++; }
   console.log(`\n${results.length - fails} passed, ${fails} failed`); process.exit(fails ? 1 : 0);

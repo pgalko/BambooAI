@@ -36,7 +36,7 @@ class FakeModels:
             raise state["cold"].pop(0)                  # the provider fails: the model layer logs a call that came back, so nothing is logged or counted
         if messages[0]["content"].startswith("You explain") and state.get("explain") and isinstance(state["explain"][0], Exception):
             raise state["explain"].pop(0)               # ... and so for an explanation
-        if messages[0]["content"].startswith(("You mark the chains", "You plan a synthesis", "You write one section", "You write the opening")) and state.get("synthesis") and isinstance(state["synthesis"][0], Exception):
+        if messages[0]["content"].startswith(("You mark the chains", "You plan a synthesis", "You write one section", "You write the opening", "You answer a question about a synthesis")) and state.get("synthesis") and isinstance(state["synthesis"][0], Exception):
             raise state["synthesis"].pop(0)             # ... and for a step of a synthesis
         if user.startswith("Rewrite the technical report") and state.get("rewrite") and isinstance(state["rewrite"][0], Exception):
             raise state["rewrite"].pop(0)               # ... and for a report's plain version
@@ -60,7 +60,7 @@ class FakeModels:
             from bambooai.models import prompt_cache
             prompt_cache.reset()
             return state["explain"].pop(0)
-        if messages[0]["content"].startswith(("You mark the chains", "You plan a synthesis", "You write one section", "You write the opening")):
+        if messages[0]["content"].startswith(("You mark the chains", "You plan a synthesis", "You write one section", "You write the opening", "You answer a question about a synthesis")):
             state.setdefault("synthesis_seen", []).append((agent, kw, chain_id, messages[0]["content"], user))
             from bambooai.models import prompt_cache
             prompt_cache.reset()
@@ -2465,6 +2465,60 @@ try:
           and all(x[4].endswith("\n\nINSTRUCTIONS:\nKeep the check short.") for x in state["synthesis_seen"][-2:])
           and _ln75[-1]["synthesis"].get("instructions") == "Keep the check short." == _store70.read("1077").get("instructions"),
           ([x[4][-60:] for x in state["synthesis_seen"][-2:]], _store70.read("1077").get("instructions")))
+    # ---- a question about the document (0387): one call beside the synthesis, kept with it; gone when the document is written again
+    state["synthesis"] = ["It rests on chain 1.", "On the trial."]
+    _n84, _charged84, _auth["counted"] = len(state["calls"]), list(_charged), []
+    BAMBOO._synthesising["1077"] = 77                                         # a synthesis being made, its chain waiting: a question leaves it as it is
+    _ask84 = {"thread_id": "1077", "chains": _list70, "passage": "Again", "at": 0, "quote": " Again ", "question": " What does this rest on? ", "tab": "code"}
+    _st84, _ln84 = _syn("/synthesis/ask", _ask84)
+    _seat84, _kw84, _on84, _sys84, _user84 = state["synthesis_seen"][-1]
+    _asked84, _making84 = list((_ln84[-1].get("synthesis") or {}).get("asked") or []), dict(BAMBOO._synthesising)
+    BAMBOO._synthesising.clear()
+    _st85, _ln85 = _syn("/synthesis/ask", {**_ask84, "quote": "it", "question": "On which trial?"})
+    _on85, _user85 = state["synthesis_seen"][-1][2], state["synthesis_seen"][-1][4]
+    _asked85 = (_ln85[-1].get("synthesis") or {}).get("asked") or []
+    check("/synthesis/ask (0387): a question about a passage of the document - one call on the Synthesis seat, here the analyst's, on the ask part of the instructions at a lowered effort. "
+          "The stream ends on everything asked about the document; the exchange is kept with the synthesis, at its passage - which stands in the synthesis, whatever tab the request names",
+          _st84 == 200 and len(state["calls"]) == _n84 + 2 and _sys84 == _sy.PROMPTS["ask"] and _seat84 == "Investigator" and _kw84.get("reasoning_effort") == _sy.EFFORT
+          and len(_asked84) == 1 and {k: _asked84[0][k] for k in ("tab", "view", "passage", "at", "quote", "question", "answer")}
+          == {"tab": "synthesis", "view": "", "passage": "Again", "at": 0, "quote": "Again", "question": "What does this rest on?", "answer": "It rests on chain 1."}
+          and _user84.startswith("DOCUMENT:\n# B is above A, and the check agrees\n\nAgain [chain 1].\n\n## 1. B leads\nAgain [chain 1].\n\n## Limitations and open questions\n- Still one trial [chain 1].")
+          and _user84.endswith("\n\nWHERE: in the synthesis\n\nPASSAGE:\nAgain\n\nASKED:\nWhat does this rest on?") and "CONVERSATION" not in _user84,
+          (_st84, _ln84[-1:], _user84[-200:]))
+    check("... the call is logged as the Explainer's, as a question about an analysis is", _kw84.get("label") == "Explainer" and _logged(_on84) == ["Explainer"] and _logged(_on85) == ["Explainer"],
+          (_kw84.get("label"), _logged(_on84)))
+    check("... under a chain of its own - no run of the thread, and not the chain of a synthesis being made, which is left as it is and waits",
+          _on84 not in (_on70, _on75, 77) and _on85 not in (_on84, _on70, _on75, 77) and str(_on84) not in BAMBOO.notebook.runs and _making84 == {"1077": 77} and BAMBOO._synthesising == {},
+          (_on84, _on85, _making84, BAMBOO._synthesising))
+    check("... and charged when it ends, each question once", _charged == _charged84 + [_on84, _on85] and 77 not in _charged, _charged[len(_charged84):])
+    check("... a second question, at the same passage: it reads the first, and says where it stands by its number; the synthesis keeps both, in the order asked, and the page is given "
+          "them with the record",
+          _st85 == 200 and [x["answer"] for x in _asked85] == ["It rests on chain 1.", "On the trial."]
+          and "[1] Selected in the synthesis: Again\n    Asked: What does this rest on?\n    You answered: It rests on chain 1.\n\nWHERE: at the passage of [1] again\n\nPASSAGE:\nit" in _user85
+          and _store70.read("1077")["asked"] == _asked85 and _wyc.get("/synthesis/1077").get_json()["synthesis"]["asked"] == _asked85,
+          (_user85[-300:], [x.get("answer") for x in _asked85]))
+    _counted85, _n86, _charged86, _auth["counted"] = list(_auth["counted"]), len(state["calls"]), list(_charged), []
+    _r86 = [_wyc.post("/synthesis/ask", json=dict(_ask84, **bad)) for bad in ({"passage": " "}, {"at": "0"}, {"question": ""}, {"passage": "x" * 8001}, {"chains": []})]
+    _auth["refuse"] = ({"error": "authorization_failed", "message": "You need $0.010 per query but your balance is $0.00. Please add funds to continue."}, 403)
+    _r87 = _wyc.post("/synthesis/ask", json=_ask84)
+    _auth["refuse"] = None
+    state["synthesis"] = [RuntimeError("the provider is away")]
+    _st88, _ln88 = _syn("/synthesis/ask", _ask84)
+    check("... a question that cannot be taken is refused outright, in words - no passage, no occurrence, no question, a passage too long, no chains -; a refusal of the account's is "
+          "passed on, with no call; a provider that fails ends the stream on the reason. What was asked before stays",
+          [r.status_code for r in _r86] == [400] * 5 and [r.get_json()["error"] for r in _r86] == ["The selection could not be placed: select it again."] * 2
+          + ["A question is needed.", "The selection is too long to explain: select less.", "The thread and its chains are needed."]
+          and _r87.status_code == 403 and _r87.get_json()["message"].startswith("You need $0.010")
+          and _ln88[-1] == {"synthesis": {"error": "No answer was written: the provider is away"}} and _store70.read("1077")["asked"] == _asked85,
+          ([r.get_json() for r in _r86], _r87.status_code, _ln88[-1]))
+    check("... a question is a query for the account, as a question about an analysis is: each is authorised and counted - the two answered, the one the account refused and the one "
+          "the provider failed -, and one that cannot be taken is not asked of the account at all",
+          _counted85 == [True, True] and _auth["counted"] == [True, True], (_counted85, _auth["counted"]))
+    state["synthesis"] = ["Again [chain 1].", "OPENING:\nAgain [chain 1].\n\nLIMITATIONS:\n- Still one trial [chain 1]."]
+    _st89, _ln89 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed, "instructions": "Keep the check short."})
+    check("... written again, the document is another: what was asked about the one before goes with it",
+          _st89 == 200 and "asked" not in _ln89[-1]["synthesis"] and "asked" not in _store70.read("1077") and _ln89[-1]["synthesis"]["document"]["opening"] == "Again [chain 1].",
+          sorted(_ln89[-1]["synthesis"]))
     _n76, _charged76, _auth["counted"] = len(state["calls"]), list(_charged), []
     _r76 = [_wyc.post(u, json=p) for u, p in (("/synthesis/pick", {"chains": _list70}), ("/synthesis/outline", {"thread_id": "1077"}), ("/synthesis/write", {"thread_id": "1077", "chains": [{"n": "1", "id": "../x"}]}))]
     _auth["refuse"] = ({"error": "authorization_failed", "message": "You need $0.010 per query but your balance is $0.00. Please add funds to continue."}, 403)
@@ -2496,11 +2550,12 @@ try:
     _left70 = BAMBOO._synthesising.get("1077")
     _routes_y = open(os.path.join(ROOT, "web_app", "synthesis_routes.py"), encoding="utf-8").read()
     _clean_y = open(os.path.join(ROOT, "web_app", "cleanup.py"), encoding="utf-8").read()
-    check("the app serves the five routes, each behind the sign-in; a saved thread's card is told of its synthesis, and a thread deleted - or its last chain - takes it along; the writing is the "
-          "one query; the seat is the Synthesis's where the configuration has it, else the plain version's",
-          "from synthesis_routes import synthesis_bp" in _app_ex and "app.register_blueprint(synthesis_bp)" in _app_ex and _routes_y.count("@requires_auth") == _routes_y.count("@synthesis_bp.route(") == 5
+    check("the app serves the six routes, each behind the sign-in; a saved thread's card is told of its synthesis, and a thread deleted - or its last chain - takes it along; the writing is a "
+          "query, and so is a question about the document (0387) - the marks and the outline are authorised and not counted; the seat is the Synthesis's where the configuration has it, "
+          "else the plain version's",
+          "from synthesis_routes import synthesis_bp" in _app_ex and "app.register_blueprint(synthesis_bp)" in _app_ex and _routes_y.count("@requires_auth") == _routes_y.count("@synthesis_bp.route(") == 6
           and "'synthesis': syntheses.written(thread_id)" in _app_ex and _app_ex.count("SynthesisStore(user_path('storage')).remove(thread_id)") == 2 and "_remove_syntheses(user_id, favorite_thread_ids)" in _clean_y
-          and _routes_y.count("query_refusal(count=False)") == 2 and _routes_y.count("query_refusal()") == 1
+          and _routes_y.count("query_refusal(count=False)") == 2 and _routes_y.count("query_refusal()") == 2
           and "'Synthesis' if 'Synthesis' in self._seats() else self._rewrite_seat()" in _insp30.getsource(B.BambooAI._synthesis_seat), None)
     _charged28 = list(_charged)
     BAMBOO.cleanup()
