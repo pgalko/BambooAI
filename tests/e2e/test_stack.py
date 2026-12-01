@@ -397,6 +397,18 @@ def walk_synthesis(page, mod, wa, edition, user):
           and not any(thread_run(wa, user, tid, r["chain_id"]) for r in asks) and month_queries(page) == month1 + (2 if edition == "hosted" else 0)
           and [(x["tab"], x["passage"], x["at"], x["quote"], x["question"]) for x in record2.get("asked", [])] == [("synthesis", words, 0, words, "What is this about?"), ("synthesis", words, 0, "They stand", "Where exactly?")]
           and record2["asked"][1]["answer"] == said("They stand", "at the passage of [1] again", 1), ([(r["agent"], r["chain_id"]) for r in asks], month1, record2.get("asked")))
+    # words selected under the open note while the note stands at the document's upper edge, partly out of sight (0388)
+    edge = page.evaluate("""() => { const s = document.querySelector('#synthesisModal .sy-docwrap'), n = s.querySelector('.sy-doc div.xp-note'), at = e => e.getBoundingClientRect();
+        s.scrollTop += at(n).top - at(s).top + 40;
+        return [s.scrollTop, Math.round(at(n).top - at(s).top), at(n).bottom > at(s).top]; }""")
+    page.wait_for_timeout(300)
+    select_words(page, "#synthesisModal .sy-doc", "It found this", into_view=False)
+    page.wait_for_timeout(500)
+    under = page.evaluate("""() => { const b = document.querySelector('.selection-bar'), s = document.querySelector('#synthesisModal .sy-docwrap');
+        return [b.classList.contains('on'), !b.classList.contains('copies'), String(getSelection()), s.scrollTop]; }""")
+    check("words selected under the open note while the note stands at the document's upper edge, partly out of sight (0388): the bar comes and stays, with Ask, and the document does "
+          "not move - until then the note was taken out of the layout while the words selected were read, the document moved under the selection, and the bar went as soon as it came",
+          edge[0] > 0 and edge[1:] == [-40, True] and under == [True, True, "It found this", edge[0]], (edge, under))
     page.click("#synthesisModal .sy-doc .sy-fig .pl")
     page.wait_for_function("() => document.getElementById('plotFullscreenModal').classList.contains('visible')", timeout=10000)
     page.wait_for_timeout(300)
@@ -2486,21 +2498,24 @@ def notes_on_screen(page):
             asked: [...n.querySelectorAll('details')].map(d => [d.querySelector('summary').textContent, d.querySelector('.a').textContent.trim(), d.open]) })) })""")
 
 
-def select_words(page, root, words):
-    """Words selected with the mouse as a reader selects them - from their first letter to their last - in the first text under `root` that holds them. The selection bar is up after it."""
+def select_words(page, root, words, into_view=True):
+    """Words selected with the mouse as a reader selects them - from their first letter to their last - in the first text under `root` that holds them. The selection bar is up after it -
+    `into_view=False`: the words are selected where they stand, and the bar is not waited for: a check of the bar itself."""
     find = """([root, words]) => { const walker = document.createTreeWalker(document.querySelector(root), NodeFilter.SHOW_TEXT); let node;
         while ((node = walker.nextNode())) { const i = node.textContent.indexOf(words); if (i < 0) continue;
             const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + words.length); return r; }
         return null; }"""
-    page.evaluate(f"(a) => {{ ({find})(a).startContainer.parentElement.scrollIntoView({{ block: 'center' }}); }}", [root, words])
-    page.wait_for_timeout(200)
+    if into_view:
+        page.evaluate(f"(a) => {{ ({find})(a).startContainer.parentElement.scrollIntoView({{ block: 'center' }}); }}", [root, words])
+        page.wait_for_timeout(200)
     rects = page.evaluate(f"(a) => [...({find})(a).getClientRects()].map(b => [b.x, b.y, b.width, b.height])", [root, words])
     (x0, y0, _, h0), (x1, y1, w1, h1) = rects[0], rects[-1]
     page.mouse.move(x0 + 1, y0 + h0 / 2)
     page.mouse.down()
     page.mouse.move(x1 + w1 - 1, y1 + h1 / 2, steps=6)
     page.mouse.up()
-    page.wait_for_selector(".selection-bar.on", timeout=5000)
+    if into_view:
+        page.wait_for_selector(".selection-bar.on", timeout=5000)
 
 
 def ask_about(page, question, answers):

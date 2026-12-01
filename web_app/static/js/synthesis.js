@@ -554,10 +554,7 @@
         const text = article(), node = range.commonAncestorContainer, el = node.nodeType === 1 ? node : node.parentElement;
         if (!text || st.busy || !text.contains(el)) return null;
         const T = tools(), note = el.closest('.xp-note'), mark = note || Array.from(text.querySelectorAll('.xp-mark')).find(m => range.intersectsNode(m));
-        const others = note ? [] : Array.from(text.querySelectorAll('.xp-note'));      // a selection that runs across a note holds none of its words
-        others.forEach(o => { o.hidden = true; });
-        const quote = String(window.getSelection()).trim();
-        others.forEach(o => { o.hidden = false; });
+        const quote = T.words(range, Array.from(text.querySelectorAll('.xp-note')));      // a selection that runs across a note holds none of its words
         if (mark) { const n = notes()[mark.dataset.k]; return n ? Object.assign({ passage: n.passage, at: n.at, quote }, ASK) : null; }
         const map = T.read(text), span = T.held(map, range);
         if (!span) return null;

@@ -388,6 +388,20 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same(at2, { passage: P1, at: 0, quote: 'every soil', tab: 'synthesis', view: '' }) && same(overLine, [1, true]) && underNote
     && same(followed, { sent: [P1, 0, 'every soil', 'Also on sand?'], note: [[['Why does B lead?', false, false, 'It leads on every soil.'], ['Also on sand?', true, false, 'On sand it cannot be told.']]], marks: ['0:' + P1] }),
     [shutNote, stillShut, openNote, inMark, at2, overLine, underNote, followed]);
+  // the words of a selection, read with the open note where it is (0388)
+  const readWith = [], plainWords = sel.selection.toString;
+  sel.selection.toString = () => { readWith.push(notesIn().map(n => [n.hidden === true, n.style.visibility || ''])); return plainWords(); };
+  const across = S.asks.place(sel.pick(article(), 'sentence.' + notesIn()[0].textContent + 'Key numbers'));
+  const acrossRead = readWith.splice(0), shownAgain = notesIn().map(n => [n.hidden === true, n.style.visibility || '']);
+  const below = S.asks.place(sel.pick(article(), 'B leads by')), belowRead = readWith.splice(0);
+  S.asks.place(sel.pick(notesIn()[0], 'every soil'));
+  const withinRead = readWith.splice(0);
+  sel.selection.toString = plainWords;
+  check('the words of a selection are read with nothing moved (0388): a selection that runs across the open note holds none of its words - the note is veiled in its place meanwhile, never '
+    + 'taken out of the layout, and shown as before -; one under the note, and one in it, leave it as it is. Until then the note was taken out for a moment: the document scrolled under a '
+    + 'selection below it, and the bar went as it came',
+    across && across.quote === 'sentence.Key numbers' && across.passage === 'sentence.Key numbers' && same(acrossRead, [[[false, 'hidden']]]) && same(shownAgain, [[false, '']])
+    && below && below.quote === 'B leads by' && same(belowRead, [[[false, '']]]) && same(withinRead, [[[false, '']]]), [across, acrossRead, shownAgain, below, belowRead, withinRead]);
   // a second passage, in a list: the line and the note stand at the end of its item; a question being typed stays when the dialog is drawn again
   const P3 = 'Six seasons only';
   S.asks.start(S.asks.place(sel.pick(article(), P3)));
@@ -660,6 +674,9 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && dlgCss.includes('#synthesisModal .sy-keep.saved svg { fill: currentColor; }') && /#synthesisModal \.sy-keep\.saved, #synthesisModal \.sy-keep\.saved:hover \{[^}]*cursor: default;/.test(dlgCss)
     && shellCss.includes('#workflowMapModal .wf-thread-mark.saved svg { fill: currentColor; }') && /#workflowMapModal \.wf-thread-mark \{[^}]*margin-left: auto;/.test(shellCss)
     && shellCss.includes('.topbar #saveButton.saved svg { fill: currentColor; }'), null);
+  check('the words of a selection, from the sources (0388): one function reads them, the Answer tab\'s, lent to the document; nothing in either module takes an element out of the layout to read around it',
+    src.includes("const quote = T.words(range, Array.from(text.querySelectorAll('.xp-note')));") && js('explain.js').includes("quote: words(range, Array.from(document.querySelectorAll(NOTE))) };")
+    && !/\.hidden = /.test(src) && !/\.hidden = /.test(js('explain.js')) && (js('explain.js').match(/style\.visibility = /g) || []).length === 2, null);
   check('asking about the document, from the sources (0387): the form\'s own sending is kept from the browser and is the question\'s; Escape takes a question being typed away before it '
     + 'shuts the dialog; the document is offered to the page as a place where text is selected; the line is a note with its field and its button; a question is as long as one is kept; '
     + 'the limitations\' heading is the one the engine reads the document under; no function of the module is declared twice',

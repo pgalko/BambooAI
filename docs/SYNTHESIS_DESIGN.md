@@ -137,7 +137,8 @@ C moved the dialog aside to show the page's own query box.)
   newest answer open, each earlier question a line. One note is open at a time; a click on a marked passage opens
   its note, or shuts it. Words selected in a marked passage, or in its note, are asked about at that passage, and
   the answer joins the note. This is the Answer tab's look and behaviour, drawn with its tools (`ExplainUI.text`);
-  the marks and notes `explain.js` handles itself are the content pane's alone.
+  the marks and notes `explain.js` handles itself are the content pane's alone. A selection that runs across a note
+  holds none of its words: the note is veiled in its place while they are read, and nothing moves (0388).
 - **Kept** with the synthesis (`asked` on the record), each exchange at its passage: the text as the page finds it
   again, and which of its occurrences in the document. A passage the document no longer has keeps its mark and its
   note at the document's foot. The PDF has neither marks nor notes. Written again, the document is another: what

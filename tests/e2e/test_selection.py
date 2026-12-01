@@ -519,6 +519,24 @@ with sync_playwright() as pw:
           opened == [True, True] and on_mark == (True, True) and p.asked()[2]["passage"] == PHRASE and p.asked()[2]["quote"] == "the two" and p.asked()[2]["at"] == 0
           and [a["q"] for a in n["notes"][0]["asked"]] == [QUESTION, "Which is more likely?", "Which two?"] and [a["open"] for a in n["notes"][0]["asked"]] == [False, False, True], (opened, on_mark, n))
 
+    # words selected under the open note while the note stands at the tab's upper edge, partly out of sight (0388)
+    NEAR = "Plot 2: regime C on sand"
+    edge = p.page.evaluate("""() => { const s = T.scroller(), n = document.querySelector('.markdown-content .xp-note'), at = e => e.getBoundingClientRect();
+        s.scrollTop += at(n).top - at(s).top + 40;
+        return [s.scrollTop, Math.round(at(n).top - at(s).top), at(n).bottom > at(s).top]; }""")
+    p.page.wait_for_timeout(300)
+    s = p.select(NEAR)
+    p.page.wait_for_timeout(500)
+    later = p.state()
+    below = (s["on"], later["on"], later["asks"], later["selected"], p.page.evaluate("T.scroller().scrollTop"))
+    p.page.evaluate("T.scroller().scrollTop = 0")
+    p.page.wait_for_timeout(150)
+    p.elsewhere()
+    check("words selected under the open note while the note stands at the tab's upper edge, partly out of sight (0388): the bar comes and stays, with Ask, and the tab does not move. "
+          "Until then the note was taken out of the layout while the words selected were read: the tab moved under the selection, and the bar - which goes when its selection is "
+          "scrolled - went as soon as it came",
+          edge[0] > 0 and edge[1:] == [-40, True] and below == (True, True, True, NEAR, edge[0]), (edge, below))
+
     # another passage: in a list, the second place its words stand at
     s = p.select("the lead of regime B is clear", 1)
     p.ask("How clear?", "Its whole range is above zero.")

@@ -135,7 +135,7 @@ function fragment(html, id) {
 // gives the module as window.getSelection()
 function makeSelection(doc) {
   const texts = (n = doc.body, all = []) => { for (const c of n.children) { if (c.nodeType === 3) all.push(c); else texts(c, all); } return all; };
-  const hidden = t => { for (let e = t.parent; e; e = e.parent) if (e.hidden) return true; return false; };
+  const hidden = t => { for (let e = t.parent; e; e = e.parent) if (e.hidden || e.style.visibility === 'hidden') return true; return false; };      // out of the layout, or veiled in its place (0388)
   function range(a, ao, z, zo) {
     const at = (node, off) => [texts().indexOf(node), off], order = (p, q) => p[0] - q[0] || p[1] - q[1];
     const up = n => { const out = []; for (; n; n = n.parent) out.push(n); return out; };
@@ -143,7 +143,7 @@ function makeSelection(doc) {
       get commonAncestorContainer() { return a === z ? a : up(z).find(n => up(a).includes(n)); },
       comparePoint: (node, off) => (order(at(node, off), at(a, ao)) < 0 ? -1 : order(at(node, off), at(z, zo)) > 0 ? 1 : 0),
       intersectsNode: node => (node.nodeType === 3 ? [node] : texts(node)).some(t => order(at(t, t.data.length), at(a, ao)) > 0 && order(at(t, 0), at(z, zo)) < 0),
-      // the words selected, as the browser gives them: none of what is hidden
+      // the words selected, as the browser gives them: none of what is hidden or veiled
       toString: () => { const all = texts(); return all.slice(all.indexOf(a), all.indexOf(z) + 1).filter(t => !hidden(t)).map(t => t.data.slice(t === a ? ao : 0, t === z ? zo : t.data.length)).join(''); },
     };
   }

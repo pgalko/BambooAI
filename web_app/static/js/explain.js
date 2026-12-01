@@ -290,13 +290,16 @@
         show(n.key);
     }
 
-    // The words a selection holds, as the person sees them. An open note the selection is not in is hidden while they
-    // are read: a selection that runs across it holds none of its words
-    function quote(inside) {
-        const note = inside ? null : document.querySelector(NOTE);
-        if (note) note.hidden = true;
+    // The words a selection holds, as the person sees them. A note the selection runs across - not one it lies in - is
+    // no part of them: it is veiled while they are read, out of sight but in its place, so that nothing moves. (Until
+    // 0388 an open note was taken out of the layout meanwhile. Where it stood at the tab's upper edge, above the
+    // selection, the tab moved under the selection and stayed moved; the bar, which goes when its selection is
+    // scrolled, went as it came.)
+    function words(range, notes) {
+        const across = notes.filter(n => range.intersectsNode(n) && !n.contains(range.commonAncestorContainer));
+        across.forEach(n => { n.style.visibility = 'hidden'; });
         const said = String(window.getSelection()).trim();
-        if (note) note.hidden = false;
+        across.forEach(n => { n.style.visibility = ''; });
         return said;
     }
     // Where a selection can be asked about, and the words it holds: {chain, thread, tab, view, passage, at, quote}. A
@@ -309,7 +312,7 @@
         const note = el.closest('.xp-note');
         if (!entry || running() || !(text || note)) return null;
         const mark = note || Array.from(text.querySelectorAll('.xp-mark')).find(m => range.intersectsNode(m));
-        const where = { chain: entry.chain_id, thread: entry.thread_id, quote: quote(note) };
+        const where = { chain: entry.chain_id, thread: entry.thread_id, quote: words(range, Array.from(document.querySelectorAll(NOTE))) };
         if (mark) {
             const n = notes()[mark.dataset.k];
             return n ? Object.assign(where, { tab: n.tab, view: n.view, passage: n.passage, at: n.at }) : null;
@@ -411,6 +414,6 @@
     }
 
     window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build,
-                         // a passage in a text - read, found, marked, its note put under it: the synthesis's document uses these too
-                         text: { key, sign, read, count, find, held, wrap, unmark, lose, put, fill } };
+                         // a passage in a text - read, found, marked, its note put under it, a selection's words: the synthesis's document uses these too
+                         text: { key, sign, read, count, find, held, wrap, unmark, lose, put, fill, words } };
 })();

@@ -165,9 +165,22 @@ async function asked(where, question, answer) {
   check('a selection in the note is a follow-up: the note\'s own place, with the words selected', same(inNote, Object.assign({}, HERE, { quote: 'smaller than its noise', tab: 'answer', view: 'technical', passage: 'cannot be told apart', at: 0 })), inNote);
   const onMark = E.place(pick(text('answer').querySelector('p'), 'told apart.'));
   check('... and so is one that touches the marked passage', same(onMark, Object.assign({}, HERE, { quote: 'told apart.', tab: 'answer', view: 'technical', passage: 'cannot be told apart', at: 0 })), onMark);
+  // how the open note stands whenever the words of a selection are read: taken out of the layout, veiled in its place, or as it is
+  const readWith = [], plainWords = selection.toString;
+  selection.toString = () => { const n = note(); readWith.push(n ? [n.hidden === true, n.style.visibility || ''] : null); return plainWords(); };
   const over = E.place(pick(text('answer'), '.' + note().textContent + '\n\nOn loam'));
-  check('a selection that runs across the open note and touches no marked passage is a passage of the tab\'s text: it holds none of the note\'s words, and the note is shown as before',
-    over && over.quote === '.\n\nOn loam' && over.passage === '. On loam' && over.at === 0 && over.tab === 'answer' && note().hidden === false, over);
+  const overRead = readWith.splice(0), afterOver = [note().hidden === true, note().style.visibility || ''];
+  check('a selection that runs across the open note and touches no marked passage is a passage of the tab\'s text: it holds none of the note\'s words. While they are read the note is '
+    + 'veiled in its place - never taken out of the layout (0388: taken out, it moved the text under a selection below it, the tab scrolled, and the bar went as it came) - and then '
+    + 'shown as before',
+    over && over.quote === '.\n\nOn loam' && over.passage === '. On loam' && over.at === 0 && over.tab === 'answer' && same(overRead, [[false, 'hidden']]) && same(afterOver, [false, '']), [over, overRead, afterOver]);
+  const beneath = E.place(pick(text('answer'), 'On loam'));
+  const beneathRead = readWith.splice(0);
+  E.place(pick(note(), 'smaller than its noise')); E.place(pick(text('answer').querySelector('p'), 'told apart.'));
+  const ownRead = readWith.splice(0);
+  selection.toString = plainWords;
+  check('... a selection the note is no part of leaves it as it is while its words are read: one under the note, one in the note itself, one in its marked passage (0388)',
+    beneath && beneath.quote === 'On loam' && same(beneathRead, [[false, '']]) && same(ownRead, [[false, ''], [false, '']]), [beneath, beneathRead, ownRead]);
   await asked(inNote, 'What is noise here?', 'How much the plots of one regime differ among themselves.');
   check('a follow-up\'s answer joins its note: the earlier question one line, the newest open; the server was told the note\'s place and the words selected',
     same(folds().map(f => f.slice(0, 3)), [[QUESTION, false, false], ['What is noise here?', true, false]]) && same(calls[1][1], { thread_id: 3, chain_id: 7, tab: 'answer', view: 'technical', passage: 'cannot be told apart', at: 0,
@@ -529,9 +542,9 @@ async function asked(where, question, answer) {
   await click(lentText.querySelector('.xp-mark'));
   const openAfter = doc.querySelectorAll('.markdown-content .xp-note').map(n => n.dataset.k).join();
   check('the tools for a passage in a text are lent to the synthesis\'s document (0387), which is no tab: a text read, a passage found and marked in it, its note put under its paragraph - in '
-    + 'a list at the end of its item - within the text given, and filled; the note\'s words are none of the text. A mark outside the content pane is none of this module\'s: a click on it '
-    + 'opens and shuts nothing in the pane',
-    same(lent, ['count,fill,find,held,key,lose,put,read,sign,unmark,wrap', ['0:holds on clay', '1:cannot be told'], ['p', 'div.xp-note', 'ul'], 'Why there?', '1', 'li', false, 'synthesis\n\n0\nholds on clay'])
+    + 'a list at the end of its item - within the text given, and filled; the note\'s words are none of the text; and the words of a selection, read (0388). A mark outside the content '
+    + 'pane is none of this module\'s: a click on it opens and shuts nothing in the pane',
+    same(lent, ['count,fill,find,held,key,lose,put,read,sign,unmark,words,wrap', ['0:holds on clay', '1:cannot be told'], ['p', 'div.xp-note', 'ul'], 'Why there?', '1', 'li', false, 'synthesis\n\n0\nholds on clay'])
     && openBefore === openAfter && E.build.note(lentNote).startsWith('<details open><summary>Why there?</summary>'), [lent, openBefore, openAfter]);
   // a passage of the pane whose note has the number of a mark outside it: opened, its note stands under it in the pane
   const paneMark = $('contentOutput').querySelectorAll('.xp-mark').find(m => ['0', '1'].includes(m.dataset.k) && !m.classList.contains('lost'));
