@@ -2428,20 +2428,43 @@ try:
     _doc74 = ((_ln74[-1].get("synthesis") or {}).get("document")) or {}
     check("/synthesis/write: a section at a time and then the opening, each one call under the same chain; the stream tells the page how far it is, then ends on the record with the document "
           "written from the outline as the person left it, its plot after its section; the plots it shows are kept with it, and only those. The writing is the synthesis's query: counted, "
-          "and its chain charged now - the calls of the marks and the outline with it -, once; the instance holds no chain for the thread any more",
+          "and its chain charged now - the calls of the marks and the outline with it -, once; the instance holds no chain for the thread any more. Nothing was asked of the document: no "
+          "call of the synthesis so far reads instructions, and the record keeps none (0386)",
           _st74 == 200 and [ln for ln in _ln74 if ln.get("type") == "synthesis_progress"] == [{"type": "synthesis_progress", "done": 1, "of": 2}, {"type": "synthesis_progress", "done": 2, "of": 2}]
           and _doc74.get("title") == "B is above A, and the check agrees" and [s["heading"] for s in _doc74.get("sections", [])] == ["B leads"] and _doc74.get("opening") == "B is above A [chain 1]."
           and _doc74.get("limitations") == ["One trial only [chain 1]."] and _doc74.get("kept") == {"key": [_list70[0]["id"]], "supporting": [_list70[1]["id"]]}
           and [s["figures"] for s in _doc74.get("sections", [])] == [[_list70[0]["id"] + ":1"]]
           and [x[3] for x in state["synthesis_seen"][-2:]] == [_sy.PROMPTS["section"], _sy.PROMPTS["closing"]] and all(x[2] == _on70 for x in state["synthesis_seen"])
           and _logged(_on70) == ["Synthesis"] * 4 and _auth["counted"] == [True] and _charged == _charged70 + [_on70] and _on70 not in BAMBOO._unsettled and BAMBOO._synthesising == {}
-          and _wyc.get("/synthesis/1077").get_json() == {"synthesis": _ln74[-1]["synthesis"]} and _wyc.get("/synthesis/1077/figures").get_json() == {"figures": {_list70[0]["id"] + ":1": _fig70}}, (_ln74[-2:], _auth["counted"], _charged[len(_charged70):]))
+          and _wyc.get("/synthesis/1077").get_json() == {"synthesis": _ln74[-1]["synthesis"]} and _wyc.get("/synthesis/1077/figures").get_json() == {"figures": {_list70[0]["id"] + ":1": _fig70}}
+          and not any("INSTRUCTIONS" in x[4] for x in state["synthesis_seen"]) and _store70.read("1077")["instructions"] == "", (_ln74[-2:], _auth["counted"], _charged[len(_charged70):]))
+    # the person's instructions for the document (0386): with an outline asked for again, then - others - with the writing
+    _asked81 = "Lead with the comparison.\n\nKeep the check short."
+    state["synthesis"] = ['{"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [1, 2], "numbers": [], "plots": ["1.1"]}]}']
+    _st81, _ln81 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "again": True, "instructions": "  " + _asked81 + " \n"})
+    _plan81, _kept81, _n82 = state["synthesis_seen"][-1], _store70.read("1077").get("instructions"), len(state["calls"])
+    _st82, _ln82 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70})
+    _st83, _ln83 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "instructions": 7})
+    _kept83, _calls83 = _store70.read("1077").get("instructions"), len(state["calls"])
     state["synthesis"] = ["Again [chain 1].", "OPENING:\nAgain [chain 1].\n\nLIMITATIONS:\n- Still one trial [chain 1]."]
-    _st75, _ln75 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed})
+    _st75, _ln75 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed, "instructions": "Keep the check short."})
     _on75 = state["synthesis_seen"][-1][2]
-    check("... written again, it replaces the one written: a query of its own, its calls under a new chain, charged at its end",
-          _st75 == 200 and _ln75[-1]["synthesis"]["document"]["opening"] == "Again [chain 1]." and _on75 != _on70 and _logged(_on75) == ["Synthesis"] * 2 and _charged == _charged70 + [_on70, _on75]
+    check("... written again, it replaces the one written: a query of its own, its calls - the outline made again before it with them - under a new chain, charged at its end",
+          _st75 == 200 and _ln75[-1]["synthesis"]["document"]["opening"] == "Again [chain 1]." and _on75 != _on70 and _logged(_on75) == ["Synthesis"] * 3 and _charged == _charged70 + [_on70, _on75]
           and _store70.read("1077")["document"]["opening"] == "Again [chain 1].", (_on75, _charged[len(_charged70):]))
+    check("the person's instructions for the document (0386), sent with an outline asked for again: they are the last part of what its call reads, without the space around them, and the "
+          "record keeps them so",
+          _st81 == 200 and _plan81[3] == _sy.PROMPTS["outline"] and _plan81[4].endswith("\n\nINSTRUCTIONS:\n" + _asked81) and _plan81[4].count("INSTRUCTIONS:") == 1 and _kept81 == _asked81,
+          (_plan81[4][-120:], _kept81))
+    check("... the marks asked for come back with them, with no call: the dialog opens with what it was left with",
+          _st82 == 200 and _ln82[-1]["synthesis"].get("instructions") == _asked81 and _ln82[-1]["synthesis"]["picks"] == _picks70 and _calls83 == _n82, _ln82[-1]["synthesis"].get("instructions"))
+    check("... an outline that is not made again keeps what the page sends all the same - and what is no text, as none",
+          _st83 == 200 and "outline" in _ln83[-1]["synthesis"] and _kept83 == "" and _calls83 == _n82, (_ln83[-1], _kept83))
+    check("... sent with the writing, each of its calls - the section, then the opening - reads them as its last part, and the record keeps them with the document",
+          [x[3] for x in state["synthesis_seen"][-2:]] == [_sy.PROMPTS["section"], _sy.PROMPTS["closing"]]
+          and all(x[4].endswith("\n\nINSTRUCTIONS:\nKeep the check short.") for x in state["synthesis_seen"][-2:])
+          and _ln75[-1]["synthesis"].get("instructions") == "Keep the check short." == _store70.read("1077").get("instructions"),
+          ([x[4][-60:] for x in state["synthesis_seen"][-2:]], _store70.read("1077").get("instructions")))
     _n76, _charged76, _auth["counted"] = len(state["calls"]), list(_charged), []
     _r76 = [_wyc.post(u, json=p) for u, p in (("/synthesis/pick", {"chains": _list70}), ("/synthesis/outline", {"thread_id": "1077"}), ("/synthesis/write", {"thread_id": "1077", "chains": [{"n": "1", "id": "../x"}]}))]
     _auth["refuse"] = ({"error": "authorization_failed", "message": "You need $0.010 per query but your balance is $0.00. Please add funds to continue."}, 403)
@@ -2457,15 +2480,17 @@ try:
     _st78, _ln78 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70, "again": True})
     _on78 = state["synthesis_seen"][-1][2]
     state["synthesis"] = [RuntimeError("the provider is away")]
-    _st79, _ln79 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "again": True})
+    _st79, _ln79 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "again": True, "instructions": "Never kept."})
     state["synthesis"] = [RuntimeError("the provider is away")]
-    _st80, _ln80 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed})
+    _st80, _ln80 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed, "instructions": "Never kept."})
     check("a step that brings nothing ends on the reason in words: marks asked for again whose replies cannot be read - the two calls logged under a new chain, which waits -; a "
-          "provider that fails, for the outline and for the writing; the writing that failed settles its chain all the same - charged -, and the next synthesis starts a chain of its own. What was kept stays",
+          "provider that fails, for the outline and for the writing; the writing that failed settles its chain all the same - charged -, and the next synthesis starts a chain of its own. What was "
+          "kept stays - the document, and the instructions it was written under: those a failed step was sent are not kept (0386)",
           _ln78[-1] == {"synthesis": {"error": "The suggestion could not be made: the model's reply could not be read (it holds no JSON object)."}} and _logged(_on78) == ["Synthesis"] * 2
           and _on78 not in (_on70, _on75) and _ln79[-1] == {"synthesis": {"error": "The outline could not be made: the provider is away"}}
           and _ln80[-1] == {"synthesis": {"error": "The synthesis was not written: the provider is away"}} and _charged[-1] == _on78 and BAMBOO._synthesising == {}
-          and _store70.read("1077")["document"]["opening"] == "Again [chain 1].", (_ln78[-1], _ln79[-1], _ln80[-1], BAMBOO._synthesising))
+          and _store70.read("1077")["document"]["opening"] == "Again [chain 1]." and _store70.read("1077")["instructions"] == "Keep the check short.",
+          (_ln78[-1], _ln79[-1], _ln80[-1], BAMBOO._synthesising, _store70.read("1077").get("instructions")))
     state["synthesis"] = ['{"chains": {"1": {"mark": "key"}}, "numbers": [], "plots": {}}']
     _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70, "again": True})
     _left70 = BAMBOO._synthesising.get("1077")

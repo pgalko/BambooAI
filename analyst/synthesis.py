@@ -13,6 +13,11 @@ The synthesis is made in three steps, and nothing in it is computed or drawn aga
            (write()). Every number in the text is one of the numbers kept: a text with another is written once more,
            told which; a number that stays is marked on the page (the document's `flags`).
 
+The person can say what the document is to make of all this - what to lead with, what to stress or play down, what
+to give in detail (instructed(), 0386). Their instructions are the last part of the prompt of every call of the
+writing, and of the outline's when it is made under them. They shape the text and add nothing to it: a number
+written is held to the numbers kept all the same.
+
 A chain is read from its record (material()): its question, what it found - the report's title -, the report's first
 part, its limitations and next steps, how it ended, its numbers and the captions of its plots. The plots themselves
 are the page's - a chain's figures are what its replay drew - and the page sends those the document shows when it is
@@ -55,6 +60,7 @@ WHY_CHARS = 160                  # a reason a suggestion gives, at most
 SECTIONS = 8                     # sections of an outline, at most
 TITLE_CHARS, HEADING_CHARS, PURPOSE_CHARS = 200, 140, 400
 TEXT_CHARS = 12_000              # a section's text, or the opening, as it is kept
+INSTRUCTIONS_CHARS = 1_000       # the person's instructions for the document, at most (0386)
 POINTS, POINT_CHARS = 8, 500     # the limitations, at most
 FIGURES_CHARS = 40_000_000       # the plots the page sends with the writing, all of them, at most
 AGAIN = "Your last reply could not be read: {problem}. Reply with the JSON object and nothing else."
@@ -79,6 +85,17 @@ def _cut(text: str, chars: int) -> str:
 def _said(value, chars: int) -> str:
     """What a reply says in a field, on one line and cut; a field that holds no text says nothing."""
     return _cut(value, chars) if isinstance(value, str) else ""
+
+
+def instructed(value) -> str:
+    """The person's instructions for the document (0386), as the calls carry them and the record keeps them: their
+    text as typed, without the space around it, INSTRUCTIONS_CHARS at most. What holds no text says nothing."""
+    return value.strip()[:INSTRUCTIONS_CHARS].rstrip() if isinstance(value, str) else ""
+
+
+def _instructions(said: str) -> str:
+    """The part of a prompt that carries them, its last: none where the person gave none."""
+    return f"\n\nINSTRUCTIONS:\n{said}" if said else ""
 
 
 def _body(run: Run) -> str:
@@ -310,9 +327,10 @@ def held(outline, chains: List[dict], picks: dict) -> dict:
     return _outline(outline if isinstance(outline, dict) else {}, chains, picks, False)
 
 
-def plan(llm: Callable, chains: List[dict], picks: dict, question: str) -> dict:
-    """The document's title and sections, and what each uses - one call (outline in synthesis.md). Returns
-    {"outline", "cost"}; raises architect.Failed with the reason."""
+def plan(llm: Callable, chains: List[dict], picks: dict, question: str, instructions: str = "") -> dict:
+    """The document's title and sections, and what each uses - one call (outline in synthesis.md), told the person's
+    instructions for the document where they gave any. Returns {"outline", "cost"}; raises architect.Failed with the
+    reason."""
     use = kept(picks, chains)
     if not use:
         raise architect.Failed(NOTHING_KEPT)
@@ -320,7 +338,7 @@ def plan(llm: Callable, chains: List[dict], picks: dict, question: str) -> dict:
     blocks = [_block(c, role=use[c["id"]], nums=[x for x in c["numbers"] if x["id"] in picks["numbers"]],
                      plots=[dict(x, caption=f"{x['caption'] or '(no caption)'} [{picks['plots'][x['id']]}]") for x in c["plots"] if x["id"] in plots_in], ended=False)
               for c in chains if c["id"] in use]
-    user = f"QUESTION:\n{question}\n\nCHAINS:\n\n" + "\n\n".join(blocks)
+    user = f"QUESTION:\n{question}\n\nCHAINS:\n\n" + "\n\n".join(blocks) + _instructions(instructions)
 
     def read(reply):
         obj = architect.reply_object(reply)
@@ -389,12 +407,14 @@ def _written(llm: Callable, name: str, user: str, read: Callable, said: Callable
     return out, missing, cost
 
 
-def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progress: Optional[Callable] = None) -> dict:
+def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progress: Optional[Callable] = None, instructions: str = "") -> dict:
     """The document, written from the marks and the outline as the person left them: a section at a time, then the
     opening and the limitations (section and closing in synthesis.md). A key plot stands after the section that names
     it, numbered in order; the other plots kept are the appendix. The numbers kept make the document's table, in the
-    order the sections take them. `progress(done, of)` is told after each call. Returns the document - everything the
-    page draws it from, without the plots themselves; raises architect.Failed with the reason."""
+    order the sections take them. Every call is told the person's instructions for the document, where they gave any:
+    they shape the text, and the numbers written are held to the numbers kept all the same. `progress(done, of)` is
+    told after each call. Returns the document - everything the page draws it from, without the plots themselves;
+    raises architect.Failed with the reason."""
     use = kept(picks, chains)
     if not use:
         raise architect.Failed(NOTHING_KEPT)
@@ -422,7 +442,8 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
                 + "\n\n".join("\n".join(_head(by_id[r], use[r])) for r in s["chains"])
                 + "\n\nNUMBERS:\n" + ("\n".join(number_line(i) for i in mine) or "(none for this section)")
                 + ("\nOther numbers chosen:\n" + "\n".join(number_line(i) for i in order if i not in mine) if len(mine) < len(order) else "")
-                + "\n\nFIGURES:\n" + ("\n".join(f"- Figure {label[p]}: {plots[p][1]['caption'] or '(no caption)'} (chain {plots[p][0]['n']})" for p in figures[k]) or "(none)"))
+                + "\n\nFIGURES:\n" + ("\n".join(f"- Figure {label[p]}: {plots[p][1]['caption'] or '(no caption)'} (chain {plots[p][0]['n']})" for p in figures[k]) or "(none)")
+                + _instructions(instructions))
         text, missing, spent = _written(llm, "section", user, _section_text, lambda t: t, allowed, "section")
         cost += spent
         if missing:
@@ -432,7 +453,7 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
             progress(k + 1, steps)
     user = (f"TITLE: {outline['title']}\n\nSECTIONS:\n\n" + "\n\n".join(f"## {s['heading']}\n{s['text']}" for s in sections)
             + "\n\nLIMITS:\n\n" + ("\n\n".join(f"=== chain {by_id[r]['n']} ===\n{by_id[r]['limits']}" for r in use if by_id[r]["limits"]) or "(none given)")
-            + "\n\nNUMBERS:\n" + ("\n".join(number_line(i) for i in order) or "(none)"))
+            + "\n\nNUMBERS:\n" + ("\n".join(number_line(i) for i in order) or "(none)") + _instructions(instructions))
     closing, missing, spent = _written(llm, "closing", user, _closing, lambda c: c["opening"] + "\n" + "\n".join(c["limitations"]), allowed, "opening")
     cost += spent
     if missing:

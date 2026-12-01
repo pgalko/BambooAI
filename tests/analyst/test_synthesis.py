@@ -2,7 +2,8 @@
 document. A chain as the synthesis reads it - its report's parts, its numbers, its plots -; the chains the page lists,
 checked; the person's marks held to the chains; the three calls - the marks suggested, the outline, the writing a
 section at a time, then the opening and the limitations - each with what its model reads and what comes of its reply,
-a number that is none of those kept asked for again and then marked; the document as it is kept, with its plots. No
+a number that is none of those kept asked for again and then marked; the person's instructions for the document, as
+the calls carry them; the document as it is kept, with its plots. No
 network and no model: the replies are scripted. The routes and the instance are in test_app_path.py, the cleanup in
 test_documents_app.py, the page in test_synthesis.js and tests/e2e/test_stack.py. An invented field trial."""
 import json
@@ -89,6 +90,32 @@ _said = {f"synthesis.md {n}": t for n, t in S.PROMPTS.items()}
 _said.update({f"synthesis.py {k}": v for k, v in vars(S).items() if k.isupper() and isinstance(v, str)})
 check("standing rule: nothing the model reads carries the tested tasks' vocabulary - the four parts, and the words the module adds to a prompt",
       not {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _said.items() if _DOMAIN.search(t)}, None)
+_asks = {n: " ".join(S.PROMPTS[n].split()) for n in names}
+check("the person's instructions for the document (0386): the outline, a section and the closing are each told what they are to it - wishes for the whole document, of which it follows those "
+      "that bear on its own part - and which of its rules they come before and which stand: they add no chain, number or plot to a plan and leave none out; in a text they change no number "
+      "and add no fact, and the reply keeps its form. Each lists them among what it receives. The call that suggests the marks is told nothing of them: the box stands after it",
+      "6. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on its plan: what it leads with, what gets a section of its own, what is kept short, how its "
+      "title and headings are put. There they come before rules 1 and 2. They add no chain, number or plot and leave none out: rules 3 to 5 stand." in _asks["outline"]
+      and "6. INSTRUCTIONS, where given, are the person's wishes for the whole document. Follow those that bear on this section: what to stress, what to keep short, what to give in detail, how to "
+          "put it. In length and style they come before rules 1 and 5. They change no number and add no fact: rules 2 to 4 stand." in _asks["section"]
+      and "5. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on the opening and the limitations: what the opening leads with, how both are put. In "
+          "length and style they come before rules 1, 2 and 4. They change no number and add no fact: rule 3 stands, and your reply keeps its two parts." in _asks["closing"]
+      and all("- INSTRUCTIONS: what the person asked of the document, where they asked anything." in _asks[n] for n in ("outline", "section", "closing"))
+      and "INSTRUCTIONS" not in S.PROMPTS["suggest"], None)
+check("... and the rules those texts name are the ones meant. The outline's that the instructions come before: its title, its sections and their order; that stand: where a chain stands, where a number and a plot stand, the parts no outline plans. A section's that "
+      "the instructions come before: its length, its plain words; that stand: its numbers, its citations, its figures. The closing's that they come before: the opening's and the "
+      "limitations' length, the plain words; that stands: its numbers",
+      all(r in _asks["outline"] for r in ("1. A title that states what was found", "2. Two to six sections, each one finding or one theme, in the order a reader needs them", "3. Every key chain stands in at least one section", "4. Each number in the one section that discusses it", "5. Plan no opening, no table of numbers"))
+      and all(r in _asks["section"] for r in ("1. Write the section under THIS SECTION, as its purpose says, from its chains: what was found, how sure it is, and what it means. Two or three short paragraphs",
+                                              "2. Every number you write is one of NUMBERS", "3. Cite the chain a statement comes from",
+                                              "4. The figures under FIGURES stand after the section", "5. Plain words; a term a reader may not know"))
+      and all(r in _asks["closing"] for r in ("1. OPENING: the answer first - what the exploration found, in three to five sentences", "2. LIMITATIONS: three to six short points",
+                                              "3. Every number you write is one of NUMBERS", "4. Plain words. 5. INSTRUCTIONS")), None)
+check("the instructions as the calls carry them and the record keeps them: the person's text as typed - its lines, and the space within them -, without the space around it, a thousand "
+      "characters at most; what is no text, or holds none, says nothing",
+      S.instructed("  \n Lead with regime B.\n\n  Keep the second regime short. \n ") == "Lead with regime B.\n\n  Keep the second regime short."
+      and S.INSTRUCTIONS_CHARS == 1000 and S.instructed("x" * 1200) == "x" * 1000 and S.instructed("x" * 999 + " yz") == "x" * 999
+      and [S.instructed(v) for v in (None, 5, ["Lead"], {"a": 1}, "", " \n\t ")] == [""] * 6, S.instructed("  \n Lead with regime B.\n\n  Keep the second regime short. \n "))
 
 # ------------------------------------------------------------------------------- a chain, as the synthesis reads it
 check("a report's first part: the paragraph under its title - not the lines the session adds under the report, nor its Figures part; a report with no title is its own first part",
@@ -213,6 +240,13 @@ check("... a reply with no section that names a chain chosen is asked for again,
       why_not(lambda: S.plan(m5, MAT, PICKS, "q")) == ("The outline could not be made: the model's reply could not be read (it has no section that names a chain chosen).", 2)
       and why_not(lambda: S.plan(Model(), MAT, dict(PICKS, chains={"r1": "out"}), "q")) == (S.NOTHING_KEPT, 0)
       and why_not(lambda: S.plan(Model(), MAT, dict(PICKS, off=["r1", "r2"]), "q")) == (S.NOTHING_KEPT, 0), None)
+ASKED = "Lead with regime B.\nKeep the second regime short."
+PART = "\n\nINSTRUCTIONS:\n" + ASKED
+m9 = Model(json.dumps(OUTLINED))
+planned9 = S.plan(m9, MAT, PICKS, "Does regime B raise yield?", ASKED)
+check("plan, under the person's instructions (0386): they are the last part of what the call reads, under a heading of their own; what else it reads, and what is made of its reply, is as "
+      "without them - and without any, the call reads no such part",
+      m9.seen[0][1] == user4 + PART and "INSTRUCTIONS" not in user4 and planned9["outline"] == planned["outline"], m9.seen[0][1][-200:])
 
 # ------------------------------------------------------------------------------- the writing
 OUTLINE = {"title": "Regime B ahead of A; C level with A", "sections": [
@@ -264,6 +298,17 @@ check("... a section with no text, and an opening without its limitations, is as
       and m7.seen[4][1].endswith(S.AGAIN_TEXT.format(problem="it has no OPENING: and LIMITATIONS: parts"))
       and why_not(lambda: S.write(Model(), MAT, PICKS, {"title": "T", "sections": []})) == (S.NO_SECTION, 0)
       and why_not(lambda: S.write(Model(), MAT, dict(PICKS, chains={}), OUTLINE)) == (S.NOTHING_KEPT, 0), [u[-120:] for s, u, k in m7.seen])
+m8 = Model(SEC1B, SEC2, SEC2, CLOSING)
+doc8 = S.write(m8, MAT, PICKS, OUTLINE, None, ASKED)
+users8 = [u for s, u, k in m8.seen]
+_made = lambda d: {k: v for k, v in d.items() if k not in ("when", "cost")}          # noqa: E731
+check("write, under the person's instructions (0386): every call - each section, then the opening with the limitations - reads them as its last part; what else it reads is as without "
+      "them, and a writing without any reads no such part. They shape the text and add nothing to it: a number that is none of those kept is still sent back - told which, after the "
+      "instructions - and marked where it stays; the document is made of the replies as before",
+      [s for s, u, k in m8.seen] == [S.PROMPTS["section"]] * 3 + [S.PROMPTS["closing"]] and [u.count(PART) for u in users8] == [1, 1, 1, 1]
+      and users8[0].endswith(PART) and users8[1].endswith(PART) and users8[2].endswith(PART + "\n\n" + S.UNKEPT.format(numbers="0.97")) and users8[3].endswith(PART)
+      and [u.replace(PART, "") for u in users8] == [sec_users[0], sec_users[2], sec_users[3], closing_user] and not any("INSTRUCTIONS" in u for s, u, k in m6.seen)
+      and doc8["flags"] == {"1": ["0.97"]} and _made(doc8) == _made(doc), [u[-170:] for u in users8])
 check("the numbers of a text that are none of those kept: a citation of chains and a figure's number aside; a number written as a kept line writes it is kept",
       S.unkept("B leads by +0.55 [chain 12] [chains 3, 14] (Figure 2) (Figures A1 and A2), not 0.61.", ["B - A: +0.55 (95% CI +0.36 to +0.74) t/ha"]) == ["0.61"]
       and S.unkept("From +0.36 to +0.74.", ["B - A: +0.55 (95% CI +0.36 to +0.74) t/ha"]) == [], S.unkept("B leads by +0.55 [chain 12] (Figure 2), not 0.61.", ["+0.55"]))

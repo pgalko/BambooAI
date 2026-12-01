@@ -481,7 +481,11 @@ class Scenario:
         section for each key chain, with the supporting chains and their numbers in the first; the supporting plots in
         none, so they go to the appendix. A section says what each of its chains asked - its digits left out, a chain
         named only in its citation - and the first of its numbers as NUMBERS gives it, and refers to its figures. The opening is the first section's first
-        sentence; the limitations, a line for each chain that gave some, and one more."""
+        sentence; the limitations, a line for each chain that gave some, and one more. Where a call carries the person's INSTRUCTIONS
+        (0386) it takes up their first line, as asked: a section's purpose in the outline ends on it, a section's text ends on it, and
+        the limitations hold it as a point."""
+        wish = (re.search(r"\n\nINSTRUCTIONS:\n(.+)", user) or [None, ""])[1]
+        follows = f" As asked: {wish}" if wish else ""
         chains = []
         for n, role, body in re.findall(r"^=== chain (\d+)(?: \((\w+)\))? ===\n(.*?)(?=^=== chain |\n\n[A-Z]+:\n|\Z)", user, re.S | re.M):
             part = lambda key: re.findall(r"^- (\d+\.\d+): ", (re.search(r"^" + key + r":\n((?:- .*\n?)*)", body, re.M) or [None, ""])[1], re.M)
@@ -499,22 +503,23 @@ class Scenario:
         if system.startswith("You plan a synthesis"):
             keys, others = [c for c in chains if c["role"] == "key"], [c for c in chains if c["role"] != "key"]
             return json.dumps({"title": SYNTHESIS_TITLE, "sections": [
-                {"heading": f"What chain {c['n']} found", "purpose": f"The finding of chain {c['n']}, and how sure it is.",
+                {"heading": f"What chain {c['n']} found", "purpose": f"The finding of chain {c['n']}, and how sure it is." + follows,
                  "chains": [c["n"]] + ([o["n"] for o in others] if k == 0 else []),
                  "numbers": c["numbers"] + ([a for o in others for a in o["numbers"]] if k == 0 else []), "plots": c["key"]} for k, c in enumerate(keys)]})
         if system.startswith("You write one section"):
             mine = user.split("\n\nNUMBERS:\n", 1)[1].split("\nOther numbers chosen:", 1)[0].split("\n\nFIGURES:", 1)[0]
             first = re.search(r"^- (.*) \(chain (\d+)\)$", mine, re.M)
-            figures = re.findall(r"^- Figure (A?\d+): ", user.split("\n\nFIGURES:\n", 1)[1], re.M)
+            figures = re.findall(r"^- Figure (A?\d+): ", user.split("\n\nFIGURES:\n", 1)[1].split("\n\nINSTRUCTIONS:\n", 1)[0], re.M)
             asked = " ".join(f"Asked: {' '.join(re.sub(r'[0-9][0-9.,%]*', '', c['question']).split()).rstrip('?.')} [chain {c['n']}]." for c in chains)
             found = f"\n\nIt found this: {first.group(1)} [chain {first.group(2)}]." if first else ""
-            return asked + found + "".join(f" (Figure {f})" for f in figures)
+            return asked + found + "".join(f" (Figure {f})" for f in figures) + follows
         if system.startswith("You write the opening"):
             sections = user.split("\n\nSECTIONS:\n\n", 1)[1].split("\n\nLIMITS:\n", 1)[0]
             opening = re.split(r"(?<=\.)\s", sections.split("\n", 1)[1], maxsplit=1)[0]
             limited = re.findall(r"^=== chain (\d+) ===$", user.split("\n\nLIMITS:\n", 1)[1], re.M)
             points = [f"A chain names limits of its own; they stand as it wrote them [chain {n}]." for n in limited]
-            return "OPENING:\n" + opening + "\n\nLIMITATIONS:\n" + "\n".join(f"- {p}" for p in points + ["The synthesis computes nothing: every number in it is a chain's own."])
+            return ("OPENING:\n" + opening + "\n\nLIMITATIONS:\n"
+                    + "\n".join(f"- {p}" for p in points + ([f"Written as asked: {wish}"] if wish else []) + ["The synthesis computes nothing: every number in it is a chain's own."]))
         return "OK"
 
     # ------------------------------------------------------------ the question's check (docs/ARCHITECT_DESIGN.md §2.22)

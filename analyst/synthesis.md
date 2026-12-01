@@ -41,12 +41,16 @@ its title and its sections. You do not analyse, compute or write the sections.
 4. Each number in the one section that discusses it, and each key plot in the one section it shows. Supporting
    plots go to the appendix: name none of them in a section.
 5. Plan no opening, no table of numbers, no limitations and no appendix: every synthesis has them.
+6. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on its plan: what it
+   leads with, what gets a section of its own, what is kept short, how its title and headings are put. There they
+   come before rules 1 and 2. They add no chain, number or plot and leave none out: rules 3 to 5 stand.
 
 ## What you receive
 
 - QUESTION: what the person asked first.
 - CHAINS: the chains chosen, each key or supporting: its question, what it found, its report's first part, and its
   numbers and plots chosen, each by its id.
+- INSTRUCTIONS: what the person asked of the document, where they asked anything.
 
 ## Your reply
 
@@ -69,6 +73,9 @@ the chains that explored it. You write from what the chains found. You do not an
    shows.
 5. Plain words; a term a reader may not know gets a few words of explanation. No heading - the section has its own
    -, no greeting, nothing of the other sections.
+6. INSTRUCTIONS, where given, are the person's wishes for the whole document. Follow those that bear on this
+   section: what to stress, what to keep short, what to give in detail, how to put it. In length and style they
+   come before rules 1 and 5. They change no number and add no fact: rules 2 to 4 stand.
 
 ## What you receive
 
@@ -77,6 +84,7 @@ the chains that explored it. You write from what the chains found. You do not an
 - CHAINS: the section's chains, each key or supporting: its question, what it found and its report's first part.
 - NUMBERS: the numbers chosen for the document, this section's first.
 - FIGURES: the figures that stand after this section.
+- INSTRUCTIONS: what the person asked of the document, where they asked anything.
 
 ## Your reply
 
@@ -94,12 +102,16 @@ sections are written. You do not analyse or compute.
    left open - from LIMITS, the chains' own, and from the sections.
 3. Every number you write is one of NUMBERS, as written there. Compute none.
 4. Plain words.
+5. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on the opening and
+   the limitations: what the opening leads with, how both are put. In length and style they come before rules 1, 2
+   and 4. They change no number and add no fact: rule 3 stands, and your reply keeps its two parts.
 
 ## What you receive
 
 - TITLE and SECTIONS: the document's title, and each section's heading and text.
 - LIMITS: the limitations and next steps the chains' reports give.
 - NUMBERS: the numbers chosen for the document.
+- INSTRUCTIONS: what the person asked of the document, where they asked anything.
 
 ## Your reply
 

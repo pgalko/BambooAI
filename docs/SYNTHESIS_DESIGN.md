@@ -1,7 +1,8 @@
 # The synthesis of a thread
 
 Built in 0373 (2026-11-29). It replaced the version 1 synthesis, which 0372 took out. Saving it is a step of its
-own since 0382 (2026-12-01); since 0385 it is one dialog, from the Workflow map and from Saved workflows alike.
+own since 0382 (2026-12-01); since 0385 it is one dialog, from the Workflow map and from Saved workflows alike;
+since 0386 the person can say what the document is to make of the material (*Custom instructions*).
 
 A thread grows as the person asks: chains that establish something, chains that check or explain it, first tries,
 dead ends, branches. The synthesis puts the thread together into one document the person keeps: what the
@@ -18,8 +19,8 @@ and the box), `pdf-export.js` (the print both use).
 | Step | The person | The model |
 |---|---|---|
 | **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers and marks its plots; takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
-| **Outline** | renames, reorders, adds and removes sections; drags chains, numbers and plots between them - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out, × under Not in a section a chain or a number | one call proposes the title and the sections, and what each uses: key plots only |
-| **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations |
+| **Outline** | renames, reorders, adds and removes sections; drags chains, numbers and plots between them - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out, × under Not in a section a chain or a number; may say, in the box over Write, what the document is to lead with, stress or play down | one call proposes the title and the sections, and what each uses: key plots only |
+| **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations, each under the person's instructions |
 
 Then the document is shown, and **Save** - in its bar, after Change and PDF - saves the thread with it
 (*The document and where it is kept*).
@@ -70,6 +71,9 @@ Four, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, 
 - **closing** reads the sections, the chains' own limitations and the numbers, and writes the opening (three to five
   sentences, the answer first) and three to six points of limitations.
 
+The outline, a section and the closing also read the person's instructions for the document, where there are any
+(*Custom instructions*).
+
 A reply that cannot be read is asked for once more, told what was wrong; a second ends the step on the reason in
 words. **The numbers.** Every number in a section, the opening or the limitations must be one of the numbers kept
 (or in a kept plot's caption), as `report.numbers_missing` checks a report; a citation and a figure's number are no
@@ -80,13 +84,42 @@ Key plots stand after the first section that names them, numbered 1, 2, ... in o
 appendix, A1, A2, ... The key numbers' table lists the numbers in the order the sections take them, then the rest
 kept.
 
+## Custom instructions
+
+Added in 0386. The product owner: the person should be able to state their preferences - what the highlight is, what
+to emphasise or play down, what to give in detail - and have them fed to the model that writes the synthesis. Of
+three mockups he chose A: one optional box at the Outline, over Write. (B had it at Pick as well, before the outline
+is made; C made it the first card of the outline.)
+
+- **The box.** *Custom instructions - optional*, at the Outline, over Write: the person has seen the plan when they
+  write them. Empty, it says what it is for: "What to lead with, what to stress or play down, what to give in
+  detail." A thousand characters at most.
+- **Where they go.** With **Write**, to every call of the writing: each section, then the opening with the
+  limitations. With an outline that is made: **Outline again**, or marks changed since the last one. They are the
+  last part of the call's prompt, under `INSTRUCTIONS:`. The call that suggests the marks reads none: the box stands
+  after it.
+- **What a call is told of them** (`analyst/synthesis.md`). They are the person's wishes for the whole document, and
+  the call follows those that bear on its own part: the plan; this section; the opening and the limitations. There
+  they come before the call's own rules on length and style - in the outline, on the title, the sections and their
+  order. They add nothing: an outline uses the chains, numbers and plots chosen and leaves none out; a text changes
+  no number and adds no fact, cites its chains, and its reply keeps its form. A number that is not among those kept
+  is sent back and, where it stays, marked, as before.
+- **Kept** on the record (`instructions`), as the page last sent them - with an outline or with the writing; a step
+  that fails keeps nothing. They come back with the marks (`/synthesis/pick`), so the dialog opens with what it was
+  left with: Change on a synthesis written, on to the Outline, and the box holds what it was written under. Typed
+  and not sent, they go when the dialog shuts, as the outline's own changes do.
+- **As typed.** The text is kept as the person typed it, its lines too, without the space around it
+  (`instructed()`). The page takes it as it is typed, so the dialog drawn again shows it as it stands; the box is
+  held while a step is made.
+
 ## The document and where it is kept
 
-`<storage>/<user>/syntheses/<thread>.json`: the marks, the reasons, the outline, the marks it was made for, and the
-document - title, opening, limitations, sections (heading, text, figures), the numbers' order and their parts, the
-plots' captions and labels, the chains by number for the citations, the chains it is written from by mark, how many
-chains the thread had, when, and what its calls cost. Beside it `<thread>.figures.json`, the plots the document
-shows as the page sent them: a Plotly figure as JSON text, or a PNG data address. At most 40 MB of plots in all.
+`<storage>/<user>/syntheses/<thread>.json`: the marks, the reasons, the outline, the marks it was made for, the
+person's instructions, and the document - title, opening, limitations, sections (heading, text, figures), the
+numbers' order and their parts, the plots' captions and labels, the chains by number for the citations, the chains
+it is written from by mark, how many chains the thread had, when, and what its calls cost. Beside it
+`<thread>.figures.json`, the plots the document shows as the page sent them: a Plotly figure as JSON text, or a PNG
+data address. At most 40 MB of plots in all.
 
 A thread has one synthesis. The record is written when the document is: it stays with the thread. A thread that is
 not saved is discarded at the next sign-in, its synthesis with it (`web_app/cleanup.py`); a saved thread deleted, or
@@ -119,9 +152,9 @@ owner had saving made a step of its own, and chose where it shows from mockups (
 |---|---|
 | `GET /synthesis/<thread>` | the record, `{}` where there is none |
 | `GET /synthesis/<thread>/figures` | the plots the document shows |
-| `POST /synthesis/pick` | the chains as the synthesis reads them and the marks: suggested the first time, or when asked again |
-| `POST /synthesis/outline` | the outline: made where there is none, the marks changed, or asked again |
-| `POST /synthesis/write` | the document; the stream says how far it is (`synthesis_progress`) |
+| `POST /synthesis/pick` | the chains as the synthesis reads them and the marks: suggested the first time, or when asked again; with them, the person's instructions as kept |
+| `POST /synthesis/outline` | the outline: made where there is none, the marks changed, or asked again - then under the instructions the page sends, which are kept |
+| `POST /synthesis/write` | the document, written under the instructions the page sends; the stream says how far it is (`synthesis_progress`) |
 
 Each POST is a stream, as an analysis is, and ends on `{"synthesis": ...}` or `{"synthesis": {"error": ...}}`. The
 page lists the chains it shows (`{n, id, plots}`); the server reads them from the record.
@@ -185,5 +218,6 @@ share the instance's stream.
 
 `tests/analyst/test_synthesis.py` (the record, the calls, the store), `test_synthesis.js` (the page module on the
 mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), `test_documents_app.py` (the
-cleanup); the stack walk writes a synthesis of a thread of four chains in a real browser, and the gallery has its
-states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_saved`, `synthesis_bar`, `synthesis_map`).
+cleanup); the stack walk writes a synthesis of a thread of four chains in a real browser, under instructions typed
+into the box, and the gallery has its states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`,
+`synthesis_saved`, `synthesis_bar`, `synthesis_map`).

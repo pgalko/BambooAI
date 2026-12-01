@@ -1,7 +1,8 @@
 // The synthesis of a thread on the page (web_app/static/js/synthesis.js; docs/SYNTHESIS_DESIGN.md): the Workflow map's
 // box for it, the dialog's three steps - Pick, Outline, the document - and the document read from Saved workflows.
 // The module driven on the mini DOM with a scripted server: what each step sends and what the person sees of what
-// comes back, the marks and the outline as the person changes them, the writing's progress, the replacement asked
+// comes back, the marks and the outline as the person changes them, the box for the person's instructions for the
+// document, the writing's progress, the replacement asked
 // before, the chains cited, the box's light on the map, the plots as pictures and full size. Then the page's hooks,
 // read from the source. The real thing, in
 // a real browser on the real page, is in tests/e2e/test_stack.py. An invented field trial.
@@ -11,6 +12,7 @@ const fs = require('fs'), path = require('path');
 const { makeDocument, fragment } = require(path.join(__dirname, 'minidom.js'));
 const web = path.join(__dirname, '..', '..', 'web_app');
 const js = f => fs.readFileSync(path.join(web, 'static', 'js', f), 'utf8');
+const engine = fs.readFileSync(path.join(web, '..', 'analyst', 'synthesis.py'), 'utf8');
 const results = []; const check = (n, c, d) => results.push([n, !!c, d]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const doc = makeDocument(); global.document = doc;
@@ -164,6 +166,20 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && $('#synthesisModal .sy-sec.fixed [data-drop="app"] [data-id="102:1"] .pt-th').getAttribute('data-act') === 'zoom', [appendix(), text($('#synthesisModal .sy-sec.fixed [data-drop="app"]'))]);
   check('... the side says nothing is written yet, how to change the outline, and what the writing takes - on the hosted edition, one query',
     text($('#synthesisModal .sy-side')).includes('About a minute. Counts as one query.') && text($('#synthesisModal .sy-side .ui-side-label')) === 'Nothing is written yet', text($('#synthesisModal .sy-side')));
+  // the person's instructions for the document (0386): a box over Write
+  const wish = () => $('#synthesisModal .sy-side #sy-instructions'), field = () => $('#synthesisModal .sy-side .sy-instructions');
+  const sideOrder = $('#synthesisModal .sy-side').elements.map(e => e.getAttribute('data-act') || e.className.split(' ').pop());
+  check('... and a box over Write for the person\'s instructions for the document (0386; the product owner chose it of three mockups): a field of the kit - its name, Custom instructions, '
+    + 'with the note that it is optional -, empty at first and saying in grey what it is for, a thousand characters at most, as the engine bounds them; the outline was asked for with none',
+    sent.instructions === '' && field().classList.contains('ui-field') && text(field().querySelector('label')) === 'Custom instructions — optional'
+    && field().querySelector('label').getAttribute('for') === 'sy-instructions' && field().querySelector('label .ui-muted').textContent === '— optional'
+    && wish().tagName === 'TEXTAREA' && wish().textContent === '' && wish().getAttribute('placeholder') === 'What to lead with, what to stress or play down, what to give in detail.'
+    && wish().getAttribute('maxlength') === '1000' && engine.includes('\nINSTRUCTIONS_CHARS = 1_000 ') && !wish().hasAttribute('disabled')
+    && same(sideOrder.slice(sideOrder.indexOf('sy-instructions')), ['sy-instructions', 'write', 'c', 'outline-again', 'back']), [text(field()), sideOrder]);
+  const TYPED = 'Lead with regime B.\nKeep the second regime <short> & "plain".';
+  wish().value = TYPED; $('#synthesisModal').dispatch('input', wish());
+  let left = false; wish().blur = () => { left = true; };
+  $('#synthesisModal').dispatch('keydown', wish(), { key: 'Enter', preventDefault() { left = true; } });
   const head = $('#synthesisModal .sy-sec[data-sec="0"] [data-edit="heading"]'); head.textContent = '  B is ahead\n of A, on every soil  ';
   $('#synthesisModal').dispatch('focusout', head);
   const title = $('#synthesisModal .sy-title'); title.value = 'B leads; C does not'; $('#synthesisModal').dispatch('focusout', title);
@@ -177,6 +193,9 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     S.state.outline.title === 'B leads; C does not' && S.state.outline.sections[0].heading === 'B is ahead of A, on every soil' && same(S.state.outline.sections[1].numbers, [])
     && tray.includes('+0.04 C - A within soil ×') && same(S.state.outline.sections[1].chains, ['102', '104']) && S.state.outline.sections.length === 3 && S.state.outline.sections[2].heading === 'New section'
     && text($('#synthesisModal .sy-sec[data-sec="2"] .items')) === 'Drag a chain here: a section without one is not written.', [S.state.outline, tray]);
+  check('... what is typed into the box is taken as it is typed, and stands in it as typed when the outline is drawn again - a line break and the marks of the page\'s own markup among it; '
+    + 'Enter makes a line in the box and does not leave it, as it leaves a name',
+    S.state.instructions === TYPED && wish().textContent === TYPED && left === false && !wish().hasAttribute('data-edit'), [S.state.instructions, wish().textContent, left]);
   click($('#synthesisModal .sy-tray [data-act="drop-item"][data-kind="n"][data-id="101:2"]'));
   const unticked = [S.state.picks.numbers.slice(), text($('#synthesisModal .sy-tray'))];
   click($('#synthesisModal [data-drop="app"] [data-act="drop-item"][data-id="102:1"]'));
@@ -210,11 +229,14 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   click($('#synthesisModal [data-act="write"]')); await tick();
   const w = calls[0][1];
   const during = [text($('#synthesisModal .sy-working')), $('#synthesisModal [data-act="write"]').hasAttribute('disabled'), S.holds(), toasts.slice(-1)[0]];
+  const heldBox = [w.instructions, wish().hasAttribute('disabled'), wish().textContent];
   check('Write sends the marks, the outline as the person left it and the plots the document can show - the key and supporting plots of the chains in it, as the page holds them: a figure, or a '
     + 'picture -; while it is written the side says so and nothing starts beside it',
     calls.length === 1 && calls[0][0] === '/synthesis/write' && same(w.outline, S.state.outline) && same(Object.keys(w.figures).sort(), ['101:1', '104:1'])
     && w.figures['101:1'].json === fig('Yield by regime', [5, 6]) && same(w.figures['104:1'], { png: 'data:image/png;base64,AAAA' }) && !('101:2' in w.figures)
     && same(during, ['Writing section 1 of 2…', true, true, 'The synthesis is being made. Wait for it.']), [Object.keys(w.figures), during]);
+  check('... and the person\'s instructions go with it, as typed (0386); the box is held while the document is written, and shows them',
+    same(heldBox, [TYPED, true, TYPED]), heldBox);
   responses.push({ chain_id: 900, thread_id: 't9', queryText: 'A chain of another thread', bookmark_type: 'individual' });      // in Saved workflows, and no chain of this thread: it makes this thread no saved one
   release(); await tick();
   responses.pop();
@@ -331,17 +353,26 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   click($('#synthesisModal [data-act="change"]'));
   const back = [S.state.step, rows().length];
   click($('#synthesisModal [data-act="next"]')); await tick();
+  const boxAgain = [wish().textContent, wish().hasAttribute('disabled')];
   click($('#synthesisModal [data-act="write"]'));
   const asked = [text($('#synthesisModal .sy-confirm')), $('#synthesisModal [data-act="write"]').hasAttribute('disabled'), calls.length];
   click($('#synthesisModal [data-act="keep"]'));
   check('a synthesis written: Change goes back to Pick with the marks, and on to the outline as it was, with no call; Write again first says it replaces the one written, and Keep it writes nothing',
     same(back, ['pick', 4]) && /^This replaces the synthesis written on .+\. Replace Keep it$/.test(asked[0]) && asked[1] === true && asked[2] === 0 && !$('#synthesisModal .sy-confirm') && calls.length === 0, [back, asked]);
+  wish().value = 'Keep it short.'; $('#synthesisModal').dispatch('input', wish());
+  click($('#synthesisModal [data-act="outline-again"]')); await tick();
+  const replanned = [calls.map(c => [c[0], c[1].again, c[1].instructions]), wish().textContent];
   // ---- written again in a thread that is saved: the thread is kept whole with it, and nothing is said
   saved.length = 0;
   answers['/synthesis/write'] = { lines: [{ synthesis: { picks: PICKS, outline: OUTLINE, document: DOC } }] };
   click($('#synthesisModal [data-act="write"]')); click($('#synthesisModal [data-act="replace"]')); await tick();
   check('written again in a thread that is in Saved workflows (0382): the thread is saved whole with it, quietly - so a chain added since, and cited, is kept too -, and the bar reads Saved',
     S.state.step === 'doc' && same(saved, [['all', true]]) && same(bar(), ['Change', 'PDF', 'Saved']), [S.state.step, saved.slice(), bar()]);
+  const rewritten = (c => [c[0], c[1].instructions])(calls[calls.length - 1]);
+  check('the person\'s instructions, a synthesis written (0386): back at the Outline the box holds those it was written under, to change; changed, they go with an outline asked for again - '
+    + 'made under them -, stand in the box still, and go with the writing that replaces the document',
+    same(boxAgain, [TYPED, false]) && same(replanned, [[['/synthesis/outline', true, 'Keep it short.']], 'Keep it short.']) && same(rewritten, ['/synthesis/write', 'Keep it short.']),
+    [boxAgain, replanned, rewritten]);
   S.head(CHAINS).open(); await tick();
   went.length = 0;
   const onDoc = S.state.step;
@@ -358,8 +389,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && card.querySelector('.workflow-card-synthesis').title === 'B ahead of A; C level' && text(card.querySelector('.workflow-card-synthesis')) === 'Synthesis' && !bare.querySelector('.workflow-card-synthesis'), card.innerHTML);
   answers['/synthesis/t1'] = { json: { synthesis: { picks: PICKS, document: DOC } } }; calls.length = 0; went.length = 0; delete S.records.t1;
   S.state.chains = MAT.slice(); S.state.picks = null;      // what another opening left behind, and what a page that wrote nothing holds: neither is this opening's
+  S.state.instructions = 'Left in the box by another opening.';
+  const KEPT = 'As it was written.\nWith a second line.';
+  answers['/synthesis/pick'] = () => ({ lines: [{ synthesis: { chains: MAT, picks: JSON.parse(JSON.stringify(PICKS)), why: WHY, instructions: KEPT } }] });      // the marks, with the instructions as kept
   card.querySelector('.workflow-card-synthesis').dispatch('click');
   await tick();
+  const openedWith = S.state.instructions;
   const fromLibrary = { calls: calls.map(c => c[0]), went: went.slice(), step: S.state.step, steps: !!$('#synthesisModal .sy-steps'), bar: bar(), sub: text($('#synthesisModal .sy-head .sub')),
                         reader: $$('#synthesisModal .sy-out, #synthesisModal [data-act="workflow"]').length, chains: S.state.chains.length };
   check('its button brings the workflow on screen and opens the dialog on it - the one the map opens, with every control (0385: it was a reader of its own - no steps, no Change, no Save, and '
@@ -374,6 +409,17 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('Change on a document this page did not write (0385; the first live case: Pick was drawn from marks no opening had set, the drawing failed, and the page was held for good): the marks '
     + 'are asked for as they are kept - no suggestion is made again - and Pick stands with them; nothing is held',
     threw === '' && same(calls.map(c => [c[0], c[1].again]), [['/synthesis/pick', false]]) && S.state.step === 'pick' && rows().length === 4 && S.state.busy === '', [threw, calls, S.state.step]);
+  const cameBack = S.state.instructions;
+  calls.length = 0;
+  click($('#synthesisModal [data-act="next"]')); await tick();
+  const atOutline = [wish().textContent, calls.map(c => [c[0], c[1].instructions])];
+  click($('#synthesisModal [data-act="back"]'));
+  answers['/synthesis/pick'] = () => ({ lines: [{ synthesis: { chains: MAT, picks: JSON.parse(JSON.stringify(PICKS)), why: WHY, instructions: 'Not these.' } }] });
+  click($('#synthesisModal [data-act="suggest"]')); await tick();
+  check('the person\'s instructions come back with the marks, as the synthesis keeps them (0386): an opening starts with none - not those the opening before left in the box -, and takes them '
+    + 'when the marks come; at the Outline the box holds them, and they go with the outline asked for. Marks suggested again leave the box as it stands',
+    openedWith === '' && cameBack === KEPT && same(atOutline, [KEPT, [['/synthesis/outline', KEPT]]]) && S.state.instructions === KEPT && S.state.step === 'pick',
+    [openedWith, cameBack, atOutline, S.state.instructions]);
   const fetchWas = window.authService.fetch;
   window.authService.fetch = () => { throw new Error('no way out'); };
   let broke = '';
@@ -468,6 +514,13 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && dlgCss.includes('#synthesisModal .sy-keep.saved svg { fill: currentColor; }') && /#synthesisModal \.sy-keep\.saved, #synthesisModal \.sy-keep\.saved:hover \{[^}]*cursor: default;/.test(dlgCss)
     && shellCss.includes('#workflowMapModal .wf-thread-mark.saved svg { fill: currentColor; }') && /#workflowMapModal \.wf-thread-mark \{[^}]*margin-left: auto;/.test(shellCss)
     && shellCss.includes('.topbar #saveButton.saved svg { fill: currentColor; }'), null);
+  const kitCss = fs.readFileSync(path.join(web, 'static', 'css', 'components.css'), 'utf8');
+  check('the instructions\' box, from the sources (0386): what is typed is taken as it is typed; the box is a field of the kit, whose rule puts the note beside a field\'s name in plain case - '
+    + 'the routine dialog has such a note too, and its own copy of the rule is gone -; the box\'s height, and its look while it is held, are the dialog\'s',
+    src.includes("modal.addEventListener('input', e => { if (e.target.id === 'sy-instructions') st.instructions = e.target.value; });")
+    && kitCss.includes('.ui-field > label .ui-muted { text-transform: none; letter-spacing: 0; }') && !dlgCss.includes('.ui-field > label .ui-muted')
+    && js('routines.js').includes('<div class="ui-field"><label>Purpose <span class="ui-muted">')
+    && dlgCss.includes('#synthesisModal .sy-instructions textarea { height: 104px; line-height: 1.5; }') && dlgCss.includes('#synthesisModal .sy-instructions textarea:disabled { opacity: .55; }'), null);
   check('the styles: the box has the chain boxes\' look, in the colour of the chains it cites; before it is written the bar - dashed, in that colour, as wide as its words, its button on '
     + 'one line (0375); the pointer on the box dims the boxes it does not name; '
     + 'the dialog lies over the page past the rail and the top bar; a card\'s button is in the box\'s colour',

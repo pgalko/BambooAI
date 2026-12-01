@@ -22,6 +22,7 @@
 /* ---- fields ---- */
 .ui-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: var(--sp-3); }
 .ui-field > label { font-size: var(--fs-small); color: var(--text-tertiary); letter-spacing: .03em; text-transform: uppercase; }
+.ui-field > label .ui-muted { text-transform: none; letter-spacing: 0; }
 .ui-field input, .ui-field select, .ui-field textarea, .ui-input { height: 32px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--r-2); color: var(--text-primary); padding: 0 10px; font-family: var(--font-ui); font-size: var(--fs-body); }
 .ui-field input:focus, .ui-field select:focus, .ui-field textarea:focus, .ui-input:focus { outline: none; border-color: var(--text-tertiary); }
 .ui-field textarea { height: auto; min-height: 70px; padding: 8px 10px; resize: vertical; }

@@ -213,7 +213,6 @@
 #routineMakeModal .ui-dlg-b { display: flex; flex-direction: column; gap: 14px; }
 #routineMakeModal .ui-dlg-f .note { max-width: 520px; line-height: 1.4; }
 #routineMakeModal .ui-field { margin-bottom: 0; }
-#routineMakeModal .ui-field > label .ui-muted { text-transform: none; letter-spacing: 0; }
 .rt-sec { display: flex; flex-direction: column; gap: 6px; }
 .rt-sec > .h { font-size: var(--fs-small); color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .03em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rt-sec > .h .n { color: var(--text-quaternary); text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -1325,6 +1324,9 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-side { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; border-left: 1px solid var(--border-color); }
 #synthesisModal .sy-side .help { margin: -2px 0 6px; font-size: var(--fs-small); line-height: 1.5; color: var(--text-quaternary); }
 #synthesisModal .sy-side .help.c { margin-top: 0; text-align: center; }
+#synthesisModal .sy-instructions { margin: 4px 0 6px; }
+#synthesisModal .sy-instructions textarea { height: 104px; line-height: 1.5; }
+#synthesisModal .sy-instructions textarea:disabled { opacity: .55; }
 #synthesisModal .sy-wide { width: 100%; justify-content: center; }
 #synthesisModal .sy-tally { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 14px; }
 #synthesisModal .sy-tally span { font-size: var(--fs-small); color: var(--text-tertiary); }

@@ -209,7 +209,8 @@ def walk_simplify(page, wa, edition, user):
 
 def synthesis_on_screen(page):
     """The synthesis dialog as the person sees it (0373): the step on screen and what the head says; in Pick the lines and the chains - each its number, its question, its mark and why -, the
-    tallies; in the outline the title and the sections - each its name and what it uses -, the plots its appendix holds, and the side; the document's title, what it says of itself, its
+    tallies; in the outline the title and the sections - each its name and what it uses -, the plots its appendix holds, the side, and the box for the person's instructions - what it
+    holds, and whether it is held (0386) -; the document's title, what it says of itself, its
     headings, the chains it cites, its figures - each its caption and whether its picture has loaded (0374) -, the rows of its numbers' table; what is being done, or what went wrong. None
     while it is shut."""
     return page.evaluate("""() => { const m = document.getElementById('synthesisModal'); if (!m || getComputedStyle(m).display === 'none') return null;
@@ -217,6 +218,7 @@ def synthesis_on_screen(page):
         return { step: m.querySelector('.sy-dlg').dataset.step, sub: t(m.querySelector('.sy-head .sub')), lines: all('.sy-bh b').map(t),
                  rows: all('.sy-chain').map(c => [t(c.querySelector('.no')), t(c.querySelector('.q')), t(c.querySelector('.sy-seg .on')), t(c.querySelector('.why'))]),
                  tally: all('.sy-tally span').map(s => t(s.querySelector('b')) + ' ' + t(s.lastChild)), title: (m.querySelector('.sy-title') || {}).value || '', side: t(m.querySelector('.sy-side')),
+                 instructions: (b => (b ? [b.value, b.disabled] : null))(m.querySelector('#sy-instructions')),
                  sections: all('.sy-sec:not(.fixed)').map(s => [t(s.querySelector('[data-edit="heading"]')), [...s.querySelectorAll('.items > [data-drag]')].map(i => i.dataset.drag)]),
                  appendix: all('.sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.dataset.id),
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
@@ -227,10 +229,12 @@ def synthesis_on_screen(page):
 
 def walk_synthesis(page, mod, wa, edition, user):
     """The synthesis of the thread on screen, its four chains ended (0373, docs/SYNTHESIS_DESIGN.md). Until one is written the Workflow map has a bar at its top whose button, Create
-    Synthesis, opens Pick with the marks a call suggested (0375); Next makes the outline; a section renamed, Write writes it a section at a time and the document is shown - and nothing is
+    Synthesis, opens Pick with the marks a call suggested (0375); Next makes the outline, which has a box over Write for the person's instructions for the document (0386): typed into,
+    Outline again makes the outline under them, and the writing reads them; a section renamed, Write writes it a section at a time and the document is shown - and nothing is
     saved by it (0382): Save, in the document's bar, saves the thread whole with it, and the bar, the map's box and the top bar's pill read Saved from then. Back on the map the synthesis is
     a box over the chains, centred, and the pointer on it lights the chains it is written from; a chain cited is a click away. In Saved
-    workflows the thread's card has a Synthesis button that opens it on its workflow, in the same dialog (0385). Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
+    workflows the thread's card has a Synthesis button that opens it on its workflow, in the same dialog (0385) - where, past Change, the box holds the instructions it was written under.
+    Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
     chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). Returns the thread; the map is left open on the chain that was on screen."""
     tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
     rows0, month0 = len(usage_rows(wa, edition, user)), month_queries(page)
@@ -269,6 +273,23 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.click("#synthesisModal [data-act='next']")
     page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'outline' && !document.querySelector('#synthesisModal .sy-working')", timeout=60000)
     outline = synthesis_on_screen(page)
+    # the person's instructions for the document (0386): a box over Write. Two lines, typed; the stack's stand-in takes up the first, as asked
+    wish = "Lead with the regime that yielded most.\nKeep the method short."
+    box = page.evaluate("""() => { const f = document.querySelector('#synthesisModal .sy-side .sy-instructions'), b = f.querySelector('textarea'), w = document.querySelector('#synthesisModal [data-act="write"]');
+        const name = f.querySelector('label'), note = name.querySelector('.ui-muted'), r = e => e.getBoundingClientRect();
+        return { name: name.textContent.replace(/\\s+/g, ' ').trim(), note: [getComputedStyle(note).textTransform, getComputedStyle(name).textTransform], hint: b.placeholder, most: b.maxLength,
+                 over: r(f).bottom <= r(w).top, wide: Math.abs(r(b).width - r(w).width) <= 1, tall: r(b).height >= 100 }; }""")
+    page.fill("#synthesisModal #sy-instructions", wish)
+    page.click("#synthesisModal [data-act='outline-again']")
+    page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'outline' && !document.querySelector('#synthesisModal .sy-working') "
+                           "&& /As asked/.test(SynthesisUI.state.outline.sections[0].purpose)", timeout=60000)
+    replanned = [page.evaluate("() => SynthesisUI.state.outline.sections[0].purpose"), synthesis_on_screen(page)["instructions"]]
+    check("the Outline has a box over Write for the person's instructions for the document (0386): Custom instructions, with the note - in plain case - that it is optional, as wide as the "
+          "button under it and some lines tall, empty at first and saying what it is for, a thousand characters at most. Typed into, Outline again makes the outline under them - the section's purpose ends on "
+          "their first line, as asked - and the box holds them still, both lines",
+          outline["instructions"] == ["", False] and box == {"name": "Custom instructions — optional", "note": ["none", "uppercase"], "hint": "What to lead with, what to stress or play down, what to give in detail.",
+                                                      "most": 1000, "over": True, "wide": True, "tall": True}
+          and replanned == ["The finding of chain 1, and how sure it is. As asked: Lead with the regime that yielded most.", [wish, False]], (outline["instructions"], box, replanned))
     page.click("#synthesisModal .sy-sec[data-sec='0'] [data-edit='heading']")
     page.keyboard.press("Control+A")
     page.keyboard.type("What the trial found")
@@ -311,6 +332,11 @@ def walk_synthesis(page, mod, wa, edition, user):
           and not set(left) & set(kept["document"]["plots"])
           and not stored and unsaved["marks"] == [None] * 4 and unsaved["box"] is False and unsaved["pill"] == ["Save", False, "Save this chain"]
           and len(unsaved["tall"]) == 3 and len(set(unsaved["tall"])) == 1, (doc, sorted(shown), stored, unsaved))
+    first = wish.splitlines()[0]
+    check("... written under the person's instructions (0386): each call of the writing read them - the section ends on their first line, as asked, and the limitations hold it as a point - "
+          "and the record keeps them with the document, as typed",
+          kept.get("instructions") == wish and kept["document"]["sections"][0]["text"].endswith(" As asked: " + first) and ("Written as asked: " + first) in kept["document"]["limitations"],
+          (kept.get("instructions"), kept["document"]["sections"][0]["text"][-140:], kept["document"]["limitations"]))
     page.click("#synthesisModal [data-act='save']")
     page.wait_for_function("() => responses.filter(r => r.chain_id != null).every(r => r.bookmark_type)", timeout=90000)      # the page marks the chains when the server has them
     page.wait_for_function("() => !document.querySelector('#synthesisModal [data-act=\"save\"]')", timeout=10000)
@@ -322,9 +348,9 @@ def walk_synthesis(page, mod, wa, edition, user):
           and saved_["box"] is True and saved_["pill"] == ["Saved", True, "Saved with its thread"] and "Saved the whole thread" in saved_["said"]
           and len(saved_["tall"]) == 3 and len(set(saved_["tall"])) == 1,
           (saved_, ways, [d.get("bookmark_type") for d in favs]))
-    check("... every call of the synthesis - the marks, the outline, the section, the opening - on the Synthesis seat, under one chain of its own, which is no chain of the thread; the "
-          "writing was the one query of the month's" + (" (the self-hosted edition counts none)" if edition != "hosted" else ""),
-          [r["agent"] for r in new] == ["Synthesis"] * 4 and len({str(r["chain_id"]) for r in new}) == 1 and not thread_run(wa, user, tid, new[0]["chain_id"])
+    check("... every call of the synthesis - the marks, the outline and the outline made again, the section, the opening - on the Synthesis seat, under one chain of its own, which is no "
+          "chain of the thread; the writing was the one query of the month's" + (" (the self-hosted edition counts none)" if edition != "hosted" else ""),
+          [r["agent"] for r in new] == ["Synthesis"] * 5 and len({str(r["chain_id"]) for r in new}) == 1 and not thread_run(wa, user, tid, new[0]["chain_id"])
           and month_queries(page) == month0 + (1 if edition == "hosted" else 0), ([(r["agent"], r["chain_id"]) for r in new], month0))
     page.click("#synthesisModal .sy-doc .sy-fig .pl")
     page.wait_for_function("() => document.getElementById('plotFullscreenModal').classList.contains('visible')", timeout=10000)
@@ -370,16 +396,22 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.click('#synthesisModal [data-act="change"]')      # on a page that has only just loaded the thread: the first live case held the page for good here
     page.wait_for_function("() => document.querySelectorAll('#synthesisModal .sy-chain').length > 0 && !document.querySelector('#synthesisModal .sy-working')", timeout=20000)
     changed, held = synthesis_on_screen(page), page.evaluate("() => SynthesisUI.state.busy")
+    calls_before = len(usage_rows(wa, edition, user))
+    page.click("#synthesisModal [data-act='next']")      # on to the Outline: the one kept, no call
+    page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'outline' && !document.querySelector('#synthesisModal .sy-working')", timeout=60000)
+    again = [synthesis_on_screen(page)["instructions"], page.evaluate("() => SynthesisUI.state.outline.sections[0].heading"), len(usage_rows(wa, edition, user)) - calls_before]
     page.keyboard.press("Escape")
     page.evaluate("(c) => navigateToChainId(c)", on)
     page.wait_for_function("(c) => String(currentData.chain_id) === c", arg=on, timeout=20000)
     check("Saved workflows: the thread's card has a Synthesis button beside Routine; it brings the workflow on screen and opens the dialog on it - the one the map opens (0385: it was a "
           "reader of its own, with Open the workflow and PDF as its ways out): the library shuts, and the document stands with its steps and its bar - Change, PDF, Saved. Change, on a "
-          "page that has only just loaded the thread, goes to Pick with the marks as they are kept, and nothing is held",
+          "page that has only just loaded the thread, goes to Pick with the marks as they are kept, and nothing is held; on to the Outline - the one kept, as the person left it, and no "
+          "call made for it -, the box holds the instructions the synthesis was written under (0386)",
           from_card["step"] == "doc" and from_card["steps"] and from_card["doc"]["ways"] == ["Change", "PDF", "Saved"] and from_card["doc"]["h1"] == mod.SYNTHESIS_TITLE
           and from_card["sub"] == "this thread · 4 chains" and library == "none"
-          and changed["step"] == "pick" and [r[2] for r in changed["rows"]] == [{"key": "Key", "supporting": "Supporting", "out": "Leave out"}[m] for m in marks] and held == "",
-          (from_card, library, changed["step"], changed["rows"], held))
+          and changed["step"] == "pick" and [r[2] for r in changed["rows"]] == [{"key": "Key", "supporting": "Supporting", "out": "Leave out"}[m] for m in marks] and held == ""
+          and again == [[wish, False], "What the trial found", 0],
+          (from_card, library, changed["step"], changed["rows"], held, again))
     # a chain's box clicked on the Workflow map (0375): one that answered, not on screen
     k = next(i + 1 for i, r in enumerate(runs) if r.get("status") == "answered" and ids[i] != on)
     open_maps(page, "workflow")

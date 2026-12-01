@@ -1,20 +1,24 @@
 """The synthesis of a thread (analyst/synthesis.py; docs/SYNTHESIS_DESIGN.md): the routes of its three steps, and the
 document as it is kept.
 
-  GET  /synthesis/<thread_id>           {"synthesis": the record - the marks, the reasons, the outline and the document -,
-                                        {} where the thread has none}
+  GET  /synthesis/<thread_id>           {"synthesis": the record - the marks, the reasons, the outline, the person's
+                                        instructions and the document -, {} where the thread has none}
   GET  /synthesis/<thread_id>/figures   {"figures": {plot: its figure}}: the plots the document shows, as the page sent them
   POST /synthesis/pick                  {thread_id, chains: [{n, id, plots}], again} - as a stream: the chains as the
                                         synthesis reads them and the marks, suggested by a model call the first time or
-                                        when asked again: {"synthesis": {"chains", "picks", "why"}}
-  POST /synthesis/outline               {thread_id, chains, picks, again} - as a stream: the marks kept, and the outline,
-                                        made where there is none, the marks changed since it was made, or when asked
-                                        again: {"synthesis": {"outline"}}
-  POST /synthesis/write                 {thread_id, chains, picks, outline, figures} - as a stream: how far the writing is,
-                                        {"type": "synthesis_progress", done, of}, then {"synthesis": the record}
+                                        when asked again, with the instructions as kept:
+                                        {"synthesis": {"chains", "picks", "why", "instructions"}}
+  POST /synthesis/outline               {thread_id, chains, picks, again, instructions} - as a stream: the marks and the
+                                        instructions kept, and the outline, made where there is none, the marks changed
+                                        since it was made, or when asked again - under the instructions:
+                                        {"synthesis": {"outline"}}
+  POST /synthesis/write                 {thread_id, chains, picks, outline, figures, instructions} - as a stream: how far
+                                        the writing is, {"type": "synthesis_progress", done, of}, then
+                                        {"synthesis": the record}
 
 A step that fails answers {"synthesis": {"error": the reason}}. The marks are kept from the first step on, so the
-dialog opens where it was left. Suggesting and outlining are authorised as a query is and not counted; the writing is
+dialog opens where it was left; so are the person's instructions for the document (0386), as the page last sent
+them - with an outline, or with the writing. Suggesting and outlining are authorised as a query is and not counted; the writing is
 counted - on the hosted edition a synthesis is one query - and its calls, the earlier ones of the same synthesis with
 them, are charged when it ends; a synthesis left unwritten, when the session ends (bambooai.py, synthesis).
 """
@@ -76,7 +80,9 @@ def figures(thread_id):
 @synthesis_bp.route('/synthesis/pick', methods=['POST'])
 @requires_auth
 def pick():
-    """The chains and their marks: suggested the first time - and when asked again -, else as the person left them."""
+    """The chains and their marks: suggested the first time - and when asked again -, else as the person left them.
+    With them, the person's instructions for the document as the record keeps them (0386): the dialog opens with
+    what it was left with."""
     thread, chains, data = _asked()
     if thread is None:
         return data
@@ -94,14 +100,16 @@ def pick():
             made = synthesis.suggest(llm, mat, _first(nb, mat))
             record.update(picks=made['picks'], why=made['why'])
             store.write(thread, record)
-        return {'chains': mat, 'picks': synthesis.clean(record.get('picks'), mat), 'why': record.get('why') or {}}
+        return {'chains': mat, 'picks': synthesis.clean(record.get('picks'), mat), 'why': record.get('why') or {},
+                'instructions': synthesis.instructed(record.get('instructions'))}
     return _step(thread, work, 'The chains could not be marked')
 
 
 @synthesis_bp.route('/synthesis/outline', methods=['POST'])
 @requires_auth
 def outline():
-    """The outline: made where there is none, the marks changed since it was made, or when asked again."""
+    """The outline: made where there is none, the marks changed since it was made, or when asked again - then under
+    the person's instructions for the document, which the record keeps as the page last sent them (0386)."""
     thread, chains, data = _asked()
     if thread is None:
         return data
@@ -115,8 +123,9 @@ def outline():
         mat = synthesis.material(nb, chains)
         picks = synthesis.clean(data.get('picks'), mat)
         record['picks'] = picks
+        record['instructions'] = synthesis.instructed(data.get('instructions'))
         if data.get('again') or not record.get('outline') or record.get('made_for') != synthesis.fingerprint(picks):
-            record.update(outline=synthesis.plan(llm, mat, picks, _first(nb, mat))['outline'], made_for=synthesis.fingerprint(picks))
+            record.update(outline=synthesis.plan(llm, mat, picks, _first(nb, mat), record['instructions'])['outline'], made_for=synthesis.fingerprint(picks))
         store.write(thread, record)
         return {'outline': record['outline']}
     return _step(thread, work, 'The outline could not be made')
@@ -125,8 +134,8 @@ def outline():
 @synthesis_bp.route('/synthesis/write', methods=['POST'])
 @requires_auth
 def write():
-    """The document, written from the marks and the outline as the person left them; the plots it shows kept with it.
-    The writing is the synthesis's query."""
+    """The document, written from the marks and the outline as the person left them, under their instructions for it
+    where they gave any (0386); the plots it shows kept with it. The writing is the synthesis's query."""
     thread, chains, data = _asked()
     if thread is None:
         return data
@@ -140,9 +149,10 @@ def write():
         mat = synthesis.material(nb, chains)
         picks = synthesis.clean(data.get('picks'), mat)
         plan = synthesis.held(data.get('outline'), mat, picks)
-        doc = synthesis.write(llm, mat, picks, plan, progress)
+        instructions = synthesis.instructed(data.get('instructions'))
+        doc = synthesis.write(llm, mat, picks, plan, progress, instructions)
         store.keep_figures(thread, synthesis.figures_of(data.get('figures'), doc))
-        record.update(picks=picks, outline=plan, made_for=synthesis.fingerprint(picks), document=doc)
+        record.update(picks=picks, outline=plan, made_for=synthesis.fingerprint(picks), document=doc, instructions=instructions)
         store.write(thread, record)
         return record
     return _step(thread, work, 'The synthesis was not written', settle=True)

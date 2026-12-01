@@ -3,7 +3,9 @@
 // The chains of a thread put together into one document the person keeps, in three steps, and nothing computed or
 // drawn again. Pick: every chain Key, Supporting or Left out - a model's suggestion, the first time, says why -, of
 // each its numbers in or out and its plots marked; a line of the thread is taken out whole by its tick. Outline: the
-// document's title and its sections, and what each uses, changed as the person likes before anything is written.
+// document's title and its sections, and what each uses, changed as the person likes before anything is written -
+// and, in a box over Write, the person's instructions for the document (0386): what to lead with, what to stress or
+// play down. They go with the writing, and with an outline made again, and are kept with the synthesis.
 // Write: the document, a section at a time; then it is shown. Saving is a step of its own (0382): Save, in the
 // document's bar, saves the thread whole with it, and reads Saved from then; a synthesis not saved stays with its
 // thread, and goes with it.
@@ -40,6 +42,7 @@
         addSection: '+ Section', newSection: 'New section', notPlaced: 'Not in a section', dropHere: 'Drag a chain here: a section without one is not written.',
         unwritten: 'Nothing is written yet', outlineHelp: 'Click a name to change it. Drag sections, or the chains, numbers and plots between them. In a section × takes an item out of it; elsewhere × leaves it out of the synthesis.',
         write: 'Write', minute: 'About a minute.', query: ' Counts as one query.', outlineAgain: 'Outline again', back: 'Back to pick',
+        instructions: { name: 'Custom instructions', optional: '— optional', hint: 'What to lead with, what to stress or play down, what to give in detail.' },
         replace: when => 'This replaces the synthesis written on ' + when + '.', replaceYes: 'Replace', replaceNo: 'Keep it',
         working: { pick: 'Marking the chains…', outline: 'Making the outline…', write: (d, of) => 'Writing ' + (d < of - 1 ? 'section ' + (d + 1) + ' of ' + (of - 1) : 'the opening') + '…' },
         keyNumbers: 'Key numbers', what: 'What', chainCol: 'Chain', numberCol: 'Number', limitsHead: 'Limitations and open questions',
@@ -58,8 +61,9 @@
     const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
     const BOOKMARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>';
     const MARKS = ['key', 'supporting', 'out'];
+    const INSTRUCTIONS = 1000;     // characters of the person's instructions for the document, at most: as the engine bounds them (analyst/synthesis.py, INSTRUCTIONS_CHARS)
 
-    const st = { open: false, thread: null, step: 'pick', chains: [], picks: null, why: {}, outline: null, record: null, figures: {},
+    const st = { open: false, thread: null, step: 'pick', chains: [], picks: null, why: {}, outline: null, instructions: '', record: null, figures: {},
                  opened: {}, folded: {}, busy: '', progress: null, confirm: false, saving: false };
     const records = {};            // of each thread the page has asked about: {record} as the server keeps it, or {asking: true}
     let modal = null, opener = null;
@@ -221,7 +225,10 @@
             const when = st.record && st.record.document ? day(st.record.document.when) : '';
             const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
                 '<button class="ui-btn sm" data-act="keep">' + WORDS.replaceNo + '</button></span></div>' : '';
-            const side = '<div class="sy-side"><div class="ui-side-label">' + WORDS.unwritten + '</div><div class="help">' + WORDS.outlineHelp + '</div>' + build.working() + ask +
+            // the person's instructions for the document (0386), over Write: a field of the kit, held while a step is made
+            const box = '<div class="ui-field sy-instructions"><label for="sy-instructions">' + WORDS.instructions.name + ' <span class="ui-muted">' + WORDS.instructions.optional + '</span></label>' +
+                '<textarea id="sy-instructions" maxlength="' + INSTRUCTIONS + '" placeholder="' + esc(WORDS.instructions.hint) + '"' + (st.busy ? ' disabled' : '') + '>' + esc(st.instructions) + '</textarea></div>';
+            const side = '<div class="sy-side"><div class="ui-side-label">' + WORDS.unwritten + '</div><div class="help">' + WORDS.outlineHelp + '</div>' + build.working() + ask + box +
                 '<button class="ui-btn primary sy-wide" data-act="write"' + (st.busy || st.confirm ? ' disabled' : '') + '>' + WORDS.write + '</button><div class="help c">' + WORDS.minute + (hosted() ? WORDS.query : '') + '</div>' +
                 '<button class="ui-btn sy-wide" data-act="outline-again"' + (st.busy ? ' disabled' : '') + '>' + WORDS.outlineAgain + '</button><button class="ui-btn sy-wide" data-act="back">' + WORDS.back + '</button></div>';
             return '<div class="sy-body outline">' + body + side + '</div>';
@@ -294,6 +301,7 @@
         modal.addEventListener('click', onClick);
         modal.addEventListener('change', onChange);
         modal.addEventListener('focusout', onEdit);
+        modal.addEventListener('input', e => { if (e.target.id === 'sy-instructions') st.instructions = e.target.value; });      // the instructions, as they are typed: the dialog drawn again shows them as they stand
         modal.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.getAttribute && e.target.getAttribute('data-edit')) { e.preventDefault(); e.target.blur(); } });
         modal.addEventListener('dragstart', onDrag);
         modal.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('[data-drop], .sy-sec')) e.preventDefault(); });
@@ -417,6 +425,7 @@
         // the chains and the marks are this opening's, from the first: none of a thread opened before, and none missing
         // (0385: Change on a document this page had not written drew Pick from marks no opening had set)
         st.chains = []; st.picks = { chains: {}, numbers: [], plots: {}, off: [] }; st.why = {};
+        st.instructions = '';                                        // the person's instructions come with the marks, as the synthesis keeps them (pick)
         Object.keys(held).forEach(k => delete held[k]);
         if (st.record.document) { st.step = 'doc'; show(); figuresOf(tid); return; }
         st.step = 'pick';
@@ -433,6 +442,7 @@
         if (again && blocked()) return;
         call('/synthesis/pick', { thread_id: st.thread, chains: listing(), again: !!again }, 'pick', out => {
             st.chains = out.chains; st.picks = out.picks; st.why = out.why || {};
+            if (!again) st.instructions = String(out.instructions || '');      // as the synthesis keeps them, where the dialog opens; marks suggested again leave the box as it stands
             if (!st.record.picks) st.record = Object.assign({}, st.record, { picks: out.picks });
         });
     }
@@ -440,7 +450,7 @@
         if (!again && st.outline && st.outlineFor === JSON.stringify(st.picks)) { st.step = 'outline'; draw(); return; }      // the marks are as they were: the outline as the person left it
         if (blocked()) return;
         const asked = JSON.stringify(st.picks);
-        call('/synthesis/outline', { thread_id: st.thread, chains: listing(), picks: st.picks, again: !!again }, 'outline', out => { st.outline = out.outline; st.outlineFor = asked; st.step = 'outline'; });
+        call('/synthesis/outline', { thread_id: st.thread, chains: listing(), picks: st.picks, again: !!again, instructions: st.instructions }, 'outline', out => { st.outline = out.outline; st.outlineFor = asked; st.step = 'outline'; });
     }
     function write() {
         if (blocked()) return;
@@ -448,7 +458,7 @@
         doc.sections.forEach(s => s.plots.forEach(p => { figures[p] = null; }));
         Object.keys(st.picks.plots).forEach(p => { if (st.picks.plots[p] !== 'out') figures[p] = null; });
         Object.keys(figures).forEach(p => { const f = plotsOf(entryOf(p.split(':')[0]))[Number(p.split(':')[1]) - 1]; if (f) figures[p] = f; else delete figures[p]; });
-        call('/synthesis/write', { thread_id: st.thread, chains: listing(), picks: st.picks, outline: st.outline, figures }, 'write', out => {
+        call('/synthesis/write', { thread_id: st.thread, chains: listing(), picks: st.picks, outline: st.outline, figures, instructions: st.instructions }, 'write', out => {
             st.record = out; st.figures = figures; st.step = 'doc';
             remember(out);
             if (threadSaved(st.thread)) save(true);      // a thread in Saved workflows is kept whole with it: no chain the document cites is left out of it. Any other is the person's to save
