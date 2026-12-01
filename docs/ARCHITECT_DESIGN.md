@@ -1,4 +1,4 @@
-# The Architect and memory from saved analyses — design v0.37 (2026-12-01; 0379-0381 with 0383, what the Pathfinder hands over and who decides how a figure looks; 0333, the map's panel on the right; 0332, the map's foot from the first; 0331, a branch's drafts; 0328, the Architect is the Pathfinder; 0327, the map of the steps in the maps drawer; released as 2.8.0, 0305, then 0306, 0307, 0308, 0309, 0310, 0311, 0312, 0313, 0314 and 0315; released as 2.8.1, 0317, with 0316, the steps of a brief's conversation and their map; released as 2.9.0, 0326, with 0325, the branch button on the Architect's cards; built: the old memory retired, 0294; the brief in the engine, 0295, and on the page, 0296; the Architect talks, 0297, checks what the brief rests on, 0298, proposes other explanations, 0299, and proposes next questions, 0300; the memory view, 0301, its reader, 0302, memory in the Architect, 0303; the Analyst opens what the brief names, the brief in memory, the seats, 0304; the Architect as a tutor and the conversation in memory, 0306; the question the coach takes, what the Analyst gets, opening on request, 0307; one question that changes as the talk goes, the version on screen, the brief without empty parts, saved analyses to read, 0308; the figures sketched before the run, 0309)
+# The Architect and memory from saved analyses — design v0.37 (2026-12-01; 0379-0381 with 0383 and 0384, what the Pathfinder hands over and who decides how a figure looks; 0333, the map's panel on the right; 0332, the map's foot from the first; 0331, a branch's drafts; 0328, the Architect is the Pathfinder; 0327, the map of the steps in the maps drawer; released as 2.8.0, 0305, then 0306, 0307, 0308, 0309, 0310, 0311, 0312, 0313, 0314 and 0315; released as 2.8.1, 0317, with 0316, the steps of a brief's conversation and their map; released as 2.9.0, 0326, with 0325, the branch button on the Architect's cards; built: the old memory retired, 0294; the brief in the engine, 0295, and on the page, 0296; the Architect talks, 0297, checks what the brief rests on, 0298, proposes other explanations, 0299, and proposes next questions, 0300; the memory view, 0301, its reader, 0302, memory in the Architect, 0303; the Analyst opens what the brief names, the brief in memory, the seats, 0304; the Architect as a tutor and the conversation in memory, 0306; the question the coach takes, what the Analyst gets, opening on request, 0307; one question that changes as the talk goes, the version on screen, the brief without empty parts, saved analyses to read, 0308; the figures sketched before the run, 0309)
 
 **The name (0328).** Since 2.9 the Architect is called the **Pathfinder**: on the page, in its instructions, in a
 conversation as the other models read it, in the run log and Usage, and as its seat in `LLM_CONFIG` (decision 59).
@@ -1015,7 +1015,8 @@ nothing, or broke off, is a turn that says so, and the figure's window says that
 **What is kept.** Beside each version of the brief, the keys of its figures (`keyed()`: `versions[].keys`). In the
 framing, by key, what each draft is: `{"basis": "computed" | "made up"}`, or `{"failed": why, "tries": n}`
 (`framing.drafts`). The round is a turn of the conversation: `{who: "draft", drawn: [{title, basis}], missing,
-failed, v, secs, cost, call}`. On the run, the cells that drew, each with the keys of its figures (`Run.drafts`).
+failed, v, secs, cost, call}`. On the run, the cells that drew (`Run.drafts`) - until 0384 each with the keys of its
+figures, since then its code alone.
 The plots are files beside the thread's record - `storage/<user>/drafts/<thread>/<run>/<key>.json` (`Plots`) -
 and never in the record or in the framing, which rides in the page's markup. The folder goes with its thread
 (`cleanup.py`). `GET /architect/draft/<thread>/<run>/<key>` gives a plot to the page. A branch of the analysis
@@ -1476,8 +1477,9 @@ clear: its `note` holds nothing of colours, lines, markers or layout, only a loo
 (0380). A figure holds eight names (`brief.SERIES`; four until 0380, which cut a figure of five). And the Draft's
 instructions say what a draft promises - the kind of plot, its axes, its lines and their names, so that the person can
 say what to change - and call the rest of its look a sketch, which the analysis draws its own way (0381;
-`analyst/draft.md`). The run still keeps the cells that drew its drafts, each with the keys of its figures
-(`Run.drafts`): the next draft is given the last to start from.
+`analyst/draft.md`). The run still keeps the cells that drew its drafts (`Run.drafts`): the next draft is given the
+last to start from. A cell is kept as its code alone (0384): the list of the figures it drew was there for the step
+that draws, and had no reader left.
 
 **A saved analysis the brief builds on** (decision 63). The Analyst's BRIEF block lists it under *Saved analyses the
 person chose to build on (reuse their method and settings; their numbers are history, not results of this run)*, and
@@ -1951,6 +1953,7 @@ on the last one.
 | 0380 | The same day: a figure's description holds no look, a figure holds eight names, and a saved analysis the brief builds on is reused, its numbers history (decisions 62, 63; §2.26). | built |
 | 0381 | The same day: what the Pathfinder hands over - the two parts of its work, the section *What you hand over* -, what a draft promises, Start analysis greyed (decisions 60, 61, 64; §2.26). | built |
 | 0383 | The clean-up of the three: their tests, what they left without a reader, this document. | built |
+| 0384 | A draft's cell is kept on its run as its code alone: the list of the figures it drew had no reader left. | built |
 
 ## 8. Not in this release
 

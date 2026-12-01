@@ -175,8 +175,8 @@ def draw(llm: Callable, run_cell: Callable, run: Run, figures: list, saved: str 
     asked for once more, with what went wrong, where it was not run or left a figure without a plot: it failed
     before it drew it, or drew none under its title. `run_cell(code)` runs a cell where no data is and gives (its
     plots, its error). What a cell drew before it failed counts, and a figure keeps the last plot drawn for it.
-    Returns {"drawn": {key: {"plot", "basis"}}, "cells": [{"code", "keys": the figures whose plot is this cell's}],
-    "failed": why a figure is without a draft - '' where each has one -, "calls", "cost"}."""
+    Returns {"drawn": {key: {"plot", "basis"}}, "cells": [{"code"}] - the cells a plot was kept of, in the order they
+    drew -, "failed": why a figure is without a draft - '' where each has one -, "calls", "cost"}."""
     question = briefs.latest(run.framing).get("question") or run.question
     user = prompt(question, [f for _, f in figures], run.drafts[-1]["code"] if run.drafts else "", saved)
     drawn, by, note, why, calls, cost = {}, {}, "", "", 0, 0.0
@@ -205,7 +205,7 @@ def draw(llm: Callable, run_cell: Callable, run: Run, figures: list, saved: str 
             break
         shown = (f"\n```python\n{code.rstrip()}\n```" if code else "") + (f"\nERROR:\n{error}" if error else "")
         note = "\n\n" + AGAIN.format(why=why, shown=shown)
-    cells = [{"code": code, "keys": [k for k, _ in figures if by.get(k) == code]} for code in dict.fromkeys(by.values())]
+    cells = [{"code": code} for code in dict.fromkeys(by.values())]
     return {"drawn": drawn, "cells": cells, "failed": why if len(drawn) < len(figures) else "", "calls": calls, "cost": cost}
 
 

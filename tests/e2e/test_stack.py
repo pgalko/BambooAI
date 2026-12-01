@@ -1979,15 +1979,15 @@ def walk_draft(page, st, mod, wa, edition, user):
           and len(f1["rows"]) == 1 and f1["rows"][0][:2] == ["FIGURES", "3 drawn"] and bool(re.fullmatch(r"\d+ s", f1["rows"][0][2])) and f1["rows"][0][3:] == ["⌘"]
           and t1["said"][-2:] == [["You", mod.ARCHITECT_SHOW], ["Pathfinder", mod.ARCHITECT_DRAFTING]] and t1["choices"] == mod.ARCHITECT_YES and (b1["v"], n1) == ("2 of 2", 3), (f0, f1, t1["said"][-2:], t1["choices"], b1["v"]))
     check("the draft on the record and on disk: the figures are one more version of the Pathfinder's, each named as changed, each a description and no more, with its key beside the version; "
-          "the framing says of each key what its draft is - made up, made up, computed - and the round is the conversation's last turn. The cell that drew stands on the run's record with "
-          "the keys it drew; each plot is a file of its own beside the thread's record, the target's with its rule's numbers and the word that it is computed. The page is served a plot by "
+          "the framing says of each key what its draft is - made up, made up, computed - and the round is the conversation's last turn. The cell that drew stands on the run's record, its "
+          "code alone; each plot is a file of its own beside the thread's record, the target's with its rule's numbers and the word that it is computed. The page is served a plot by "
           "its key, and none under a key that has no draft. Two calls were made and logged: the Pathfinder's and the draft's",
           (v1.get("by"), v1.get("why"), v1.get("changed")) == ("architect", "answer", ["figures.0", "figures.1", "figures.2"]) and len(set(keys[:3])) == 3 and None not in keys[:3]
           and [f["title"] for f in v1.get("brief", {}).get("figures", [])] == [line, boxes, target] and "points" not in json.dumps(v1.get("brief", {}))
           and rec1.get("drafts") == {keys[0]: {"basis": "made up"}, keys[1]: {"basis": "made up"}, keys[2]: {"basis": "computed"}} and rec1.get("draft_calls") == 1
           and {k: v for k, v in rec1.get("turns", [{}])[-1].items() if k not in ("secs", "cost")}
           == {"who": "draft", "drawn": [{"title": line, "basis": "made up"}, {"title": boxes, "basis": "made up"}, {"title": target, "basis": "computed"}], "v": n1, "call": 1}
-          and ran1.get("drafts") == [{"code": mod.draft_cell([line, boxes, target]), "keys": keys[:3]}]
+          and ran1.get("drafts") == [{"code": mod.draft_cell([line, boxes, target])}]
           and all(os.path.isfile(p) for p in kept) and [(p.get("layout") or {}).get("meta") for p in plots] == [None, None, "computed"]
           and [(p.get("layout", {}).get("title") or {}).get("text") for p in plots] == [line, boxes, target] and plots[2]["data"][0]["y"] == [4.0, 4.2, 4.41, 4.63, 4.86, 5.11]
           and [t.get("name") for t in plots[0]["data"]] == ["regime C", "regime A"] and served == [200, {"plot": plots[2]}] and absent == 404

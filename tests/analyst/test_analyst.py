@@ -2738,13 +2738,13 @@ check("the figures step, NONE where figures were agreed (0309): it is asked agai
       and not _carries(None, "t"), (_fsteps(_fc), _fc.report[-200:], _fsteps(_fd)))
 check("the figures step and the draft (0379): the step is given nothing of a draft. Where the brief's figures were drafted before the run, its prompt is that of a run without drafts - the agreed "
       "figures in words, then the report; neither the cell that drew the drafts nor a word of them - and its instructions name no draft: given the cell, the figures of the analysis repeated their "
-      "drafts, look and all. Nothing in the engine gathers a run's drafts for the step any more. The run still keeps the cells that drew, each with the figures it drew: the next draft starts from "
-      "the last",
+      "drafts, look and all. Nothing in the engine gathers a run's drafts for the step any more. The run still keeps the cells that drew - their code, and no list of the figures each drew (0384: nothing "
+      "read it any more): the next draft starts from the last",
       _fr_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _agreed_block + "\n\nTHE REPORT, AS WRITTEN:\n") and len(_fr_seen["figures"]) == 1
       and not any(x in _fr_seen["figures"][0] for x in ("DRAFT", "made-up", _DRAFT_CELL)) and "draft" not in _FSYS.lower()
       and not hasattr(sys.modules["analyst.session"], "FIGURES_DRAFT") and not hasattr(drafts, "agreed")
       and "- [fig 2] After against before\n- [fig 2] The rise in percent" in _fr.report
-      and _fr.drafts == [{"code": _DRAFT_CELL, "keys": _fr.framing["versions"][0]["keys"]}] and _fr.status == "answered" and _fr.framing["turns"][-1]["who"] == "draft"
+      and _fr.drafts == [{"code": _DRAFT_CELL}] and _fr.status == "answered" and _fr.framing["turns"][-1]["who"] == "draft"
       and len(_fa.drafts) == 0, (_fr_seen["figures"][0][:900], _fr.drafts))
 
 # ---- 0310 (docs/ARCHITECT_DESIGN.md §2.20): the draft of the figures - a model writes one cell, the host runs it where no data is, and what it drew is kept, a plot to a figure
@@ -2851,14 +2851,14 @@ _rb, _mb, _sb, _nb = _draft_run(["I would rather not.", _blk("c2")], [(_both, ""
 _rc, _mc, _sc, _nc = _draft_run([_blk("c1"), _blk("c2")], [([], _boom), (_both, None)])
 check("draft.draw (0310): one round is one call where the cell runs and draws every figure - the draft's instructions, the question of the brief in use (whatever the run was first asked) and "
       "the figures, the cell before and the saved analysis' "
-      "code where there are any, at a low effort; each figure with its plot and what its numbers are, and the cell with the figures it drew. A reply without a cell, and a cell that fails, "
+      "code where there are any, at a low effort; each figure with its plot and what its numbers are, and the cell that drew - its code and nothing else (0384). A reply without a cell, and a cell that fails, "
       "are asked for once more with what went wrong - the cell and its error shown - and the second reply's cell is the round's; what the calls cost is added up",
-      _ma == {"drawn": {_k1: {"plot": _both[0]["data"], "basis": "computed"}, _k2: {"plot": _both[1]["data"], "basis": "made up"}}, "cells": [{"code": "c1", "keys": [_k1, _k2]}], "failed": "", "calls": 1, "cost": 0.002}
+      _ma == {"drawn": {_k1: {"plot": _both[0]["data"], "basis": "computed"}, _k2: {"plot": _both[1]["data"], "basis": "made up"}}, "cells": [{"code": "c1"}], "failed": "", "calls": 1, "cost": 0.002}
       and _sa == [(drafts.SYSTEM, drafts.prompt(_dq, [_df1, _df2], "the cell before", "--- cell 1 ---"), {"effort": ("low",)})] and _na == ["c1"] and drafts.EFFORT == ("low",)
       and len(_sb) == 2 and _sb[1][1] == _sb[0][1] + _again("the reply held no python block") and _sb[0][1] == drafts.prompt(_dq, [_df1, _df2]) and _nb == ["c2"]
-      and (_mb["cells"], _mb["failed"], _mb["calls"], _mb["cost"]) == ([{"code": "c2", "keys": [_k1, _k2]}], "", 2, 0.003)
+      and (_mb["cells"], _mb["failed"], _mb["calls"], _mb["cost"]) == ([{"code": "c2"}], "", 2, 0.003)
       and _sc[1][1] == _sc[0][1] + _again("the cell failed: ZeroDivisionError: division by zero", "\n```python\nc1\n```\nERROR:\n" + tools.condense_error(_boom, code="c1"))
-      and _nc == ["c1", "c2"] and _mc["cells"] == [{"code": "c2", "keys": [_k1, _k2]}] and _mc["calls"] == 2 and drafts.ATTEMPTS == 2 and _ra.framing == drafts.keyed(_dv) and len(_ra.drafts) == 2,
+      and _nc == ["c1", "c2"] and _mc["cells"] == [{"code": "c2"}] and _mc["calls"] == 2 and drafts.ATTEMPTS == 2 and _ra.framing == drafts.keyed(_dv) and len(_ra.drafts) == 2,
       (_ma["cells"], _sb[1][1][-200:], _sc[1][1][-300:]))
 _rd, _md, _sd, _nd = _draft_run([_blk("c1"), _blk("c2")], [([_plot("After against before")], ""), ([], "Traceback (most recent call last):\nValueError: bad")])
 _re2, _me, _se, _ne = _draft_run([_blk("c1"), _blk("c2")], [([_plot("After against before")], ""), ([_plot("The rise in percent", "computed")], "")])
@@ -2874,18 +2874,18 @@ check("draft.draw, what goes wrong (0310): a cell that leaves a figure out is as
       "reached the sandbox. A reply the model declined is not asked for again; one cut off before its cell is said as such; a figure too large to keep is said, with what to do about it. "
       "What a cell drew before it failed counts: the figure it drew keeps that plot where the second cell fails too, and a cell that drew every figure before it failed is not asked for "
       "again - nor is one that drew every figure and one more that is too large",
-      _sd[1][1] == _sd[0][1] + _again('the cell drew no figure under "The rise in percent"', "\n```python\nc1\n```") and list(_md["drawn"]) == [_k1] and _md["cells"] == [{"code": "c1", "keys": [_k1]}]
+      _sd[1][1] == _sd[0][1] + _again('the cell drew no figure under "The rise in percent"', "\n```python\nc1\n```") and list(_md["drawn"]) == [_k1] and _md["cells"] == [{"code": "c1"}]
       and (_md["failed"], _md["calls"]) == ("the cell failed: ValueError: bad", 2)
-      and list(_me["drawn"]) == [_k1, _k2] and _me["cells"] == [{"code": "c1", "keys": [_k1]}, {"code": "c2", "keys": [_k2]}] and _me["failed"] == "" and _me["drawn"][_k2]["basis"] == "computed"
+      and list(_me["drawn"]) == [_k1, _k2] and _me["cells"] == [{"code": "c1"}, {"code": "c2"}] and _me["failed"] == "" and _me["drawn"][_k2]["basis"] == "computed"
       and _nf == [] and _mf == {"drawn": {}, "cells": [], "failed": "the cell was not run: " + _file("read_csv"), "calls": 2, "cost": 0.004}
       and _sf2[1][1] == _sf2[0][1] + _again(f"the cell was not run: it imports os: {_only}", "\n```python\nimport os\n```")
       and (_mg["failed"], _mg["calls"], _mg["cost"], _ng) == ("the model declined to reply (safety)", 1, 0.001, [])
       and _sh[1][1] == _sh[0][1] + _again("the reply was cut off at the token limit before a cell arrived") and (_mh["failed"], _mh["calls"]) == ("the reply held no python block", 2)
       and _si[1][1] == _si[0][1] + _again("a figure the cell drew is too large to keep: it takes fewer points", "\n```python\nc1\n```") and list(_mi["drawn"]) == [_k1]
-      and _mi["failed"] == "a figure the cell drew is too large to keep: it takes fewer points" and _mi["cells"] == [{"code": "c2", "keys": [_k1]}]
+      and _mi["failed"] == "a figure the cell drew is too large to keep: it takes fewer points" and _mi["cells"] == [{"code": "c2"}]
       and _sj[1][1] == _sj[0][1] + _again("the cell failed: ZeroDivisionError: division by zero", "\n```python\nc1\n```\nERROR:\n" + tools.condense_error(_boom, code="c1"))
-      and _mj == {"drawn": {_k1: {"plot": _plot("After against before")["data"], "basis": "made up"}}, "cells": [{"code": "c1", "keys": [_k1]}], "failed": "the cell failed: ValueError: bad", "calls": 2, "cost": 0.004}
-      and (_nk, len(_sk), _mk["failed"], _mk["calls"], list(_mk["drawn"]), _mk["cells"]) == (["c1"], 1, "", 1, [_k1, _k2], [{"code": "c1", "keys": [_k1, _k2]}])
+      and _mj == {"drawn": {_k1: {"plot": _plot("After against before")["data"], "basis": "made up"}}, "cells": [{"code": "c1"}], "failed": "the cell failed: ValueError: bad", "calls": 2, "cost": 0.004}
+      and (_nk, len(_sk), _mk["failed"], _mk["calls"], list(_mk["drawn"]), _mk["cells"]) == (["c1"], 1, "", 1, [_k1, _k2], [{"code": "c1"}])
       and (_nl, _ml["failed"], _ml["calls"], list(_ml["drawn"])) == (["c1"], "", 1, [_k1, _k2]),
       (_md, _me["cells"], _mf, _mg, _mh, _mi["cells"], _mj, _mk["cells"]))
 _figs = drafts.due(_rd.framing)
@@ -2898,15 +2898,15 @@ _t2 = _rd.framing["turns"][-1]
 drafts.settle(_ra, drafts.due(_ra.framing), _ma, 3)
 check("draft.settle and draft.line (0310): a round taken into its run - the framing says of each figure what its draft is: its basis, or why there is none and how often it was tried; the round is "
       "the conversation's last turn, with the figures drawn, the ones without a draft and why, the version, the seconds, the cost and the number of its last call; the cells that drew stand on "
-      "the run's record, after the ones before. A figure without a draft is due once more, and after a second round that came to nothing - a round that could not be made at all counts - no "
+      "the run's record, after the ones before - which stay as they were kept, a cell from before 0384 with the figures it named. A figure without a draft is due once more, and after a second round that came to nothing - a round that could not be made at all counts - no "
       "longer. The Pathfinder reads a round as one line of CONVERSATION: what was drawn, on what numbers, and what was not, with why",
-      _rd.framing["drafts"] == {_k1: {"basis": "made up"}, _k2: {"failed": "the sandbox did not answer", "tries": 2}} and _rd.framing["draft_calls"] == 2 and _rd.drafts == [{"code": "c1", "keys": [_k1]}]
+      _rd.framing["drafts"] == {_k1: {"basis": "made up"}, _k2: {"failed": "the sandbox did not answer", "tries": 2}} and _rd.framing["draft_calls"] == 2 and _rd.drafts == [{"code": "c1"}]
       and _t1 == {"who": "draft", "drawn": [{"title": "After against before", "basis": "made up"}], "missing": ["The rise in percent"], "failed": "the cell failed: ValueError: bad", "v": 2, "secs": 7.3,
                   "cost": 0.004, "call": 2}
       and _due1 == [(_k2, _df2)] and _t2 == {"who": "draft", "drawn": [], "missing": ["The rise in percent"], "failed": "the sandbox did not answer", "v": 2, "secs": 20.0, "cost": 0.0}
       and drafts.due(_rd.framing) == [] and [t["who"] for t in _rd.framing["turns"]] == ["draft", "draft"] and json.loads(_was)["versions"] == _rd.framing["versions"]
       and [(x["k"], x["turns"]) for x in _rd.framing.get("steps", [])] == [(1, 0), (2, 2)] and _rd.framing.get("step") == 2      # each round is counted into the step in use (0316)
-      and _ra.framing["drafts"] == {_k1: {"basis": "computed"}, _k2: {"basis": "made up"}} and [d["code"] for d in _ra.drafts] == ["an old cell", "the cell before", "c1"]
+      and _ra.framing["drafts"] == {_k1: {"basis": "computed"}, _k2: {"basis": "made up"}} and _ra.drafts == [{"code": "an old cell", "keys": ["k"]}, {"code": "the cell before", "keys": ["k"]}, {"code": "c1"}]
       and _ra.framing["turns"][-1] == {"who": "draft", "drawn": [{"title": "After against before", "basis": "computed"}, {"title": "The rise in percent", "basis": "made up"}], "v": 2, "secs": 3, "cost": 0.002, "call": 1}
       and drafts.line(_t1) == 'Draft of the figures: drawn - "After against before" (on made-up numbers); not drawn - "The rise in percent": the cell failed: ValueError: bad'
       and drafts.line(_ra.framing["turns"][-1]) == 'Draft of the figures: drawn - "After against before" (computed), "The rise in percent" (on made-up numbers)'
@@ -4315,7 +4315,7 @@ from analyst import draft as _draft_mod
 _fig = {"title": "B against A", "kind": "bar", "x": "regime", "y": "yield"}
 _nbr = Notebook("tbr"); _src = _nbr.new_run("q"); _src.brief = {"question": "q", "expects": "B above A", "figures": [_fig]}; _src.budget = _asdict(_BUDGET); _src.mode = "Quick"
 _src.framing = {"versions": [{"n": 1, "by": "person", "changed": [], "brief": dict(_src.brief)}], "drafts": {_draft_mod.key("q", _fig): {"basis": _draft_mod.COMPUTED}}}
-_src.drafts = [{"code": "c1", "keys": [_draft_mod.key("q", _fig)]}]
+_src.drafts = [{"code": "c1"}]
 _src.data = {"df_id": "f1", "name": "trial.csv", "aux": []}
 _src.turns = [Turn(kind="cell", cell_no=1, code="x = 1", carry={"turn": 1}), Turn(kind="review", text="after turn 1"), Turn(kind="cell", cell_no=2, code="y = 2", carry={"turn": 2}), Turn(kind="report", text="r")]
 _br = _nbr.branch(_src.id, 2, "hint")

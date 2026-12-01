@@ -2773,14 +2773,14 @@ try:
     _routes = _re_r.findall(r"@architect_bp\.route\('([^']+)'[^\n]*\)\n(@requires_auth\n)?", _routes_src)      # this suite's sign-in is a stand-in: that each route asks for one is read off the source
     check("the draft's cell through the host (0310): one model call on the figures' seat, at a low effort, logged as the draft's under the brief's chain; its prompt is the question as it stands and "
           "the figures in words. The cell ran where no data is - the frame of the analysis was not there for it - and each plot is a file of its own beside the thread's record, which holds the "
-          "cell and the keys of the figures it drew, and no plot. /architect/draft gives a figure's plot by its key, as Plotly takes it; a key that has none is not found. Every route of the "
+          "cell's code, and no plot. /architect/draft gives a figure's plot by its key, as Plotly takes it; a key that has none is not found. Every route of the "
           "Pathfinder's asks for the sign-in, the draft's among them",
           [(a, k.get("label"), k.get("reasoning_effort"), str(c)) for a, k, c, _ in state["draft_seen"]] == [(BAMBOO._figures_seat(), "Draft", ("low",), str(_cf))]
           and len(_routes) == 8 and all(asks for _, asks in _routes) and {"/architect/draft/<thread_id>/<run_id>/<key>", "/architect/ready"} <= {r for r, _ in _routes}
           and state["draft_seen"][0][3] == _draft.prompt("Chart the hours of each arm.", _bf["figures"]) and _logged(_cf)[_nlog:] == ["Pathfinder", "Draft"]
           and all(os.path.isfile(_plotf(k)) for k in _kf) and json.load(open(_plotf(_kf[0])))["data"][0]["y"] == [-1, -1] and len(BAMBOO.df) == 200
           and sorted(os.listdir(os.path.dirname(_plotf(_kf[0])))) == sorted(f"{k}.json" for k in _kf)
-          and _filef["drafts"] == [{"code": _cell_f, "keys": _kf}] and '"y": [-1, -1]' not in _thread_text and _filef["framing"]["drafts"] == _ff["drafts"]
+          and _filef["drafts"] == [{"code": _cell_f}] and '"y": [-1, -1]' not in _thread_text and _filef["framing"]["drafts"] == _ff["drafts"]
           and _got2.status_code == 200 and (_got2.get_json()["plot"]["layout"]["title"]["text"], _got2.get_json()["plot"]["layout"]["meta"]) == ("The rule given", "computed")
           and _got2.get_json()["plot"]["data"][0]["y"] == [0, 1, 4] and _got2.mimetype == "application/json"
           and _wac.get(f"/architect/draft/{_tf}/{_cf}/000000000000").status_code == 404 and "error" in _wac.get(f"/architect/draft/{_tf}/9999/{_kf[1]}").get_json()
@@ -3029,7 +3029,7 @@ try:
           and _dprompts[0].startswith("QUESTION:\nChart the hours of each arm, in all.\n\nTHE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):\n"
                                       + _lines2 + "\nTHE REPORT, AS WRITTEN:\n")
           and not any(x in u for x in ("Hours by month", "The rule given", "DRAFT", "made-up", _cell_f) for u in (_aprompt, _dprompts[0]))
-          and _frun.status == "answered" and [f["title"] for f in _frun.brief["figures"]] == ["Hours of each arm"] and [d["keys"] for d in _frun.drafts] == [_kf, _kh]
+          and _frun.status == "answered" and [f["title"] for f in _frun.brief["figures"]] == ["Hours of each arm"] and [list(d) for d in _frun.drafts] == [["code"], ["code"]]
           and _frun.framing["drafts"] == _fh2["drafts"]
           and "## Figures\n\n- [fig 2] the hours of each arm" in _frun.report and "not drawn" not in _frun.report, (_aprompt[:700], [u[:900] for u in _dprompts], _frun.report[-300:]))
     if _pp_was is None: os.environ.pop("PYTHONPATH", None)

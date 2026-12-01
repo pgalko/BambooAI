@@ -316,8 +316,8 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-01: after 2.9.5, not yet released (patches 0370-0383, of which 0378 takes 0376 and 0377 back
-  and 0383 is the clean-up of 0379-0381; executor image v79 stands).** Dictation: the
+- **Status 2026-12-01: after 2.9.5, not yet released (patches 0370-0384, of which 0378 takes 0376 and 0377 back
+  and 0383 and 0384 are the clean-up of 0379-0381; executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
   Dictation seat's speech model - OpenAI's GPT Transcribe on OpenRouter as shipped, and where a configuration has no
   such seat - and put into the box as spoken, after anything typed; nothing is sent until the person sends it. A take
