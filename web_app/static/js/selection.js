@@ -14,6 +14,9 @@
 // A thread's synthesis has the bar too (0387): in its document Ask opens a line under the paragraph, where the
 // question is typed and its answer will stand (synthesis.js) - the query box is not in view there.
 //
+// Edit is on the bar where the text selected can be changed by hand (0389): in the synthesis's document, where it
+// opens the text the selection stands in.
+//
 // window.SelectionUI = { initialize, send, unquote, plot }
 
 (function () {
@@ -22,8 +25,9 @@
     const ICON = {
         ask: '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
         copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+        edit: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
     };
-    const WORDS = { ask: 'Ask', copy: 'Copy', copied: 'Copied' };
+    const WORDS = { ask: 'Ask', copy: 'Copy', copied: 'Copied', edit: 'Edit' };
     const GAP = 8;                              // from the bar to the selection, and to the window's edge
     const COPIED_MS = 900;                      // how long Copy says it has copied before the bar goes
 
@@ -38,10 +42,12 @@
     // Where text can be selected for the bar, and what Ask does there. The content pane: the passage goes onto the query
     // box and is explained where it stands (explain.js). The document of a thread's synthesis, while it is on screen:
     // the question is typed under the passage's paragraph (synthesis.js). Each: its element, a selection's place in it -
-    // nothing where it cannot be asked about - and Ask on a place
+    // nothing where it cannot be asked about - and Ask on a place; and, where its text can be changed by hand (0389),
+    // the text a selection stands in - nothing where it cannot be changed - and Edit on it
     function hosts() {
-        const doc = window.SynthesisUI ? window.SynthesisUI.asks : null, text = doc ? doc.root() : null;
-        return [{ root: byId('contentOutput'), place: range => window.ExplainUI.place(range), ask: quote }].concat(text ? [{ root: text, place: doc.place, ask: doc.start }] : []);
+        const doc = window.SynthesisUI || null, text = doc ? doc.asks.root() : null;
+        return [{ root: byId('contentOutput'), place: range => window.ExplainUI.place(range), ask: quote }]
+            .concat(text ? [{ root: text, place: doc.asks.place, ask: doc.asks.start, part: doc.edits.part, edit: doc.edits.start }] : []);
     }
     const hostOf = node => hosts().find(h => h.root.contains(node)) || null;
 
@@ -60,13 +66,14 @@
     // The bar outside the end of the selection the pointer left it at - over its first line or under its last, not on
     // the selection. Where the window has no room there, at the other end; and where it has none at either - a
     // selection taller than the window - at the window's edge on the pointer's side. With Ask only where the selection
-    // can be asked about, where it lies (`from`)
+    // can be asked about, and Edit only where its text can be changed, where it lies (`from`)
     function show(range, x, y, from) {
         const box = range.getBoundingClientRect(), line = [...range.getClientRects()].find(r => r.height) || box;
         clearTimeout(later);
         host = from;
         bar.querySelector('.copy span').textContent = WORDS.copy;
         bar.classList.toggle('copies', !host.place(range));
+        bar.classList.toggle('edits', !!(host.part && host.part(range)));
         bar.classList.add('on');
         const w = bar.offsetWidth, h = bar.offsetHeight, low = window.innerHeight - h - GAP;
         const over = box.top - h - GAP, under = box.bottom + GAP, [near, far] = y <= line.bottom ? [over, under] : [under, over];
@@ -121,14 +128,18 @@
         bar = document.createElement('div');
         bar.className = 'selection-bar';
         bar.innerHTML = '<button type="button" class="ask">' + ICON.ask + WORDS.ask + '</button><span class="sep"></span>' +
-            '<button type="button" class="copy">' + ICON.copy + '<span>' + WORDS.copy + '</span></button>';
+            '<button type="button" class="copy">' + ICON.copy + '<span>' + WORDS.copy + '</span></button><span class="sep"></span>' +
+            '<button type="button" class="edit">' + ICON.edit + WORDS.edit + '</button>';
         document.body.appendChild(bar);
         bar.addEventListener('mousedown', e => e.preventDefault());      // a press on the bar is not a click elsewhere: the selection stays
-        bar.querySelector('.ask').addEventListener('click', () => {
-            const at = selected() && host ? host.place(window.getSelection().getRangeAt(0)) : null;
+        // Ask, Edit: on the selection as it stands now, where it still can be asked about, or changed
+        const act = (find, go) => () => {
+            const at = selected() && host && host[find] ? host[find](window.getSelection().getRangeAt(0)) : null;
             hide();
-            if (at) host.ask(at);
-        });
+            if (at) host[go](at);
+        };
+        bar.querySelector('.ask').addEventListener('click', act('place', 'ask'));
+        bar.querySelector('.edit').addEventListener('click', act('part', 'edit'));
         bar.querySelector('.copy').addEventListener('click', copy);
         // a press anywhere but on the bar takes the bar away; one with the main button that begins where text can be
         // selected may end as a selection there (the other buttons are the browser's: its own menu, its scrolling)

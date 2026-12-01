@@ -140,6 +140,7 @@ function makeSelection(doc) {
     const at = (node, off) => [texts().indexOf(node), off], order = (p, q) => p[0] - q[0] || p[1] - q[1];
     const up = n => { const out = []; for (; n; n = n.parent) out.push(n); return out; };
     return {
+      get startContainer() { return a; },
       get commonAncestorContainer() { return a === z ? a : up(z).find(n => up(a).includes(n)); },
       comparePoint: (node, off) => (order(at(node, off), at(a, ao)) < 0 ? -1 : order(at(node, off), at(z, zo)) > 0 ? 1 : 0),
       intersectsNode: node => (node.nodeType === 3 ? [node] : texts(node)).some(t => order(at(t, t.data.length), at(a, ao)) > 0 && order(at(t, 0), at(z, zo)) < 0),

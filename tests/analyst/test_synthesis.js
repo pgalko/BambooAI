@@ -4,13 +4,16 @@
 // comes back, the marks and the outline as the person changes them, the box for the person's instructions for the
 // document, the writing's progress, the replacement asked
 // before, the chains cited, the box's light on the map, the plots as pictures and full size, the document asked about -
-// the line under a paragraph, the note, the marks -. Then the page's hooks,
+// the line under a paragraph, the note, the marks -, and its texts changed by hand - the box, Save and Cancel, what is
+// sent and what comes back (0389). Then the page's hooks,
 // read from the source. The real thing, in
 // a real browser on the real page, is in tests/e2e/test_stack.py. An invented field trial.
 // Run: node tests/analyst/test_synthesis.js
 'use strict';
 const fs = require('fs'), path = require('path');
-const { makeDocument, fragment, makeSelection } = require(path.join(__dirname, 'minidom.js'));
+const { makeDocument, fragment, makeSelection, Element } = require(path.join(__dirname, 'minidom.js'));
+// a field's cursor, as the module sets it (0389): the mini DOM's elements have none, and here alone they are given one - another module asks a field whether it has one
+Element.prototype.setSelectionRange = function (from, to) { this.selectionStart = from; this.selectionEnd = to; };
 const web = path.join(__dirname, '..', '..', 'web_app');
 const js = f => fs.readFileSync(path.join(web, 'static', 'js', f), 'utf8');
 const engine = fs.readFileSync(path.join(web, '..', 'analyst', 'synthesis.py'), 'utf8');
@@ -318,7 +321,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     S.asks.root() === article() && !!article() && same(at1, { passage: P1, at: 0, quote: P1, tab: 'synthesis', view: '' }), at1);
   calls.length = 0;
   S.asks.start(at1);
-  const opened1 = { marks: passageMarks(), form: askLine().tag, after: askLine().previousElementSibling.tag, focus: doc.activeElement === askBox(), hint: askBox().getAttribute('placeholder'),
+  const opened1 = { marks: passageMarks(), form: askLine().tag, after: askLine().previousElementSibling.tag, block: askLine().previousElementSibling.className + ':' + askLine().previousElementSibling.firstElementChild.tag, focus: doc.activeElement === askBox(), hint: askBox().getAttribute('placeholder'),
                     most: askBox().getAttribute('maxlength'), named: askBox().getAttribute('aria-label'), button: askLine().querySelector('button').getAttribute('type') + ':' + askLine().querySelector('button').getAttribute('title'),
                     notes: notesIn().length, calls: calls.length };
   modalEl.dispatch('submit', askLine()); await tick();
@@ -330,10 +333,10 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const leftEmpty = [!!askLine(), modalEl.style.display];
   S.asks.start(at1); type('Why does B lead?'); modalEl.dispatch('focusout', askBox());
   const leftTyped = [!!askLine(), S.state.line.question];
-  check('Ask on a selection opens a line under the passage\'s paragraph - option A of the product owner\'s mockups: the question is typed where its answer will stand. The passage is '
+  check('Ask on a selection opens a line under the passage\'s paragraph - under the box that holds it, since a text is drawn block by block (0389) - option A of the product owner\'s mockups: the question is typed where its answer will stand. The passage is '
     + 'marked, the line is a form with its field and its button, the cursor in the field, which says what it is for; nothing is asked yet, and with nothing typed nothing is sent. '
     + 'Escape takes the line away and leaves the dialog; so does leaving the field with nothing typed - a question typed stays, as typed',
-    same(opened1, { marks: ['0:' + P1], form: 'form', after: 'p', focus: true, hint: 'Ask about the words you selected', most: '4000', named: 'Ask about the words you selected', button: 'submit:Ask', notes: 0, calls: 0 }) && emptySent === 0
+    same(opened1, { marks: ['0:' + P1], form: 'form', after: 'div', block: 'sy-block:p', focus: true, hint: 'Ask about the words you selected', most: '4000', named: 'Ask about the words you selected', button: 'submit:Ask', notes: 0, calls: 0 }) && emptySent === 0
     && same(escaped, [false, 0, 'flex', null]) && same(leftEmpty, [false, 'flex']) && same(leftTyped, [true, 'Why does B lead?']), [opened1, emptySent, escaped, leftEmpty, leftTyped]);
   // the question sent: the answer is shown as it is written - the reader here stops after each line of the stream until the suite lets it go on
   let answerNow; answers['/synthesis/ask'] = () => new Promise(r => { answerNow = lines => r({ lines }); });
@@ -358,12 +361,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     + 'answer is being written -, Change is held, and no other passage can be asked about. The answer shows as it is written',
     kept1 && same(meantime.call, ['/synthesis/ask', { thread_id: 't1', chains: [{ n: 1, id: '101', plots: 2 }, { n: 2, id: '102', plots: 1 }, { n: 3, id: '103', plots: 0 }, { n: 4, id: '104', plots: 1 }],
                                                     passage: P1, at: 0, quote: P1, question: 'Why does B lead?' }])
-    && meantime.line === false && same(meantime.note, [[['Why does B lead?', true, true, '']]]) && meantime.under === 'p' && same(meantime.marks, ['0:' + P1]) && meantime.holds === true
+    && meantime.line === false && same(meantime.note, [[['Why does B lead?', true, true, '']]]) && meantime.under === 'div' && same(meantime.marks, ['0:' + P1]) && meantime.holds === true
     && meantime.said === 'An answer is being written. Wait for it.' && meantime.change === true && meantime.place === null && meantime.busy === 'ask'
     && same(live1, [[['Why does B lead?', true, true, 'It']]]) && same(live2, [[['Why does B lead?', true, true, 'It leads on every soil.']]]), [meantime, live1, live2]);
   check('... answered: what the server keeps is what the document is drawn with - the passage stays marked, and its note stands under the paragraph with the question and the answer; the '
     + 'exchange is the synthesis\'s, on the page\'s copy of its record too; nothing is held any more',
-    same(answered, { note: [[['Why does B lead?', true, false, 'It leads on every soil.']]], under: 'p', marks: ['0:' + P1], record: [X1], page: [X1], holds: false, change: false, line: false }), answered);
+    same(answered, { note: [[['Why does B lead?', true, false, 'It leads on every soil.']]], under: 'div', marks: ['0:' + P1], record: [X1], page: [X1], holds: false, change: false, line: false }), answered);
   sel.clear();
   click($('#synthesisModal .sy-doc .xp-mark')); await wait();
   const shutNote = notesIn().length;
@@ -489,7 +492,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('a synthesis written: Change goes back to Pick with the marks, and on to the outline as it was, with no call; Write again first says it replaces the one written - and, where the '
     + 'document was asked about, what was asked with it (0387) -, and Keep it writes nothing',
     same(back, ['pick', 4]) && /^This replaces the synthesis written on .+, and what was asked about it\. Replace Keep it$/.test(asked[0]) && asked[1] === true && asked[2] === 0 && !$('#synthesisModal .sy-confirm') && calls.length === 0
-    && S.WORDS.replace('3 Dec 2026', false) === 'This replaces the synthesis written on 3 Dec 2026.', [back, asked]);
+    && S.WORDS.replace('3 Dec 2026', false, false) === 'This replaces the synthesis written on 3 Dec 2026.', [back, asked]);
   wish().value = 'Keep it short.'; $('#synthesisModal').dispatch('input', wish());
   click($('#synthesisModal [data-act="outline-again"]')); await tick();
   const replanned = [calls.map(c => [c[0], c[1].again, c[1].instructions]), wish().textContent];
@@ -528,6 +531,196 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     + 'its mark at the document\'s foot, and its note opens there. The PDF, drawn of its own, has no mark and no note',
     same(rootShut, [null, '']) && same(again387, [['0:' + P1, '1:' + P3], 0, false, 'doc']) && same([leftOpen, openedShut], [1, 0]) && same(lost, [['1:' + P3, '0:' + P1 + ' (lost)'], true]) && same(lostNote, [[2], 'xp-lost'])
     && !/xp-/.test(S.build.article(whole, true)) && same(passageMarks(), ['0:' + P1, '1:' + P3]), [rootShut, again387, lost, lostNote]);
+
+  // ---- the document's texts changed by hand (0389): the bar's Edit opens the text a selection stands in, where it stands; Save keeps it with the synthesis
+  const editBox = () => $('#synthesisModal .sy-doc .xp-edit'), editText = () => editBox() && editBox().querySelector('textarea');
+  const editButtons = () => editBox().querySelectorAll('button').map(b => [text(b), b.getAttribute('type'), b.hasAttribute('disabled') || b.disabled === true]);
+  const saveButton = () => editBox().querySelector('button[type="submit"]');
+  const retype = words => { editText().value = words; modalEl.dispatch('input', editText()); };
+  const saveEdit = async () => { modalEl.dispatch('submit', editBox()); await tick(); };
+  const blockAt = (part, sec, block) => article().querySelectorAll('[data-part="' + part + '"]').find(e => e.getAttribute('data-sec') === sec && e.getAttribute('data-block') === block);
+  const partOf = (root, words) => S.edits.part(sel.pick(root, words));
+  const reopen = async () => { click($('#synthesisModal [data-act="close"]')); S.head(CHAINS).open(); await tick(); };
+  const A = 'B leads by +0.57 t/ha [chain 1] (Figure 1), not 0.61.', B = 'It holds on every soil [chain 4].', OPENING = whole.opening;
+  // a section of two blocks, with more blank lines between them than one; two points; and a passage asked about where its words stood a second time - the document has them once
+  S.records.t1.record.document = Object.assign({}, whole, { sections: [Object.assign({}, whole.sections[0], { text: A + '\n\n\n' + B + '\n' }), whole.sections[1]], limitations: ['Six seasons only [chain 1].', 'One site.'] });
+  S.records.t1.record.asked = [X1, X2, X3, Object.assign(X('A third sentence', 'A third sentence', 'Which?', 'The third.'), { at: 1 })];
+  await reopen();
+  const drawn388 = article().querySelectorAll('[data-part]').map(e => [e.tag + (e.className ? '.' + e.className : ''), e.getAttribute('data-part'), e.getAttribute('data-sec'), e.getAttribute('data-block')]);
+  const places = [partOf(article().querySelector('h1'), 'ahead of A'), partOf(article(), 'gives more'), partOf(article().querySelectorAll('h2')[2], 'is level'), partOf(article(), 'B leads by'),
+                  partOf(blockAt('section', '0', '1'), 'every soil'), partOf(article(), 'One site')];
+  const noPlace = [partOf(article().querySelector('.sy-numbers'), 'within soil'), partOf(article().querySelector('figcaption'), 'Yield by'), partOf(article().querySelector('.sy-by'), 'Synthesis of'),
+                   partOf(article().querySelector('#sy-limits'), 'Limitations'), partOf(article().querySelector('.xp-lost'), 'A third')];
+  const twoBlocks = partOf(article(), '0.61.\nIt holds');
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="1"]')); await wait();
+  const inNote = [notesIn()[0].parent.getAttribute('data-part'), partOf(notesIn()[0], 'ran six')];
+  check('the document\'s texts as Edit finds them (0389): the title, each section\'s heading, each block of the opening and of a section\'s text - what stands between blank lines, in a box of '
+    + 'its own -, each point of the limitations. A selection in one has a place: which text, of which section, which block, and the words selected - one that runs from a block into the '
+    + 'next, the block it starts in. None in the numbers\' table, under a '
+    + 'figure, in the line under the title, in a heading every synthesis has, in the line of a passage the document lost - nor in what was asked, though its note stands in the item of '
+    + 'its passage',
+    same(drawn388, [['h1', 'title', null, null], ['div.sy-block', 'opening', null, '0'], ['h2', 'heading', '0', null], ['div.sy-block', 'section', '0', '0'], ['div.sy-block', 'section', '0', '1'],
+                    ['h2', 'heading', '1', null], ['div.sy-block', 'section', '1', '0'], ['li', 'limitations', null, '0'], ['li', 'limitations', null, '1']])
+    && !article().querySelector('[hidden]') && !article().querySelector('.xp-edit')
+    && same(places, [{ part: 'title', sec: null, block: null, quote: 'ahead of A' }, { part: 'opening', sec: null, block: 0, quote: 'gives more' }, { part: 'heading', sec: 1, block: null, quote: 'is level' },
+                     { part: 'section', sec: 0, block: 0, quote: 'B leads by' }, { part: 'section', sec: 0, block: 1, quote: 'every soil' }, { part: 'limitations', sec: null, block: 1, quote: 'One site' }])
+    && same(twoBlocks, { part: 'section', sec: 0, block: 0, quote: '0.61.\nIt holds' }) && same(noPlace, [null, null, null, null, null]) && same(inNote, ['limitations', null]),
+    [drawn388, places, twoBlocks, noPlace, inNote]);
+  // Edit: the box in the text's place
+  const openingBlock = () => blockAt('opening', null, '0'), asDrawn = text(openingBlock());
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="0"]')); await wait();
+  S.asks.start(S.asks.place(sel.pick(article(), 'C is level')));
+  const before388 = [notesIn().length, !!askLine()];
+  calls.length = 0;
+  S.edits.start(partOf(article(), 'gives more'));
+  const box388 = { form: editBox().tag + '.' + editBox().className, after: [editBox().previousElementSibling === openingBlock(), openingBlock().hasAttribute('hidden')], holds: editText().textContent,
+                   most: editText().getAttribute('maxlength'), buttons: editButtons(), hint: text(editBox().querySelector('.hint')), focus: doc.activeElement === editText(),
+                   selected: [editText().selectionStart, editText().selectionEnd], line: !!askLine(), notes: notesIn().length, marks: passageMarks(), inBox: editText().children.length, calls: calls.length };
+  const meanwhile388 = [S.asks.place(sel.pick(article().querySelector('h1'), 'ahead of A')), partOf(article().querySelector('h1'), 'ahead of A')];
+  S.asks.start({ passage: 'ahead of A', at: 0, quote: 'ahead of A', tab: 'synthesis', view: '' });
+  check('Edit on a selection opens the text where it stands, as the product owner\'s mockup drew it: the block is hidden - its words stay in the document, so a passage asked about there '
+    + 'keeps its mark - and its box follows it: a form with the text as it was written, plain, a chain cited as [chain 1]; as long as the engine keeps a text at most; Save and Cancel '
+    + 'under it, and a word that the citation stays a link. The cursor is in the box, and the words selected are selected there, so typing replaces them. The open note and a question being '
+    + 'typed go; nothing is asked of the server. What the box holds is no part of the document\'s text: no passage is marked in it. Meanwhile no passage is asked about and no other text opened',
+    same(before388, [1, true])
+    && same(box388, { form: 'form.xp-edit opening', after: [true, true], holds: OPENING, most: '12000', buttons: [['Save', 'submit', false], ['Cancel', 'button', false]], hint: '[chain 1] stays a link to chain 1',
+                      focus: true, selected: [2, 12], line: false, notes: 0, marks: ['0:' + P1, '1:' + P3, '2:A third sentence (lost)'], inBox: 1, calls: 0 })
+    && same(meanwhile388, [null, null]) && !askLine() && S.state.line === null, [before388, box388, meanwhile388]);
+  // what is typed; a drawing of the dialog; a text emptied; Escape, Cancel, nothing changed
+  retype('B gives much more grain than A [chain 1].');
+  editText().setSelectionRange(7, 11);
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="1"]')); await wait();
+  const redrawn388 = [editText().textContent, doc.activeElement === editText(), [editText().selectionStart, editText().selectionEnd], notesIn().length, S.state.edit.was === OPENING];
+  retype('  \n ');
+  const emptied = [saveButton().disabled, S.state.edit.text];
+  await saveEdit();
+  const keptOpen = [calls.length, !!editBox()];
+  retype('x');
+  const typedAgain = saveButton().disabled;
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
+  const escaped388 = [!!editBox(), modalEl.style.display, S.state.edit, openingBlock().hasAttribute('hidden'), text(openingBlock()) === asDrawn];
+  doc.activeElement.blur();      // nothing has the cursor: the mini DOM lets a field the dialog no longer holds go on saying it has
+  const unfocused = doc.activeElement === doc.body;
+  S.edits.start(partOf(article(), 'gives more'));
+  const focused = [unfocused, doc.activeElement === editText()];
+  retype('Thrown away.');
+  click(editBox().querySelector('[data-act="unedit"]'));
+  const cancelled = [!!editBox(), text(openingBlock()) === asDrawn];
+  S.edits.start(partOf(article(), 'gives more'));
+  await saveEdit();
+  const unchanged = [!!editBox(), calls.length];
+  check('what is typed into the box is taken as it is typed: the dialog drawn again - here by a note opened - shows it, the cursor where it was. Save is there while the text can be saved: '
+    + 'the one block a text has is not left empty. Escape takes the box away and leaves the dialog; so does Cancel: the text stands as it was - and a box opened next has the cursor, '
+    + 'whatever had it before. Save with nothing changed shuts the box, and sends nothing',
+    same(redrawn388, ['B gives much more grain than A [chain 1].', true, [7, 11], 1, true]) && same(emptied, [true, '  \n ']) && same(keptOpen, [0, true]) && typedAgain === false
+    && same(escaped388, [false, 'flex', null, false, true]) && same(focused, [true, true]) && same(cancelled, [false, true]) && same(unchanged, [false, 0]),
+    [redrawn388, emptied, keptOpen, typedAgain, escaped388, focused, cancelled, unchanged]);
+  // Save: the server's part, as far as the page shows it - the text put where the request says, when it was edited, and the numbers the suite says are not kept
+  const kept388 = (flags, stamp) => body => { const d = JSON.parse(JSON.stringify(S.records.t1.record.document));
+    if (body.part === 'limitations') d.limitations = body.text.split('\n').map(l => l.replace(/^\s*[-*•]\s+/, '').trim()).filter(Boolean);
+    else if (body.section == null) d[body.part] = body.text; else d.sections[body.section][body.part === 'heading' ? 'heading' : 'text'] = body.text;
+    return { json: { synthesis: Object.assign({}, S.records.t1.record, { document: Object.assign(d, { edited: stamp, flags }) }) } }; };
+  let land388; answers['/synthesis/edit'] = body => new Promise(r => { land388 = () => r(kept388({ 0: ['0.61', '0.9'] }, 1796040000)(body)); });
+  const B2 = 'It holds on every soil, by 0.9 [chain 4].';
+  S.edits.start(partOf(blockAt('section', '0', '1'), 'every soil')); retype(B2);
+  follows.length = 0; calls.length = 0; toasts.length = 0;
+  modalEl.dispatch('submit', editBox()); await tick();
+  const saving388 = { call: calls.slice(), buttons: editButtons(), held: editText().hasAttribute('disabled'), typed: editText().textContent, holds: S.holds(), said: toasts.length };
+  modalEl.dispatch('submit', editBox()); await tick();
+  const twice = calls.length;
+  land388(); await tick();
+  const saved388 = { box: !!editBox(), blocks: article().querySelectorAll('[data-part="section"]').filter(e => e.getAttribute('data-sec') === '0').map(text), flags: article().querySelectorAll('.sy-flag').map(text),
+                     by: text(article().querySelector('.sy-by')).replace(/written .+ · edited .+$/, 'written W · edited E'), record: S.state.record.document.sections[0].text, page: S.records.t1.record.document.edited,
+                     follows: follows.slice(), asked: S.state.record.asked.length, marks: passageMarks().length };
+  check('Save: the text whole goes to the server - the block as the box leaves it among the others as they are, a blank line between two -, with which text it is, of which section, and '
+    + 'when the document the page shows was written. While it is kept the box is held and Save is not pressed twice; nothing else is held. What the server keeps is what the document is '
+    + 'drawn with: the block as changed, a number in it that is none of the numbers kept marked, and the line under the title says when the document was edited. The page\'s copy of the '
+    + 'record has it, the map is drawn again, and what was asked about the document stays',
+    same(saving388, { call: [['/synthesis/edit', { thread_id: 't1', part: 'section', section: 0, text: A + '\n\n' + B2, as_of: 1795950000 }]], buttons: [['Save', 'submit', true], ['Cancel', 'button', true]],
+                      held: true, typed: B2, holds: false, said: 0 }) && twice === 1
+    && same(saved388, { box: false, blocks: ['B leads by +0.57 t/ha chain 1 (Figure 1), not 0.61 .', 'It holds on every soil, by 0.9 chain 4 .'], flags: ['0.61', '0.9'],
+                        by: 'Synthesis of 3 of the thread\'s 4 chains: 1 key, 2 supporting · written W · edited E', record: A + '\n\n' + B2, page: 1796040000, follows: ['workflow'], asked: 4, marks: 3 }),
+    [saving388, twice, saved388]);
+  // a block emptied, a blank line in one; the points; the title and a heading, which Enter saves
+  answers['/synthesis/edit'] = body => kept388({}, 1796040000 + calls.length)(body);
+  calls.length = 0;
+  let entered = 0;
+  const sendsOf = async (root, words, typed, key) => { const n = calls.length; S.edits.start(partOf(root, words)); retype(typed);
+    if (key) modalEl.dispatch('keydown', editText(), { key, preventDefault() { entered += 1; } }); else modalEl.dispatch('submit', editBox());
+    await tick(); return calls.slice(n).map(c => [c[1].part, c[1].section, c[1].text, c[1].as_of]); };
+  const split = await sendsOf(blockAt('section', '0', '0'), 'B leads by', 'One.\nStill one.\n\n\nTwo.');
+  const gone = await sendsOf(blockAt('section', '0', '2'), 'every soil', '');
+  S.edits.start(partOf(article(), 'One site'));
+  const inItem388 = [editBox().parent.tag, editBox().parent.className, editBox().parent.previousElementSibling.getAttribute('data-part'), editBox().parent.previousElementSibling.hasAttribute('hidden')];
+  click(editBox().querySelector('[data-act="unedit"]'));
+  const points = await sendsOf(article(), 'One site', 'One site only.\n\n- A second farm would tell more.');
+  const pointGone = await sendsOf(article(), 'Six seasons', ' ');
+  const titleSent = await sendsOf(article().querySelector('h1'), 'ahead of A', 'B leads; C does not', 'Enter');
+  const headingSent = await sendsOf(article().querySelectorAll('h2')[2], 'is level', 'C matches A', 'Enter');
+  const after388 = { toc: $$('#synthesisModal .sy-toc a').map(text), h1: text(article().querySelector('h1')), sec: article().querySelectorAll('[data-part="section"]').map(text), points: article().querySelectorAll('li').map(text),
+                     marks: passageMarks(), entered, box: !!editBox() };
+  S.edits.start(partOf(article().querySelector('h1'), 'B leads')); retype(' ');
+  modalEl.dispatch('keydown', editText(), { key: 'Enter', preventDefault() { entered += 1; } }); await tick();
+  const noTitle = [saveButton().disabled, calls.length, editBox().className, entered];
+  click(editBox().querySelector('[data-act="unedit"]'));
+  S.edits.start(partOf(article(), 'One.')); retype('One more.');
+  modalEl.dispatch('keydown', editText(), { key: 'Enter', preventDefault() { entered += 1; } }); await tick();
+  const newLine = [calls.length, entered, !!editBox()];
+  click(editBox().querySelector('[data-act="unedit"]'));
+  check('... a blank line typed in a block makes two of it - a line end alone does not -; a block emptied goes, where its text has another; each line of a point\'s box is a point, in a box that stands in the list where the point stood, and a point emptied goes; a title and a '
+    + 'heading are one line: Enter saves them - not an empty one -, and in a block or a point Enter is a new line. Each edit says when the document was last edited, as the server said it. '
+    + 'The contents on the left follow a heading; a passage asked about that the document has no more keeps its line at the foot',
+    same(split, [['section', 0, 'One.\nStill one.\n\nTwo.\n\n' + B2, 1796040000]]) && same(gone, [['section', 0, 'One.\nStill one.\n\nTwo.', 1796040001]])
+    && same(points, [['limitations', null, 'Six seasons only [chain 1].\nOne site only.\n- A second farm would tell more.', 1796040002]])
+    && same(pointGone, [['limitations', null, 'One site only.\nA second farm would tell more.', 1796040003]])
+    && same(titleSent, [['title', null, 'B leads; C does not', 1796040004]]) && same(headingSent, [['heading', 1, 'C matches A', 1796040005]])
+    && same(after388, { toc: ['Opening', 'Key numbers', '1. B is ahead of A', '2. C matches A', 'Limitations and open questions', 'Appendix: supporting plots'], h1: 'B leads; C does not',
+                        sec: ['One. Still one.', 'Two.', 'C is level chain 2 chain 4 .'], points: ['One site only.', 'A second farm would tell more.'],
+                        marks: ['0:' + P1, '1:' + P3 + ' (lost)', '2:A third sentence (lost)'], entered: 2, box: false })
+    && same(noTitle, [true, 6, 'xp-edit title', 3]) && same(newLine, [6, 3, true]) && same(inItem388, ['li', 'sy-editing', 'limitations', true]),
+    [split, gone, points, pointGone, titleSent, headingSent, after388, noTitle, newLine, inItem388]);
+  // nothing kept: the reason said, the box as typed
+  const tryEdit = async answer => { answers['/synthesis/edit'] = answer; toasts.length = 0; const n = calls.length; S.edits.start(partOf(article(), 'C is level')); retype('C is level with A [chains 2, 4].'); await saveEdit();
+    const out = [toasts.slice(), calls.length - n, editText() && editText().textContent, editBox() ? editButtons().map(b => b[2]) : null]; if (editBox()) click(editBox().querySelector('[data-act="unedit"]')); return out; };
+  const refused388 = await tryEdit({ json: { error: 'The synthesis has changed since this page read it. Close it and open it again.' } });
+  const noServer388 = await tryEdit('down');
+  // Escape while a text is being kept: the box goes, and the text is kept all the same
+  let land2; answers['/synthesis/edit'] = body => new Promise(r => { land2 = () => r(kept388({}, 1796050000)(body)); });
+  S.edits.start(partOf(article(), 'C is level')); retype('C is level with A.'); modalEl.dispatch('submit', editBox()); await tick();
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
+  const escapedKeeping = [!!editBox(), modalEl.style.display];
+  land2(); await tick();
+  const landed = [S.state.record.document.opening, text(openingBlock()), S.state.edit, passageMarks()];
+  check('nothing kept: the reason is said - the server\'s own, as when the document has changed since the page read it; a server that cannot be reached - and the box stays as typed, to save '
+    + 'again or to leave. Escape while a text is being kept takes the box away, and the text is kept all the same: the document is drawn with it when it comes',
+    same(refused388, [['The synthesis has changed since this page read it. Close it and open it again.'], 1, 'C is level with A [chains 2, 4].', [false, false]])
+    && same(noServer388, [['Nothing came back: the server could not be reached.'], 1, 'C is level with A [chains 2, 4].', [false, false]])
+    && same(escapedKeeping, [false, 'flex']) && same(landed, ['C is level with A.', 'C is level with A.', null, ['0:' + P1 + ' (lost)', '1:' + P3 + ' (lost)', '2:A third sentence (lost)']]),
+    [refused388, noServer388, escapedKeeping, landed]);
+  // written again, the edits go: the question before says so; in print, the texts as they are kept and nothing of the box
+  const edited388 = S.state.record.document, printed388 = S.build.article(edited388, true);
+  S.edits.start(partOf(article(), 'One.')); retype('Half typed');
+  const offPrint = S.build.article(edited388, true) === printed388;
+  await reopen();
+  const anew = [!!editBox(), S.state.edit];
+  S.edits.start(partOf(article(), 'One.')); retype('Half typed');
+  click($('#synthesisModal [data-act="change"]')); await tick();
+  const left388 = [S.state.edit, S.state.step];
+  click($('#synthesisModal [data-act="next"]')); await tick();
+  click($('#synthesisModal [data-act="write"]'));
+  const confirm388 = text($('#synthesisModal .sy-confirm'));
+  click($('#synthesisModal [data-act="keep"]'));
+  const R = S.WORDS.replace;
+  check('a document edited by hand, written again: the question before says that it replaces the edits too - and what was asked, where anything was. Change leaves a text being changed '
+    + 'as it was, and so does the dialog shut and opened again: no box. In print the texts are as they are kept, block by block, with nothing of the page\'s boxes - also while one is open -, and the line of what it is made of says it was edited',
+    same(left388, [null, 'pick']) && same(anew, [false, null]) && /^This replaces the synthesis written on .+, your edits to it and what was asked about it\. Replace Keep it$/.test(confirm388)
+    && R('3 Dec 2026', true, false) === 'This replaces the synthesis written on 3 Dec 2026, and your edits to it.'
+    && R('3 Dec 2026', true, true) === 'This replaces the synthesis written on 3 Dec 2026, your edits to it and what was asked about it.'
+    && R('3 Dec 2026', false, true) === 'This replaces the synthesis written on 3 Dec 2026, and what was asked about it.'
+    && offPrint && !/data-part|sy-block|xp-edit| hidden/.test(printed388) && printed388.includes('<p>One.\nStill one.</p>\n<p>Two.</p>') && printed388.includes('<li>One site only.</li>')
+    && / · written .+ · edited .+$/.test(S.build.by(edited388)) && !/edited/.test(S.build.by(whole)), [left388, confirm388, printed388.slice(0, 300)]);
+  S.records.t1.record.document = whole; S.records.t1.record.asked = [X1, X2, X3];
+  await reopen();
   delete S.records.t1.record.asked;
   S.head(CHAINS).open(); await tick();
   went.length = 0;
@@ -680,17 +873,26 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('asking about the document, from the sources (0387): the form\'s own sending is kept from the browser and is the question\'s; Escape takes a question being typed away before it '
     + 'shuts the dialog; the document is offered to the page as a place where text is selected; the line is a note with its field and its button; a question is as long as one is kept; '
     + 'the limitations\' heading is the one the engine reads the document under; no function of the module is declared twice',
-    src.includes("modal.addEventListener('submit', e => { e.preventDefault(); send(); });") && src.includes("if (st.line) { st.line = null; draw(); } else close();")
-    && src.includes('asks: { root: article, place: passageAt, start } };') && src.includes("line.className = 'xp-note xp-ask';")
+    src.includes("modal.addEventListener('submit', e => { e.preventDefault(); if (e.target.closest && e.target.closest('.xp-edit')) amend(); else send(); });")
+    && src.includes("if (st.line) { st.line = null; draw(); } else if (st.edit) unedit(); else close();")
+    && src.includes('asks: { root: article, place: passageAt, start },') && src.includes("line.className = 'xp-note xp-ask';")
     && (names => names.length > 40 && new Set(names).size === names.length)(src.match(/\bfunction [A-Za-z_]\w*/g))      // no function of the module declared twice: the later would take the earlier's calls
     && dlgCss.includes('#synthesisModal .xp-ask { display: flex; align-items: center;') && /#synthesisModal \.xp-ask input \{[^}]*border: none; outline: none; background: none;/.test(dlgCss)
     && /#synthesisModal \.xp-ask button \{[^}]*border-radius: 50%; background: var\(--accent-color\);/.test(dlgCss)
     && src.includes('const QUESTION = 4000;') && fs.readFileSync(path.join(web, '..', 'analyst', 'brief.py'), 'utf8').includes('\nQUESTION_CHARS = 4000 ')
     && engine.includes('\nLIMITS_HEAD = "Limitations and open questions" ') && S.WORDS.limitsHead === 'Limitations and open questions', null);
+  check('a text changed by hand, from the sources (0389): a text is as long as the engine keeps one - a title, a heading, a text -; the form\'s own sending is a question\'s or a text\'s; '
+    + 'Escape takes a text being changed away before it shuts the dialog; the document is offered to the page as a place whose texts can be changed; what a passage is found in holds '
+    + 'nothing of a text\'s box; the box is plain text in the text\'s own letters, as wide as the text, and a point\'s box stands where the point stood',
+    src.includes('const TEXT = { title: 200, heading: 140, opening: 12000, section: 12000, limitations: 12000 };') && engine.includes('\nTITLE_CHARS, HEADING_CHARS, PURPOSE_CHARS = 200, 140, 400\n')
+    && engine.includes('\nTEXT_CHARS = 12_000 ') && src.includes('edits: { part: partAt, start: edit } };')
+    && js('explain.js').includes("const OURS = '.xp-note, .xp-lost, .xp-edit';")
+    && /#synthesisModal \.xp-edit textarea \{ display: block; width: 100%; box-sizing: border-box;[^}]*font: inherit; resize: none; overflow: hidden; \}/.test(dlgCss)
+    && dlgCss.includes('#synthesisModal .xp-edit.title textarea { font-size: 20px; font-weight: 600; line-height: 1.3; }') && dlgCss.includes('#synthesisModal .sy-doc li.sy-editing { margin-left: -20px; list-style: none; }'), null);
   const kitCss = fs.readFileSync(path.join(web, 'static', 'css', 'components.css'), 'utf8');
   check('the instructions\' box, from the sources (0386): what is typed is taken as it is typed; the box is a field of the kit, whose rule puts the note beside a field\'s name in plain case - '
     + 'the routine dialog has such a note too, and its own copy of the rule is gone -; the box\'s height, and its look while it is held, are the dialog\'s',
-    src.includes("if (e.target.id === 'sy-instructions') st.instructions = e.target.value;")
+    src.includes("if (box.id === 'sy-instructions') st.instructions = box.value;")
     && kitCss.includes('.ui-field > label .ui-muted { text-transform: none; letter-spacing: 0; }') && !dlgCss.includes('.ui-field > label .ui-muted')
     && js('routines.js').includes('<div class="ui-field"><label>Purpose <span class="ui-muted">')
     && dlgCss.includes('#synthesisModal .sy-instructions textarea { height: 104px; line-height: 1.5; }') && dlgCss.includes('#synthesisModal .sy-instructions textarea:disabled { opacity: .55; }'), null);
@@ -708,7 +910,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     + 'the print\'s appendix is one a row',
     cr.includes('function showPlotFullscreen(name, fig) {') && cr.includes("showPlotFullscreen(`Plot ${plotNum}`, plotlyDiv && plotlyDiv.data ? { data: plotlyDiv.data, layout: plotlyDiv.layout } : (plotImage ? { png: plotImage.src } : null));")
     && !cr.includes('fullscreenSourceContainer') && src.includes("showPlotFullscreen(WORDS.plotOf(n, id.split(':')[1]), shown);")
-    && src.includes("if (e.key !== 'Escape' || !st.open || fullSize()) return;") && src.includes("if (st.line) { st.line = null; draw(); } else close();\n        }, true);")
+    && src.includes("if (e.key !== 'Escape' || !st.open || fullSize()) return;") && src.includes("if (st.line) { st.line = null; draw(); } else if (st.edit) unedit(); else close();\n        }, true);")
     && !pe.includes('.sy-app') && !/sy-app\b/.test(src) && !src.includes('newPlot'), null);
   check('the styles of the plots (0374): a thumbnail the whole picture shrunk into its box, its shape kept, a click on it opens the plot; a caption cut to its first lines - two on a chip, '
     + 'three on a card -; a figure the picture at the size it was drawn, shrunk to the document, which is wider than its text; a chain\'s chip on one line, and the key numbers\' chain column '

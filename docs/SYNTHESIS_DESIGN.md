@@ -3,7 +3,8 @@
 Built in 0373 (2026-11-29). It replaced the version 1 synthesis, which 0372 took out. Saving it is a step of its
 own since 0382 (2026-12-01); since 0385 it is one dialog, from the Workflow map and from Saved workflows alike;
 since 0386 the person can say what the document is to make of the material (*Custom instructions*); since 0387 the
-document can be asked about (*Asking about the document*).
+document can be asked about (*Asking about the document*); since 0389 its texts can be changed by hand (*Changing
+the document by hand*).
 
 A thread grows as the person asks: chains that establish something, chains that check or explain it, first tries,
 dead ends, branches. The synthesis puts the thread together into one document the person keeps: what the
@@ -14,8 +15,8 @@ Code: `analyst/synthesis.py` (the record, the five calls, the store), `analyst/s
 instructions), `analyst/explain.py` (what a question takes of the page, its conversation),
 `web_app/synthesis_routes.py`, `bambooai/bambooai.py` (`synthesis`, `_synthesis_seat`),
 `web_app/static/js/synthesis.js` (the dialog, the map's bar and box, the card's button), `selection.js` and
-`explain.js` (the bar; a passage marked and its note), `workflowGraph.js` (the bar and the box), `pdf-export.js`
-(the print both use).
+`explain.js` (the bar - Ask, Copy, Edit; a passage marked and its note), `workflowGraph.js` (the bar and the box),
+`pdf-export.js` (the print both use).
 
 ## The three steps
 
@@ -147,13 +148,47 @@ C moved the dialog aside to show the page's own query box.)
   chain and charge*).
 - **Shut, the dialog holds nothing**: its marks and notes are not left in the page.
 
+## Changing the document by hand
+
+Added in 0389. The product owner: an Edit option beside Ask and Copy, so that a person can change some content. As
+his mockup drew it, the paragraph opens where it stands, as plain text, with Save and Cancel.
+
+- **The bar** has **Edit** after Ask and Copy where the text selected can be changed (`selection.js`: a place where
+  text is selected may say which text a selection stands in; the content pane says none).
+- **What can be changed**: the title, a section's heading, a paragraph of the opening or of a section, a point of
+  the limitations. Not the key numbers' table, a figure or its caption, a heading every synthesis has, or what was
+  asked.
+- **A text is drawn block by block.** What stands between blank lines - a paragraph, a list - is a block, drawn of
+  its own in a box that says which text it is a block of (`build.part`, `data-part`). Edit opens the block the
+  selection starts in.
+- **The box** stands where the block stood: the text as it was written - a chain cited as `[chain 2]`, which the box
+  says stays a link -, in the text's own letters and as tall as its text. The cursor is in it, and the words
+  selected are selected there where the text has them once, so typing replaces them. Save, or Cancel; Escape cancels
+  and leaves the dialog. A title and a heading are one line, and Enter saves them. One text at a time: while a box
+  is open no passage is asked about and no other text opened.
+- **Save sends the text whole**, its other blocks as they are (`POST /synthesis/edit`). A blank line typed in a
+  block makes two of it; a block emptied goes; each line of a point's box is a point. A title, a heading, and the
+  one block or point a text has left are not left empty. Nothing is sent where nothing was changed.
+- **The engine** (`edited()`) keeps the text as a written one is kept - the same bounds, a title and a heading on
+  one line -, marks the numbers afresh, and says when the document was edited (`edited`). A number typed that is
+  none of the numbers kept is marked on the page, as in a text the model wrote: the numbers marked are one function
+  of the document (`flagged()`), the writing's and an edit's. The line under the title then says "edited" and the
+  day, in the PDF too. No call is made: an edit is no query.
+- **A document that has changed since the page read it** - written again, or edited in another window - is not
+  edited. The request says when the document the page shows was written or last edited (`as_of`), and the engine
+  refuses a text meant for another. The page says so; opened again, the document is the current one.
+- **What was asked about the document stays.** A passage the changed text has no more keeps its note at the
+  document's foot (*Asking about the document*).
+- **Written again, the document is another**, and the edits go with the one before: the question before replacing
+  says so. The text before an edit is not kept.
+
 ## The document and where it is kept
 
 `<storage>/<user>/syntheses/<thread>.json`: the marks, the reasons, the outline, the marks it was made for, the
 person's instructions, what was asked about the document, and the document - title, opening, limitations, sections
 (heading, text, figures), the numbers' order and their parts, the plots' captions and labels, the chains by number
-for the citations, the chains it is written from by mark, how many chains the thread had, when, and what its calls
-cost. Beside it
+for the citations, the chains it is written from by mark, how many chains the thread had, when it was written and -
+where a text of it was changed by hand - edited, and what its calls cost. Beside it
 `<thread>.figures.json`, the plots the document shows as the page sent them: a Plotly figure as JSON text, or a PNG
 data address. At most 40 MB of plots in all.
 
@@ -192,9 +227,11 @@ owner had saving made a step of its own, and chose where it shows from mockups (
 | `POST /synthesis/outline` | the outline: made where there is none, the marks changed, or asked again - then under the instructions the page sends, which are kept |
 | `POST /synthesis/write` | the document, written under the instructions the page sends; the stream says how far it is (`synthesis_progress`) |
 | `POST /synthesis/ask` | a question about a passage of the document, answered: the stream carries the answer as it is written, then everything asked so far |
+| `POST /synthesis/edit` | a text of the document as the person changed it by hand: the record as it then stands, or `{"error": ...}` |
 
-Each POST is a stream, as an analysis is, and ends on `{"synthesis": ...}` or `{"synthesis": {"error": ...}}`. The
-page lists the chains it shows (`{n, id, plots}`); the server reads them from the record.
+Each POST that makes a call is a stream, as an analysis is, and ends on `{"synthesis": ...}` or
+`{"synthesis": {"error": ...}}`. The page lists the chains it shows (`{n, id, plots}`); the server reads them from
+the record. An edit makes no call: it is answered at once.
 
 ## Seat, chain and charge
 
@@ -210,6 +247,8 @@ A question about the document (0387) is a query of its own, as a question about 
 seat, logged as the Explainer's under a chain of its own, authorised, counted and charged when it ends
 (`synthesis(..., beside=True)`). The chain of a synthesis being made is left as it is. Usage lists it as "A passage
 or a plot explained".
+
+A text changed by hand (0389) is no call, and no query: nothing is asked of the account, and nothing is charged.
 
 Nothing else runs beside a step: the page holds a question, a set of next questions and a plain version while a step
 is made, and the dialog does not open while an analysis runs or another call beside the analyses is made. They
@@ -248,19 +287,22 @@ share the instance's stream.
   from another thread's. And a step that does not start gives its hold back (`call()`): the hold keeps every
   analysis of the page from starting, and in the first live case it stayed until the page was loaded again.
 - **PDF**: the export's own head, styles and print (`renderPdfHead`, `dressForPrint`, `printNode`), the figures as
-  the same pictures on the print layout, one a row, the citations as quiet chips.
+  the same pictures on the print layout, one a row, the citations as quiet chips; the texts as they are kept, a
+  document edited by hand saying so.
 
 ## Not done
 
 - Memory does not read a synthesis yet. A saved thread's chains are memory as before; the document is not.
-- The document's text is not edited by hand. The outline is the person's to change; the writing is the model's.
+- An edit is not taken back: the text before it is not kept. Writing the synthesis again gives a fresh text.
+- The key numbers' table and the figures are not edited by hand: they are the chains' own.
 - One thread at a time: no synthesis across threads.
 
 ## Tests
 
 `tests/analyst/test_synthesis.py` (the record, the calls, the store), `test_synthesis.js` (the page module on the
 mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), `test_documents_app.py` (the
-cleanup); `test_explain.js` and `test_selection.js` (the tools lent, the bar's second place); the stack walk writes a
-synthesis of a thread of four chains in a real browser, under instructions typed into the box, and asks about it;
-the gallery has its states (`synthesis_pick`, `synthesis_outline`, `synthesis_doc`, `synthesis_saved`,
-`synthesis_asked`, `synthesis_asking`, `synthesis_bar`, `synthesis_map`).
+cleanup); `test_explain.js` and `test_selection.js` (the tools lent, the bar's second place, its Edit); the stack
+walk writes a synthesis of a thread of four chains in a real browser, under instructions typed into the box, asks
+about it and changes a paragraph of it by hand; the gallery has its states (`synthesis_pick`, `synthesis_outline`,
+`synthesis_doc`, `synthesis_saved`, `synthesis_asked`, `synthesis_asking`, `synthesis_editing`, `synthesis_edited`,
+`synthesis_bar`, `synthesis_map`).

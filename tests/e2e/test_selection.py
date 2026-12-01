@@ -101,6 +101,7 @@ window.T = {
     const box = s.rangeCount ? s.getRangeAt(0).getBoundingClientRect() : null, ask = bar.querySelector('.ask'), copy = bar.querySelector('.copy');
     const mid = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
     return { on: getComputedStyle(bar).display !== 'none', asks: getComputedStyle(ask).display !== 'none', bar: { x: b.x, y: b.y, w: b.width, h: b.height },
+             edits: getComputedStyle(bar.querySelector('.edit')).display !== 'none', lines: [...bar.querySelectorAll('.sep')].filter(e => getComputedStyle(e).display !== 'none').length,
              words: [ask.textContent, copy.textContent], ask: mid(ask), copy: mid(copy),
              selected: s.toString(), box: box && { x: box.x, y: box.y, w: box.width, h: box.height }, focus: document.activeElement.id || document.activeElement.nodeName,
              quote: { on: getComputedStyle(quote).display !== 'none', words: quote.querySelector('.t').textContent, whole: quote.querySelector('.t').title, remove: mid(quote.querySelector('button')),
@@ -284,6 +285,8 @@ with sync_playwright() as pw:
     check("text selected with the mouse: the bar - Ask, Copy - stands over the selection, not on it, where the pointer let go, inside the window",
           s["on"] and s["asks"] and s["words"] == ["Ask", "Copy"] and over and abs(s["bar"]["x"] + s["bar"]["w"] / 2 - (line["x"] + line["w"] - 1)) <= 2
           and s["bar"]["y"] >= 8 and s["bar"]["x"] + s["bar"]["w"] <= 1440 - 8, s)
+    check("no Edit on the bar here (0389): Edit is on it only where the text selected can be changed by hand, and no text of the content pane is - one line stands between Ask and Copy, "
+          "and none after Copy", s["on"] and s["edits"] is False and s["lines"] == 1, s)
     check("the bar takes nothing: the selection is still there, the focus has not moved, and the text is marked in the colour it always was",
           s["selected"] == PHRASE and s["focus"] == "BODY"
           and p.page.evaluate("getComputedStyle(document.querySelector('#content-answer p'), '::selection').backgroundColor") == "rgba(140, 231, 182, 0.3)", s)
@@ -405,7 +408,8 @@ with sync_playwright() as pw:
     p.elsewhere()
     p.tab("brief")
     s = p.select("which regime to keep")
-    check("a tab whose text cannot be asked about - the Brief: the bar copies, and has no Ask", s["on"] and not s["asks"] and s["selected"] == "which regime to keep", s)
+    check("a tab whose text cannot be asked about - the Brief: the bar copies, and has no Ask - Copy alone, no line beside it", s["on"] and not s["asks"] and s["selected"] == "which regime to keep"
+          and s["edits"] is False and s["lines"] == 0, s)
     p.elsewhere()
     p.tab("code_exec_results")
     s = p.select("regime B +0.42 t/ha over A")

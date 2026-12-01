@@ -2514,11 +2514,47 @@ try:
     check("... a question is a query for the account, as a question about an analysis is: each is authorised and counted - the two answered, the one the account refused and the one "
           "the provider failed -, and one that cannot be taken is not asked of the account at all",
           _counted85 == [True, True] and _auth["counted"] == [True, True], (_counted85, _auth["counted"]))
+    # ---- a text of the document changed by hand (0389): no call, no query; kept with the synthesis; gone when the document is written again
+    _n90, _charged90, _auth["counted"] = len(state["calls"]), list(_charged), []
+    _doc90 = _store70.read("1077")["document"]
+    _r90 = _wyc.post("/synthesis/edit", json={"thread_id": "1077", "part": "section", "section": 0, "text": " Again [chain 1].\n\nBy hand: a lead of 7.77. ", "as_of": _doc90["when"]})
+    _got90 = (_r90.get_json() or {}).get("synthesis") or {}
+    _kept90 = _store70.read("1077")
+    _r91 = _wyc.post("/synthesis/edit", json={"thread_id": 1077, "part": "title", "text": "B leads,\n by hand", "as_of": (_got90.get("document") or {}).get("edited")})
+    _doc91 = ((_r91.get_json() or {}).get("synthesis") or {}).get("document") or {}
+    _same90 = lambda a, b, *but: {k: v for k, v in a.items() if k not in but} == {k: v for k, v in b.items() if k not in but}          # noqa: E731
+    check("/synthesis/edit (0389): a text of the document as the person changed it by hand - here a section's, then the title - is kept with the synthesis at once, and the record comes "
+          "back: the text as changed, a number in it that is none of the numbers kept marked, the day it was edited; nothing else of the document, and nothing else of the record - what "
+          "was asked, the instructions - changes. The next edit is of the document as the one before left it",
+          _r90.status_code == 200 and _got90["document"]["sections"][0]["text"] == "Again [chain 1].\n\nBy hand: a lead of 7.77." and _got90["document"]["flags"] == {"0": ["7.77"]}
+          and "edited" not in _doc90 and abs(_got90["document"]["edited"] - _time.time()) < 60 and _same90(_got90["document"], _doc90, "sections", "flags", "edited")
+          and _kept90 == _got90 and _kept90["asked"] == _asked85 and _kept90["instructions"] == "Keep the check short."
+          and _r91.status_code == 200 and _doc91["title"] == "B leads, by hand" and _same90(_doc91, _got90["document"], "title", "edited") and _doc91["edited"] >= _got90["document"]["edited"]
+          and _wyc.get("/synthesis/1077").get_json()["synthesis"]["document"] == _doc91 == _store70.read("1077")["document"],
+          (_r90.status_code, _got90.get("document"), _r91.get_json()))
+    check("... no call is made for it, the account is not asked, and nothing is charged: an edit is no query",
+          len(state["calls"]) == _n90 and _charged == _charged90 and _auth["counted"] == [], (len(state["calls"]) - _n90, _auth["counted"]))
+    _edit = lambda **change: _wyc.post("/synthesis/edit", json={**{"thread_id": "1077", "part": "opening", "text": "By hand.", "as_of": _doc91.get("edited")}, **change})          # noqa: E731
+    _r92 = [_edit(as_of=_doc90["when"]), _edit(part="numbers"), _edit(part="section", section=5), _edit(text="  "), _edit(thread_id=None), _edit(thread_id="1999")]
+    check("... what cannot be kept is refused in words, and the document stays as it was: an edit of a document that has changed since the page read it - here by the edit before -, a "
+          "text that is none of the document's, a text left empty, a request without its thread, a thread with no synthesis written",
+          [r.status_code for r in _r92] == [400] * 6
+          and [r.get_json()["error"] for r in _r92] == [_sy.CHANGED, _sy.NO_TEXT, _sy.NO_TEXT, _sy.LEFT_EMPTY, "The thread is needed.", "This thread has no synthesis written: there is nothing to edit."]
+          and _store70.read("1077")["document"] == _doc91 and not os.path.exists(os.path.join(work, "storage", "u1", "syntheses", "1999.json")), [r.get_json() for r in _r92])
+    state["synthesis"] = ["From the text as edited."]
+    _st93, _ln93 = _syn("/synthesis/ask", {**_ask84, "question": "What does it say now?"})
+    _user93 = state["synthesis_seen"][-1][4]
+    check("... a question about the document asked after it reads the document as edited - the title, the section's text",
+          _st93 == 200 and _user93.startswith("DOCUMENT:\n# B leads, by hand\n\nAgain [chain 1].\n\n## 1. B leads\nAgain [chain 1].\n\nBy hand: a lead of 7.77.\n\n## Limitations and open questions\n")
+          and _store70.read("1077")["document"] == _doc91 and len(_store70.read("1077")["asked"]) == 3, _user93[:200])
     state["synthesis"] = ["Again [chain 1].", "OPENING:\nAgain [chain 1].\n\nLIMITATIONS:\n- Still one trial [chain 1]."]
     _st89, _ln89 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed, "instructions": "Keep the check short."})
-    check("... written again, the document is another: what was asked about the one before goes with it",
-          _st89 == 200 and "asked" not in _ln89[-1]["synthesis"] and "asked" not in _store70.read("1077") and _ln89[-1]["synthesis"]["document"]["opening"] == "Again [chain 1].",
-          sorted(_ln89[-1]["synthesis"]))
+    check("... written again, the document is another: what was asked about the one before goes with it - and so do the edits made to it by hand (0389): the title and the text are the "
+          "writing's, and the document has no day of an edit",
+          _st89 == 200 and "asked" not in _ln89[-1]["synthesis"] and "asked" not in _store70.read("1077") and _ln89[-1]["synthesis"]["document"]["opening"] == "Again [chain 1]."
+          and _ln89[-1]["synthesis"]["document"]["title"] == _doc90["title"] and _ln89[-1]["synthesis"]["document"]["sections"][0]["text"] == "Again [chain 1]."
+          and "edited" not in _ln89[-1]["synthesis"]["document"] and _ln89[-1]["synthesis"]["document"]["flags"] == {},
+          (sorted(_ln89[-1]["synthesis"]), _ln89[-1]["synthesis"].get("document")))
     _n76, _charged76, _auth["counted"] = len(state["calls"]), list(_charged), []
     _r76 = [_wyc.post(u, json=p) for u, p in (("/synthesis/pick", {"chains": _list70}), ("/synthesis/outline", {"thread_id": "1077"}), ("/synthesis/write", {"thread_id": "1077", "chains": [{"n": "1", "id": "../x"}]}))]
     _auth["refuse"] = ({"error": "authorization_failed", "message": "You need $0.010 per query but your balance is $0.00. Please add funds to continue."}, 403)
@@ -2550,10 +2586,10 @@ try:
     _left70 = BAMBOO._synthesising.get("1077")
     _routes_y = open(os.path.join(ROOT, "web_app", "synthesis_routes.py"), encoding="utf-8").read()
     _clean_y = open(os.path.join(ROOT, "web_app", "cleanup.py"), encoding="utf-8").read()
-    check("the app serves the six routes, each behind the sign-in; a saved thread's card is told of its synthesis, and a thread deleted - or its last chain - takes it along; the writing is a "
-          "query, and so is a question about the document (0387) - the marks and the outline are authorised and not counted; the seat is the Synthesis's where the configuration has it, "
-          "else the plain version's",
-          "from synthesis_routes import synthesis_bp" in _app_ex and "app.register_blueprint(synthesis_bp)" in _app_ex and _routes_y.count("@requires_auth") == _routes_y.count("@synthesis_bp.route(") == 6
+    check("the app serves the seven routes, each behind the sign-in; a saved thread's card is told of its synthesis, and a thread deleted - or its last chain - takes it along; the writing is a "
+          "query, and so is a question about the document (0387) - the marks and the outline are authorised and not counted, and a text changed by hand asks the account nothing (0389); "
+          "the seat is the Synthesis's where the configuration has it, else the plain version's",
+          "from synthesis_routes import synthesis_bp" in _app_ex and "app.register_blueprint(synthesis_bp)" in _app_ex and _routes_y.count("@requires_auth") == _routes_y.count("@synthesis_bp.route(") == 7
           and "'synthesis': syntheses.written(thread_id)" in _app_ex and _app_ex.count("SynthesisStore(user_path('storage')).remove(thread_id)") == 2 and "_remove_syntheses(user_id, favorite_thread_ids)" in _clean_y
           and _routes_y.count("query_refusal(count=False)") == 2 and _routes_y.count("query_refusal()") == 2
           and "'Synthesis' if 'Synthesis' in self._seats() else self._rewrite_seat()" in _insp30.getsource(B.BambooAI._synthesis_seat), None)

@@ -1,8 +1,9 @@
 // The gallery's synthesis states (tools/render_gallery.py; docs/SYNTHESIS_DESIGN.md): a thread of six chains on the page -
 // a line of five and a branch from the first -, each with its plots as its Plots tab holds them; the synthesis's answers
 // are tools/fixtures/synthesis.json. Pick, a chain opened; the Outline; the document - and saved (0382), and asked about, with
-// a question being typed (0387); the Workflow map before a synthesis is written, with the bar that starts one, and after,
-// with the thread's box, the pointer on it. An invented field trial, as the stack's has it.
+// a question being typed (0387), and a text of it being changed by hand, and changed (0389); the Workflow map before a
+// synthesis is written, with the bar that starts one, and after, with the thread's box, the pointer on it. An invented
+// field trial, as the stack's has it.
 window.gallerySynthesis = (function () {
   const PAGE = {"thread": "3", "chains": [{"chain_id": "9001", "parentChainId": null, "queryText": "Does regime B raise yield over regime A once soil type is taken into account?", "status": null, "plots": [{"json": "{\"data\": [{\"type\": \"bar\", \"x\": [\"A loam\", \"B loam\", \"A clay\", \"B clay\", \"A sand\", \"B sand\"], \"y\": [5.1, 5.6, 4.6, 5.4, 4.2, 4.5], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"Yield by regime and soil type\"}}}"}, {"json": "{\"data\": [{\"type\": \"bar\", \"x\": [0.3, 0.4, 0.5, 0.6, 0.7, 0.8], \"y\": [40, 210, 640, 700, 330, 80], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"The gap resampled 2,000 times\"}}}"}]}, {"chain_id": "9002", "parentChainId": "9001", "queryText": "And how does regime C compare with A on the same footing?", "status": null, "plots": [{"json": "{\"data\": [{\"type\": \"bar\", \"x\": [\"A loam\", \"C loam\", \"A clay\", \"C clay\", \"A sand\", \"C sand\"], \"y\": [5.1, 5.2, 4.6, 4.6, 4.2, 4.3], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"Yield of regime C and regime A by soil type\"}}}"}]}, {"chain_id": "9003", "parentChainId": "9002", "queryText": "Does the lead of regime B hold in each season?", "status": null, "plots": [{"json": "{\"data\": [{\"type\": \"scatter\", \"x\": [1, 2, 3, 4, 5, 6], \"y\": [0.6, 0.7, 0.5, 0.0, 0.8, 0.6], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"The gap season by season\"}}}"}]}, {"chain_id": "9004", "parentChainId": "9003", "queryText": "How many plots stand behind the comparison?", "status": null, "plots": []}, {"chain_id": "9005", "parentChainId": "9004", "queryText": "Walk through ten small checks of the data, one per turn.", "status": "stopped", "plots": []}, {"chain_id": "9006", "parentChainId": "9001", "queryText": "Keep the soil types apart.", "status": null, "plots": [{"json": "{\"data\": [{\"type\": \"bar\", \"x\": [\"loam\", \"clay\", \"sand\"], \"y\": [0.52, 0.81, 0.31], \"name\": \"yield, t/ha\"}], \"layout\": {\"title\": {\"text\": \"The gap by soil type\"}}}"}]}]};
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -36,6 +37,9 @@ window.gallerySynthesis = (function () {
     return null;
   }
   async function record() { return kept(await (await window.authService.fetch('/synthesis/' + PAGE.thread)).json()); }
+  // the opening as a person changed it by hand (0389): a sentence of their own, with a number that is none of the numbers kept
+  const BY_HAND = 'On the same soil, regime B gives about half a tonne more grain per hectare than regime A: +0.57 t/ha, with a range from +0.38 to +0.76 [chain 1]. '
+    + 'The lead holds in five of the six seasons [chain 3] and is widest on clay [chain 6]; on sand it is about 0.2 t/ha. Regime C gives no more than A [chain 2].';
   return {
     async pick() {           // Pick, the marks as suggested: the second line folded open, the first chain opened - its numbers and its plots
       thread(); SynthesisUI.records[PAGE.thread] = { record: {} }; SynthesisUI.open();
@@ -61,6 +65,16 @@ window.gallerySynthesis = (function () {
       SynthesisUI.asks.start(SynthesisUI.asks.place(select('is widest on clay')));
       const box = document.querySelector('#synthesisModal .xp-ask input');
       box.value = 'How much wider on clay?'; box.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    async editing() {        // a text being changed by hand (0389): Edit on a selection has opened the paragraph where it stands - plain text, Save and Cancel under it
+      thread(); SynthesisUI.records[PAGE.thread] = { record: await record() }; SynthesisUI.open();
+      await new Promise(r => setTimeout(r, 300));
+      SynthesisUI.edits.start(SynthesisUI.edits.part(select('is widest on clay')));
+    },
+    async edited() {         // ... and changed: the line under the title says the document was edited; a number typed that is none of the numbers kept is marked
+      const r = await record();
+      r.document = Object.assign({}, r.document, { opening: BY_HAND, edited: 1796036700, flags: Object.assign({}, r.document.flags, { closing: ['0.2'] }) });
+      thread(); SynthesisUI.records[PAGE.thread] = { record: r }; SynthesisUI.open();
     },
     async bar() {            // the Workflow map, no synthesis written: the bar at its top that starts one
       thread(); SynthesisUI.records[PAGE.thread] = { record: {} }; MapsUI.toggle();

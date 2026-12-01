@@ -18,6 +18,8 @@ document as it is kept.
   POST /synthesis/ask                   {thread_id, chains, passage, at, quote, question} - as a stream: the answer as it
                                         is written, then {"synthesis": {"asked": everything asked about the document so
                                         far, the new exchange last}}
+  POST /synthesis/edit                  {thread_id, part, section, text, as_of} - a text of the document as the person
+                                        changed it by hand: {"synthesis": the record}; refused, {"error": the reason}
 
 A step that fails answers {"synthesis": {"error": the reason}}. The marks are kept from the first step on, so the
 dialog opens where it was left; so are the person's instructions for the document (0386), as the page last sent
@@ -26,6 +28,7 @@ another is written in its place. Suggesting and outlining are authorised as a qu
 counted - on the hosted edition a synthesis is one query - and its calls, the earlier ones of the same synthesis with
 them, are charged when it ends; a synthesis left unwritten, when the session ends (bambooai.py, synthesis). A question
 about the document is a query of its own, as a question about an analysis is: authorised, counted and charged like one.
+A text of the document changed by hand (0389) is kept at once: no call is made, and it is no query.
 """
 from flask import Blueprint, jsonify, request, session
 
@@ -189,6 +192,24 @@ def ask():
         store.write(thread, record)
         return {'asked': record['asked']}
     return _step(thread, work, 'No answer was written', beside=True)
+
+
+@synthesis_bp.route('/synthesis/edit', methods=['POST'])
+@requires_auth
+def edit():
+    """A text of the document as the person changed it by hand (0389): its title, a section's heading, the opening, a
+    section's text or the limitations, kept with the synthesis. No call is made: it is no query."""
+    data = request.json or {}
+    if data.get('thread_id') is None:
+        return jsonify({'error': 'The thread is needed.'}), 400
+    store, thread = _store(), str(data['thread_id'])
+    record = store.read(thread)
+    try:
+        record['document'] = synthesis.edited(record.get('document'), data.get('part'), data.get('section'), data.get('text'), data.get('as_of'))
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+    store.write(thread, record)
+    return jsonify({'synthesis': record}), 200
 
 
 def _first(nb, mat):

@@ -18,6 +18,11 @@ document, the numbers it keeps and the chains it is written from. The exchange i
 passage, and goes with the document when another is written in its place. It is an explanation's engine that takes
 the page's request, keeps the conversation and reads the answer (analyst/explain.py).
 
+The document's texts can be changed by hand (edited(), 0389): its title, a section's heading, the opening, a
+section's text, the limitations. No call is made. A text changed is kept as a written one is, and its numbers are held
+to the numbers kept all the same: one that is none of them is marked on the page (flagged()). The document says when
+it was edited; written again, it is another, and the edits go with the one before.
+
 The person can say what the document is to make of all this - what to lead with, what to stress or play down, what
 to give in detail (instructed(), 0386). Their instructions are the last part of the prompt of every call of the
 writing, and of the outline's when it is made under them. They shape the text and add nothing to it: a number
@@ -76,9 +81,14 @@ UNKEPT = ("Your text has numbers that are not among NUMBERS: {numbers}. Write it
 NO_CHAINS = "No chain of this thread has ended: there is nothing to put together yet."
 NOTHING_KEPT = "No chain is marked Key or Supporting: mark one, then go on."
 NO_SECTION = "The outline has no section: add one, or make the outline again."
-NOT_WRITTEN = "This thread has no synthesis written: there is nothing to ask about."
+NOT_WRITTEN = "This thread has no synthesis written: there is nothing to {do}."
 ASKED_OUT = f"This synthesis was asked about {explain.EXCHANGES} times, and that is the most."
 LIMITS_HEAD = "Limitations and open questions"      # the document's last part, as the page heads it (synthesis.js)
+EDITED = ("title", "opening", "heading", "section", "limitations")      # the texts of the document a person can change by hand (0389)
+CHANGED = "The synthesis has changed since this page read it. Close it and open it again."
+NO_TEXT = "The synthesis has no such text to edit."
+LEFT_EMPTY = "A text of the synthesis cannot be left empty."
+_BULLET_RE = re.compile(r"^\s*[-*•]\s+")           # the mark before a point, as a list writes one
 _TAGS_RE = re.compile(r"^(?:\((?:test|corrects)[^)]*\)\s*)+")      # a RESULT line's own tags: whose test it is, what it corrects
 _CITE_RE = re.compile(r"\[chains?\s+[^\]]*\]|\(?\b(?:Figures?|Fig\.)\s+A?\d+(?:\s*(?:,|and|&)\s*A?\d+)*\)?", re.I)
 _ID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
@@ -384,7 +394,7 @@ def _closing(reply: str) -> dict:
     if not m:
         raise architect.Unreadable("it has no OPENING: and LIMITATIONS: parts")
     opening = m.group(1).strip()
-    points = [re.sub(r"^\s*[-*•]\s*", "", ln).strip() for ln in m.group(2).splitlines() if re.match(r"^\s*[-*•]\s+\S", ln)]
+    points = [p for p in (_BULLET_RE.sub("", ln).strip() for ln in m.group(2).splitlines() if _BULLET_RE.match(ln)) if p]
     if not opening or not points:
         raise architect.Unreadable("its opening or its limitations are empty")
     return {"opening": opening[:TEXT_CHARS], "limitations": [p[:POINT_CHARS] for p in points[:POINTS]]}
@@ -392,9 +402,9 @@ def _closing(reply: str) -> dict:
 
 def _written(llm: Callable, name: str, user: str, read: Callable, said: Callable, allowed: List[str], what: str) -> tuple:
     """A text of the document: written, and its numbers held to the numbers kept - a reply with another is asked for
-    once more, told which; so is one that cannot be read. Returns (what `read` made of the reply, the numbers still not
-    kept, the cost); raises architect.Failed with the reason."""
-    note, cost, out, missing = "", 0.0, None, []
+    once more, told which; so is one that cannot be read. Returns (what `read` made of the reply, the cost) - a number
+    still not kept stays in the text, and is marked (flagged()); raises architect.Failed with the reason."""
+    note, cost, out = "", 0.0, None
     for attempt in range(2):
         reply, usage = llm(PROMPTS[name], user + ("\n\n" + note if note else ""), effort=EFFORT)
         usage = usage or {}
@@ -412,7 +422,23 @@ def _written(llm: Callable, name: str, user: str, read: Callable, said: Callable
         if not missing:
             break
         note = UNKEPT.format(numbers=", ".join(missing[:12]))
-    return out, missing, cost
+    return out, cost
+
+
+def _allowed(doc: dict) -> List[str]:
+    """What a number of the document's texts may be one of: the numbers kept, as written, and what the captions of its
+    plots say."""
+    return [doc["facts"][i]["text"] for i in doc["numbers"]] + [p["caption"] for p in doc["plots"].values()]
+
+
+def flagged(doc: dict) -> dict:
+    """The numbers of the document's texts that are none of the numbers kept (unkept()), by text: a section's under its
+    place, the opening's and the limitations' under "closing". The page marks them - in a text as it was written, and
+    in one changed by hand."""
+    allowed = _allowed(doc)
+    texts = {str(k): s["text"] for k, s in enumerate(doc["sections"])}
+    texts["closing"] = doc["opening"] + "\n" + "\n".join(doc["limitations"])
+    return {k: missing for k, missing in ((k, unkept(t, allowed)) for k, t in texts.items()) if missing}
 
 
 def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progress: Optional[Callable] = None, instructions: str = "") -> dict:
@@ -441,8 +467,11 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
     label.update({p: f"A{k}" for k, p in enumerate(appendix, 1)})
     order = list(dict.fromkeys([i for s in outline["sections"] for i in s["numbers"] if i in nums] + list(nums)))
     number_line = lambda i: f"- {nums[i][1]['text']} (chain {nums[i][0]['n']})"            # noqa: E731
-    allowed = [nums[i][1]["text"] for i in order] + [x["caption"] for _, x in plots.values()]
-    steps, cost, flags, sections = len(outline["sections"]) + 1, 0.0, {}, []
+    keeps = {"numbers": order,
+             "facts": {i: {"n": c["n"], **{k: x[k] for k in ("text", "what", "value", "low", "high", "interval", "unit")}} for i, (c, x) in nums.items()},
+             "plots": {p: {"n": c["n"], "caption": x["caption"], "label": label[p]} for p, (c, x) in plots.items()}}
+    allowed = _allowed(keeps)
+    steps, cost, sections = len(outline["sections"]) + 1, 0.0, []
     for k, s in enumerate(outline["sections"]):
         mine = [i for i in s["numbers"] if i in nums]
         heads = "\n".join(f"{j}. {x['heading']}" + ("   <- this one" if j == k + 1 else "") for j, x in enumerate(outline["sections"], 1))
@@ -452,29 +481,54 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
                 + ("\nOther numbers chosen:\n" + "\n".join(number_line(i) for i in order if i not in mine) if len(mine) < len(order) else "")
                 + "\n\nFIGURES:\n" + ("\n".join(f"- Figure {label[p]}: {plots[p][1]['caption'] or '(no caption)'} (chain {plots[p][0]['n']})" for p in figures[k]) or "(none)")
                 + _instructions(instructions))
-        text, missing, spent = _written(llm, "section", user, _section_text, lambda t: t, allowed, "section")
+        text, spent = _written(llm, "section", user, _section_text, lambda t: t, allowed, "section")
         cost += spent
-        if missing:
-            flags[str(k)] = missing
         sections.append({"heading": s["heading"], "text": text, "figures": figures[k]})
         if progress:
             progress(k + 1, steps)
     user = (f"TITLE: {outline['title']}\n\nSECTIONS:\n\n" + "\n\n".join(f"## {s['heading']}\n{s['text']}" for s in sections)
             + "\n\nLIMITS:\n\n" + ("\n\n".join(f"=== chain {by_id[r]['n']} ===\n{by_id[r]['limits']}" for r in use if by_id[r]["limits"]) or "(none given)")
             + "\n\nNUMBERS:\n" + ("\n".join(number_line(i) for i in order) or "(none)") + _instructions(instructions))
-    closing, missing, spent = _written(llm, "closing", user, _closing, lambda c: c["opening"] + "\n" + "\n".join(c["limitations"]), allowed, "opening")
+    closing, spent = _written(llm, "closing", user, _closing, lambda c: c["opening"] + "\n" + "\n".join(c["limitations"]), allowed, "opening")
     cost += spent
-    if missing:
-        flags["closing"] = missing
     if progress:
         progress(steps, steps)
-    return {"title": outline["title"], "opening": closing["opening"], "limitations": closing["limitations"], "sections": sections,
-            "numbers": order, "appendix": appendix, "flags": flags,
-            "facts": {i: {"n": c["n"], **{k: x[k] for k in ("text", "what", "value", "low", "high", "interval", "unit")}} for i, (c, x) in nums.items()},
-            "plots": {p: {"n": c["n"], "caption": x["caption"], "label": label[p]} for p, (c, x) in plots.items()},
-            "cites": {str(c["n"]): c["id"] for c in chains},
-            "kept": {m: [r for r, v in use.items() if v == m] for m in ("key", "supporting")},
-            "chains": len(chains), "when": time.time(), "cost": round(cost, 4)}
+    doc = {"title": outline["title"], "opening": closing["opening"], "limitations": closing["limitations"], "sections": sections, **keeps, "appendix": appendix,
+           "cites": {str(c["n"]): c["id"] for c in chains},
+           "kept": {m: [r for r, v in use.items() if v == m] for m in ("key", "supporting")},
+           "chains": len(chains), "when": time.time(), "cost": round(cost, 4)}
+    return dict(doc, flags=flagged(doc))
+
+
+# ------------------------------------------------------------------ a text changed by hand
+def edited(doc, part, section, text, as_of) -> dict:
+    """The document with one of its texts as the person changed it by hand (0389). `part`, one of EDITED: the title;
+    the opening; a section's heading or its text - `section` says which -; the limitations, a point a line. `text`: the
+    text whole, as the page sends it. `as_of`: when the document the page shows was written, or last edited: a text
+    is not laid over a document that has changed since. A text is kept as a written one is - a title and a heading on
+    one line, each cut at its bound - and none is left empty. The numbers that are none of the numbers kept are marked
+    afresh (flagged()), and the document says when it was edited. A text sent as it stands changes nothing. No call is
+    made. Raises ValueError with the reason, in words for the person."""
+    if not isinstance(doc, dict):
+        raise ValueError(NOT_WRITTEN.format(do="edit"))
+    if as_of != (doc.get("edited") or doc.get("when")):
+        raise ValueError(CHANGED)
+    one = part in ("heading", "section")           # a section's
+    if part not in EDITED or not isinstance(text, str) or (one and not (type(section) is int and 0 <= section < len(doc["sections"]))):
+        raise ValueError(NO_TEXT)
+    if part in ("title", "heading"):
+        said = " ".join(text.split())[:TITLE_CHARS if part == "title" else HEADING_CHARS].rstrip()
+    elif part == "limitations":
+        said = [p for p in (" ".join(_BULLET_RE.sub("", ln).split()) for ln in text[:TEXT_CHARS].splitlines()) if p]
+    else:
+        said = text.strip()[:TEXT_CHARS].rstrip()
+    if not said:
+        raise ValueError(LEFT_EMPTY)
+    key = "heading" if part == "heading" else "text"
+    if (doc["sections"][section][key] if one else doc[part]) == said:
+        return doc
+    out = dict(doc, **({"sections": [dict(s, **{key: said}) if k == section else s for k, s in enumerate(doc["sections"])]} if one else {part: said}))
+    return dict(out, flags=flagged(out), edited=time.time())
 
 
 # ------------------------------------------------------------------ a question about the document
@@ -501,7 +555,7 @@ def answer(llm: Callable, chains: List[dict], record: dict, asked: dict) -> dict
     the reason, in words for the person."""
     doc, before = record.get("document"), record.get("asked") or []
     if not isinstance(doc, dict):
-        raise architect.Failed(NOT_WRITTEN)
+        raise architect.Failed(NOT_WRITTEN.format(do="ask about"))
     if len(before) >= explain.EXCHANGES:
         raise architect.Failed(ASKED_OUT)
     by_id = {c["id"]: c for c in chains}

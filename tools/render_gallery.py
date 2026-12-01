@@ -91,6 +91,8 @@ STATES = {
     'synthesis_saved': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc(true);",      # ... and of a thread saved with it: the bar reads Saved (0382)
     'synthesis_asked': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.asked();",       # the document asked about (0387): its passages marked, a note open under its paragraph
     'synthesis_asking': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.asking();",     # ... and a question being typed in the line under a paragraph
+    'synthesis_editing': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.editing();",   # a text of the document being changed by hand (0389): its box where the paragraph stood
+    'synthesis_edited': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.edited();",     # ... and changed: the line under the title says so, a number that is none of those kept is marked
     'synthesis_bar': DAGRE + SYNTHESIS + "gallerySynthesis.bar();",             # the Workflow map before a synthesis is written: the bar that starts one (0375)
     'synthesis_map': DAGRE + SYNTHESIS + "gallerySynthesis.map(true);",         # the Workflow map: the thread's box over the chains, the pointer on it - the chains it is written from lit
 }

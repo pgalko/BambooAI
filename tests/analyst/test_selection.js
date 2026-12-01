@@ -3,6 +3,7 @@
 // box as a quote, and the question typed there is asked about the passage and explained where it stands (explain.js,
 // tests/analyst/test_explain.js). A plot is quoted whole, by its chat button, its picture beside its name. The
 // document of a thread's synthesis is a second place where text is selected (0387): Ask there is the synthesis's own.
+// Edit is on the bar where the place a selection lies in says its text can be changed by hand (0389).
 // The module is driven here on the mini DOM, with stand-ins for what the mini DOM has not - the browser's selection and
 // the boxes of its lines - and the page's hooks are read from the source. The real thing, in a real browser on the real
 // page, is tests/e2e/test_selection.py.
@@ -60,8 +61,10 @@ const words = () => [bar.querySelector('.ask').textContent, bar.querySelector('.
 const quoteOn = () => quote.classList.contains('on');
 
 (async () => {
-  check('started: one bar on the page with Ask and Copy, not shown; no quote on the query box, so a question typed there is not the module\'s to send',
-    doc.querySelectorAll('.selection-bar').length === 1 && bar.parent === doc.body && same(words(), ['Ask', 'Copy']) && !at().on && !quoteOn() && S.send('Why?') === false && !explain.asked.length);
+  check('started: one bar on the page with Ask and Copy - and Edit, for where a text can be changed (0389) -, not shown; no quote on the query box, so a question typed there is not the module\'s to send',
+    doc.querySelectorAll('.selection-bar').length === 1 && bar.parent === doc.body && same(words(), ['Ask', 'Copy']) && bar.querySelector('.edit').textContent === 'Edit'
+    && same(bar.elements.map(e => e.tag + '.' + e.className), ['button.ask', 'span.sep', 'button.copy', 'span.sep', 'button.edit'])
+    && !at().on && !quoteOn() && S.send('Why?') === false && !explain.asked.length, bar.innerHTML);
 
   // ---- where the bar stands
   check('a selection of one line: the bar over it - its own height and the gap above the line - centred on where the pointer let go', same(await select(), { on: true, left: 906, top: 125 }), at());
@@ -200,8 +203,9 @@ const quoteOn = () => quote.classList.contains('on');
 
   // ---- a second place where text is selected: the document of a thread's synthesis, while it is on screen (0387)
   const article = doc.createElement('article'); article.innerHTML = '<p id="docline">Regime B gives more grain than A</p>'; doc.body.appendChild(article);
-  const syn = { on: true, can: true, started: [] };
-  window.SynthesisUI = { asks: { root: () => (syn.on ? article : null), place: range => (syn.can && range ? { passage: picked.text, at: 0, quote: picked.text } : null), start: at => syn.started.push(at.quote) } };
+  const syn = { on: true, can: true, started: [], changes: false, edited: [] };
+  window.SynthesisUI = { asks: { root: () => (syn.on ? article : null), place: range => (syn.can && range ? { passage: picked.text, at: 0, quote: picked.text } : null), start: at => syn.started.push(at.quote) },
+                         edits: { part: range => (syn.changes && range ? { part: 'opening', quote: picked.text } : null), start: at => syn.edited.push(at.part + ':' + at.quote) } };
   S.unquote(); $('queryInput').blur();
   const inDoc = await select(900, 175, 'more grain', $('docline'));
   const offered = [inDoc.on, bar.classList.contains('copies')];
@@ -217,13 +221,33 @@ const quoteOn = () => quote.classList.contains('on');
   syn.on = true; await select(900, 175, 'more grain', $('docline')); await select();
   bar.querySelector('.ask').dispatch('click');
   const backInPane = [quoteOn(), syn.started.length];
-  S.unquote(); delete window.SynthesisUI;
+  S.unquote(); $('queryInput').blur();
   check('the document of a thread\'s synthesis is a second place where text is selected (0387): a selection in it gets the bar, and Ask there is the synthesis\'s own - the place is handed to '
     + 'it, where the question is typed under the paragraph: nothing goes onto the query box, and the cursor is not put there. Where the synthesis says the selection cannot be asked about, '
     + 'the bar copies; while its document is not on screen, a selection there gets no bar. The bar asks where the selection lies: after one in the document, one in the pane is quoted on '
     + 'the query box as before',
     same(offered, [true, false]) && same(askedThere, [['more grain'], false, false, false]) && same(cannot, [true, true]) && copiedThere === copies && copies >= 2 && shut === false
     && same(backInPane, [true, 1]), [offered, askedThere, cannot, shut, backInPane]);
+
+  // ---- Edit, where the place a selection lies in says its text can be changed by hand (0389)
+  const plain = [offered[0], bar.classList.contains('edits')];                 // the document says no text of it can be changed: as above
+  syn.changes = true; syn.can = false;
+  const inPane = [(await select()).on, bar.classList.contains('edits')];
+  const inText = [(await select(900, 175, 'more grain', $('docline'))).on, bar.classList.contains('edits'), bar.classList.contains('copies')];
+  bar.querySelector('.edit').dispatch('click');
+  const editedThere = [syn.edited.slice(), at().on, syn.started.length];
+  await select(900, 175, 'more grain', $('docline')); syn.changes = false;      // the text can no longer be changed when Edit is pressed
+  bar.querySelector('.edit').dispatch('click');
+  const tooLate = [syn.edited.length, at().on];
+  const fixed = [(await select(900, 175, 'more grain', $('docline'))).on, bar.classList.contains('edits')];
+  await select(); bar.querySelector('.edit').dispatch('click');                // in the content pane no text is changed: a press on Edit there - its styles keep it out of sight - opens nothing
+  const paneOnly = [syn.edited.length, quoteOn()];
+  delete window.SynthesisUI;
+  check('Edit (0389): the bar has it where the place a selection lies in says the text selected can be changed by hand - in the synthesis\'s document, not in the content pane -, whether or '
+    + 'not the selection can be asked about; pressed, the text the selection stands in is handed to that place, and the bar goes. Where the text cannot be changed - or no longer can, '
+    + 'when Edit is pressed - nothing is opened',
+    same(plain, [true, false]) && same(inPane, [true, false]) && same(inText, [true, true, true]) && same(editedThere, [['opening:more grain'], false, 1]) && same(tooLate, [1, false])
+    && same(fixed, [true, false]) && same(paneOnly, [1, false]), [plain, inPane, inText, editedThere, tooLate, fixed, paneOnly]);
 
   // ---- the page's hooks, from the source
   const qp = js('query-processing.js'), ar = js('architect.js'), core = js('core.js'), cr = js('content-rendering.js'), shell = css('shell.css');
@@ -250,11 +274,13 @@ const quoteOn = () => quote.classList.contains('on');
   const left = [...scripts, ...sheets, ['index.html', html]].filter(([, s]) => OLD.some(o => s.includes(o))).map(([f]) => f);
   check('the popup this replaces is gone whole: its markup, its handlers, its variables, its scroll hooks, its styles', left.length === 0 && !/let (currentSelection|selectedText)\b/.test(core), left);
   check('a passage is no longer sent to the analyst under a question: its heading is written nowhere on the page', scripts.filter(([, s]) => s.includes('Task Context')).map(([f]) => f).join() === '');
-  check('shell.css: the bar is fixed - over the synthesis\'s dialog too, in whose document text is selected (0387) -, shown only while it is on - without Ask where it copies -, and Ask is greyed and takes no press while '
+  check('shell.css: the bar is fixed - over the synthesis\'s dialog too, in whose document text is selected (0387) -, shown only while it is on - without Ask, and the line after it, where it '
+    + 'copies; without Edit, and the line before it, where no text can be changed (0389) -, and Ask is greyed and takes no press while '
     + 'the query box is held, as a plot\'s chat button is; the quote is shown only while it is on, on one clipped line, a plot\'s picture - once there is one - in the mark\'s place',
     shell.includes('.selection-bar { position: fixed; z-index: 1003; display: none;') && shell.includes('.selection-bar.on { display: inline-flex; }')
     && Number(/#synthesisModal \{[^}]*z-index: (\d+);/.exec(css('dialogs.css'))[1]) < 1003
-    && shell.includes('.selection-bar.copies .ask, .selection-bar.copies .sep { display: none; }')
+    && shell.includes('.selection-bar.copies .ask, .selection-bar.copies .ask + .sep { display: none; }')
+    && shell.includes('.selection-bar:not(.edits) .edit, .selection-bar:not(.edits) .copy + .sep { display: none; }')
     && shell.includes('body.composer-locked .selection-bar button.ask, body.composer-locked #content-plot .plot-query-btn { opacity: .4; pointer-events: none; }') && shell.includes('.left-panel .query-quote { display: none;')
     && /\.left-panel \.query-quote img \{ display: none; [^}]*\}/.test(shell) && shell.includes('.left-panel .query-quote img[src] { display: block; }') && shell.includes('.left-panel .query-quote img[src] + svg { display: none; }')
     && shell.includes('.left-panel .query-quote.on { display: flex; }') && shell.includes('.left-panel .query-quote .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }'));

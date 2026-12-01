@@ -236,7 +236,8 @@ def walk_synthesis(page, mod, wa, edition, user):
     workflows the thread's card has a Synthesis button that opens it on its workflow, in the same dialog (0385) - where, past Change, the box holds the instructions it was written under.
     Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
     chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). The document is asked about (0387): words selected in it get the page's
-    bar, Ask opens a line under the paragraph, and the answer is a note there, kept with the synthesis. Returns the thread; the map is left open on the chain that was on screen."""
+    bar, Ask opens a line under the paragraph, and the answer is a note there, kept with the synthesis. Its texts are changed by hand (0389): the bar's Edit opens the paragraph where
+    it stands, as plain text, and Save keeps it with the synthesis - no call, no query. Returns the thread; the map is left open on the chain that was on screen."""
     tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
     rows0, month0 = len(usage_rows(wa, edition, user)), month_queries(page)
     open_maps(page, "workflow")
@@ -382,14 +383,14 @@ def walk_synthesis(page, mod, wa, edition, user):
     asked2 = page.evaluate(note_js)
     asks, record2 = usage_rows(wa, edition, user)[rows1:], json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".json")))
     said = lambda phrase, where, before: mod.EXPLAINED.format(passage=phrase, where=where, before=before)      # noqa: E731
-    check("the document asked about (0387): words selected in it with the mouse get the page's bar - over the dialog, with Ask -; Ask opens a line under the paragraph, the cursor in it, "
+    check("the document asked about (0387): words selected in it with the mouse get the page's bar - over the dialog, with Ask -; Ask opens a line under the paragraph - under its box: a text is drawn block by block (0389) -, the cursor in it, "
           "and nothing goes onto the query box. The question sent with Enter, its answer is a note under the paragraph, the passage marked: the call read the words selected and where "
           "they stand - in the synthesis. Words selected in the answer are asked about at that passage: the line stands under the note; Escape takes a question being typed away and "
           "leaves the dialog and the note; sent, the answer joins the note - the call read the first question, and that the passage is its",
-          up1 == {"over": True, "ask": True} and line1 == {"focus": True, "after": "P", "hint": "Ask about the words you selected", "box": False, "bar": False}
-          and asked1 == {"under": "P", "folds": [["What is this about?", True, said(words, "in the synthesis", 0)]], "marks": [words]}
+          up1 == {"over": True, "ask": True} and line1 == {"focus": True, "after": "DIV.sy-block", "hint": "Ask about the words you selected", "box": False, "bar": False}
+          and asked1 == {"under": "DIV", "folds": [["What is this about?", True, said(words, "in the synthesis", 0)]], "marks": [words]}
           and up2 == {"over": True, "ask": True} and line2["after"] == "DIV.xp-note" and escaped == [False, "flex", 1]
-          and asked2 == {"under": "P", "folds": [["What is this about?", False, said(words, "in the synthesis", 0)], ["Where exactly?", True, said("They stand", "at the passage of [1] again", 1)]], "marks": [words]},
+          and asked2 == {"under": "DIV", "folds": [["What is this about?", False, said(words, "in the synthesis", 0)], ["Where exactly?", True, said("They stand", "at the passage of [1] again", 1)]], "marks": [words]},
           (words, up1, line1, asked1, line2, escaped, asked2))
     check("... each question was one call beside the synthesis - the Explainer's, under a chain of its own that is neither the synthesis's nor a run of the thread - and a query of the "
           "month's (the self-hosted edition counts none); the synthesis keeps what was asked, at its passage",
@@ -409,6 +410,61 @@ def walk_synthesis(page, mod, wa, edition, user):
     check("words selected under the open note while the note stands at the document's upper edge, partly out of sight (0388): the bar comes and stays, with Ask, and the document does "
           "not move - until then the note was taken out of the layout while the words selected were read, the document moved under the selection, and the bar went as soon as it came",
           edge[0] > 0 and edge[1:] == [-40, True] and under == [True, True, "It found this", edge[0]], (edge, under))
+    # the document's texts changed by hand (0389): words selected with the mouse, the bar's Edit, the paragraph as plain text where it stood, typed into, Save
+    rows2, month2 = len(usage_rows(wa, edition, user)), month_queries(page)
+    block = "#synthesisModal .sy-doc [data-part='section'][data-block='1']"
+    was = record2["document"]["sections"][0]["text"].split("\n\n")
+    page.click("#synthesisModal .sy-doc .sy-by")          # a click elsewhere: the words selected before are let go - a press on selected words would drag them
+    select_words(page, block, "It found this")
+    up4 = page.evaluate("""() => { const b = document.querySelector('.selection-bar'), e = b.querySelector('.edit'), r = e.getBoundingClientRect();
+        return { edit: getComputedStyle(e).display !== 'none' && e.textContent, lines: [...b.querySelectorAll('.sep')].filter(s => getComputedStyle(s).display !== 'none').length,
+                 over: e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }""")
+    page.click(".selection-bar .edit")
+    page.wait_for_selector("#synthesisModal .sy-doc .xp-edit textarea", timeout=5000)
+    box = page.evaluate("""() => { const f = document.querySelector('#synthesisModal .sy-doc .xp-edit'), t = f.querySelector('textarea'), p = f.previousElementSibling, a = getComputedStyle(t), d = getComputedStyle(document.querySelector('#synthesisModal .sy-doc'));
+        return { focus: document.activeElement === t, holds: t.value, selected: t.value.slice(t.selectionStart, t.selectionEnd), stood: [p.dataset.part, p.dataset.sec, p.dataset.block, getComputedStyle(p).display],
+                 whole: t.scrollHeight <= t.clientHeight, wide: Math.round(t.getBoundingClientRect().width) === Math.round(f.getBoundingClientRect().width), letters: a.fontSize === d.fontSize && a.fontFamily === d.fontFamily,
+                 ways: [...f.querySelectorAll('button')].map(b => b.textContent), hint: (f.querySelector('.hint') || {}).textContent || '', bar: document.querySelector('.selection-bar').classList.contains('on'),
+                 marks: [...document.querySelectorAll('#synthesisModal .sy-doc .xp-mark')].map(m => m.textContent).join(''), notes: document.querySelectorAll('#synthesisModal .sy-doc .xp-note').length }; }""")
+    page.keyboard.type("By hand it reads")                # typed over the words selected
+    page.keyboard.press("Control+End")
+    page.keyboard.type(" A lead of 7.77 was hoped for.")
+    grown = page.evaluate("() => { const t = document.querySelector('#synthesisModal .sy-doc .xp-edit textarea'); return t.scrollHeight <= t.clientHeight; }")
+    page.click("#synthesisModal .sy-doc .xp-edit button[type='submit']")
+    page.wait_for_function("() => !document.querySelector('#synthesisModal .xp-edit') && / · edited /.test(document.querySelector('#synthesisModal .sy-doc .sy-by').textContent)", timeout=15000)
+    now = was[1].replace("It found this", "By hand it reads") + " A lead of 7.77 was hoped for."
+    edited = page.evaluate("""(sel) => { const d = document.querySelector('#synthesisModal .sy-doc'), t = e => e.textContent.replace(/\\s+/g, ' ').trim();
+        return { reads: t(d.querySelector(sel)), marked: [...d.querySelectorAll('.sy-flag')].map(t), by: t(d.querySelector('.sy-by')), marks: [...d.querySelectorAll('.xp-mark')].map(m => m.textContent).join(''),
+                 shown: getComputedStyle(d.querySelector(sel)).display }; }""", block)
+    record3 = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".json")))
+    plain = " ".join(re.sub(r"\[chain (\d+)\]", r"chain \1", now).split())
+    check("the document's texts changed by hand (0389): words selected in a paragraph get the bar with Edit, after Ask and Copy; Edit opens the paragraph where it stands - the paragraph "
+          "out of sight, its box in its place, as wide as the text and in its letters, as tall as its text: the text as it was written, a chain cited in brackets - which the box says stays "
+          "a link -, Save and Cancel; the cursor is in it, the words selected selected there, and the bar gone. Typed over them and at its end, the box grows with its text; Save keeps "
+          "it: the paragraph reads as typed, a number in it that is none of the numbers kept is marked, the line under the title says the document was edited, and the passage asked "
+          "about elsewhere keeps its mark",
+          up4 == {"edit": "Edit", "lines": 2, "over": True}
+          and box == {"focus": True, "holds": was[1], "selected": "It found this", "stood": ["section", "0", "1", "none"], "whole": True, "wide": True, "letters": True, "ways": ["Save", "Cancel"],
+                      "hint": "[chain 1] stays a link to chain 1", "bar": False, "marks": words, "notes": 0}
+          and grown and edited["reads"] == plain and "7.77" in edited["marked"] and edited["by"].startswith(doc["by"] + " · edited ") and edited["marks"] == words and edited["shown"] == "block",
+          (up4, box, grown, edited, plain))
+    check("... kept with the synthesis: the section's text whole - the paragraph before it as it was -, the number marked under its section, the day of the edit; what was asked about the "
+          "document stays. No call was made and it is no query of the month's",
+          record3["document"]["sections"][0]["text"] == was[0] + "\n\n" + now and "7.77" in record3["document"]["flags"].get("0", [])
+          and abs(record3["document"]["edited"] - time.time()) < 600 and {k: v for k, v in record3["document"].items() if k not in ("sections", "flags", "edited")}
+          == {k: v for k, v in record2["document"].items() if k not in ("sections", "flags")} and record3["asked"] == record2["asked"]
+          and len(usage_rows(wa, edition, user)) == rows2 and month_queries(page) == month2, (record3["document"]["sections"][0]["text"], record3["document"].get("flags"), month2))
+    select_words(page, "#synthesisModal .sy-doc h1", mod.SYNTHESIS_TITLE.split(",")[0][5:])
+    page.click(".selection-bar .edit")
+    page.wait_for_selector("#synthesisModal .sy-doc .xp-edit.title textarea", timeout=5000)
+    page.keyboard.type("Never kept")
+    titled = page.evaluate("() => { const t = document.querySelector('#synthesisModal .xp-edit textarea'), h = getComputedStyle(document.querySelector('#synthesisModal .sy-doc h1')), a = getComputedStyle(t); return [t.value, a.fontSize === h.fontSize && a.fontWeight === h.fontWeight]; }")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    left = page.evaluate("() => [!!document.querySelector('#synthesisModal .xp-edit'), getComputedStyle(document.getElementById('synthesisModal')).display, document.querySelector('#synthesisModal .sy-doc h1').textContent]")
+    record4 = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".json")))
+    check("... the title opens the same way, in the title's letters; Escape takes the box away and leaves the dialog: the title stands as it was, and nothing was sent",
+          titled == [mod.SYNTHESIS_TITLE.replace(mod.SYNTHESIS_TITLE.split(",")[0][5:], "Never kept"), True] and left == [False, "flex", mod.SYNTHESIS_TITLE] and record4 == record3, (titled, left))
     page.click("#synthesisModal .sy-doc .sy-fig .pl")
     page.wait_for_function("() => document.getElementById('plotFullscreenModal').classList.contains('visible')", timeout=10000)
     page.wait_for_timeout(300)
@@ -452,6 +508,7 @@ def walk_synthesis(page, mod, wa, edition, user):
     library = page.evaluate("() => getComputedStyle(document.getElementById('workflowManagerModal')).display")
     card_marks = page.evaluate("""() => { const d = document.querySelector('#synthesisModal .sy-doc');
         return [[...d.querySelectorAll('.xp-mark')].map(m => m.textContent).join(''), d.querySelectorAll('.xp-note').length]; }""")
+    card_edit = page.evaluate("(sel) => { const d = document.querySelector('#synthesisModal .sy-doc'); return [/ · edited /.test(d.querySelector('.sy-by').textContent), d.querySelector(sel).textContent.replace(/\\s+/g, ' ').trim()]; }", block)
     page.click('#synthesisModal [data-act="change"]')      # on a page that has only just loaded the thread: the first live case held the page for good here
     page.wait_for_function("() => document.querySelectorAll('#synthesisModal .sy-chain').length > 0 && !document.querySelector('#synthesisModal .sy-working')", timeout=20000)
     changed, held = synthesis_on_screen(page), page.evaluate("() => SynthesisUI.state.busy")
@@ -464,14 +521,14 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.wait_for_function("(c) => String(currentData.chain_id) === c", arg=on, timeout=20000)
     check("Saved workflows: the thread's card has a Synthesis button beside Routine; it brings the workflow on screen and opens the dialog on it - the one the map opens (0385: it was a "
           "reader of its own, with Open the workflow and PDF as its ways out): the library shuts, and the document stands with its steps and its bar - Change, PDF, Saved - and with the "
-          "passage asked about marked, its note shut: what was asked comes with the record (0387). Change, on a "
+          "passage asked about marked, its note shut: what was asked comes with the record (0387) - and the paragraph as it was changed by hand, the document saying it was edited (0389). Change, on a "
           "page that has only just loaded the thread, goes to Pick with the marks as they are kept, and nothing is held; on to the Outline - the one kept, as the person left it, and no "
           "call made for it -, the box holds the instructions the synthesis was written under (0386)",
           from_card["step"] == "doc" and from_card["steps"] and from_card["doc"]["ways"] == ["Change", "PDF", "Saved"] and from_card["doc"]["h1"] == mod.SYNTHESIS_TITLE
           and from_card["sub"] == "this thread · 4 chains" and library == "none"
           and changed["step"] == "pick" and [r[2] for r in changed["rows"]] == [{"key": "Key", "supporting": "Supporting", "out": "Leave out"}[m] for m in marks] and held == ""
-          and again == [[wish, False], "What the trial found", 0] and card_marks == [words, 0],
-          (from_card, library, changed["step"], changed["rows"], held, again, card_marks))
+          and again == [[wish, False], "What the trial found", 0] and card_marks == [words, 0] and card_edit == [True, plain],
+          (from_card, library, changed["step"], changed["rows"], held, again, card_marks, card_edit))
     # a chain's box clicked on the Workflow map (0375): one that answered, not on screen
     k = next(i + 1 for i, r in enumerate(runs) if r.get("status") == "answered" and ids[i] != on)
     open_maps(page, "workflow")

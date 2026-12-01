@@ -37,7 +37,7 @@
                     later: 'A plot can be asked about once its analysis has finished.', blind: 'Answered without the picture.' };
     const TABS = ['answer', 'code', 'code_exec_results'];      // the tabs a passage can be asked about, as their contents are named (content-rendering.js)
     const PLOT = 'plot';                                       // the Plots tab: a plot is asked about whole
-    const OURS = '.xp-note, .xp-lost';                         // what is drawn into a tab here: no part of the tab's own text
+    const OURS = '.xp-note, .xp-lost, .xp-edit';               // what is drawn into a text: no part of the text's own - a note, a lost passage's line, the box a text is changed in (synthesis.js)
     const NOTE = '.markdown-content .xp-note';                 // the open note of a passage: in its tab's text
     const NO_MATH = 'pre, code, .answer-sources';              // where no formula is set (content-rendering.js renderLatex)
 

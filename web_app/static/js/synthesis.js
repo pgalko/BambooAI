@@ -15,13 +15,18 @@
 // marked, and what was asked about it stands in a note under it, as in a tab of an analysis. What was asked is kept
 // with the synthesis, and goes when the document is written again.
 //
+// The document's texts can be changed by hand (0389): the bar's Edit opens the text the selection stands in - the
+// title, a heading, a paragraph, a point of the limitations - where it stands, as plain text; Save keeps it with the
+// synthesis, Cancel leaves it as it was. No call is made. The line under the title says the document was edited;
+// written again it is another, and the question before replacing says that the edits go.
+//
 // The dialog is opened from the Workflow map (workflowGraph.js, head()): until a synthesis is written, from the bar at
 // the top of the map - Create Synthesis -; then from its box over the chains, which lights the chains it is written
 // from under the pointer (0375: one box, dashed until written, did both). In Saved workflows, the card of a thread
 // with a synthesis has a Synthesis button: the workflow is brought on screen and the dialog opens on it - the one
 // dialog, with every control (0385: until then a reader of its own; fromCard()).
 //
-// window.SynthesisUI = { head, open, holds, dressCard, asks, build, lines, WORDS, state, records } - the dialog is made on
+// window.SynthesisUI = { head, open, holds, dressCard, asks, edits, build, lines, WORDS, state, records } - the dialog is made on
 // first use; the ways in - the map's bar and box, the card's button - carry their own handlers
 
 (function () {
@@ -48,12 +53,16 @@
         unwritten: 'Nothing is written yet', outlineHelp: 'Click a name to change it. Drag sections, or the chains, numbers and plots between them. In a section × takes an item out of it; elsewhere × leaves it out of the synthesis.',
         write: 'Write', minute: 'About a minute.', query: ' Counts as one query.', outlineAgain: 'Outline again', back: 'Back to pick',
         instructions: { name: 'Custom instructions', optional: '— optional', hint: 'What to lead with, what to stress or play down, what to give in detail.' },
-        replace: (when, asked) => 'This replaces the synthesis written on ' + when + (asked ? ', and what was asked about it' : '') + '.', replaceYes: 'Replace', replaceNo: 'Keep it',
+        replace: (when, edited, asked) => {
+            const also = [edited ? 'your edits to it' : '', asked ? 'what was asked about it' : ''].filter(Boolean);
+            return 'This replaces the synthesis written on ' + when + (also.length ? (also.length > 1 ? ', ' : ', and ') + also.join(' and ') : '') + '.';
+        }, replaceYes: 'Replace', replaceNo: 'Keep it',
         ask: { hint: 'Ask about the words you selected', send: 'Ask', wait: 'An answer is being written. Wait for it.' },
+        edit: { save: 'Save', cancel: 'Cancel', cited: n => '[chain ' + n + '] stays a link to chain ' + n },
         working: { pick: 'Marking the chains…', outline: 'Making the outline…', write: (d, of) => 'Writing ' + (d < of - 1 ? 'section ' + (d + 1) + ' of ' + (of - 1) : 'the opening') + '…' },
         keyNumbers: 'Key numbers', what: 'What', chainCol: 'Chain', numberCol: 'Number', limitsHead: 'Limitations and open questions',
         appendix: 'Appendix: supporting plots', contents: 'Contents', openingToc: 'Opening',
-        by: (k, s, n, when) => 'Synthesis of ' + (k + s) + ' of the thread\'s ' + n + ' chains: ' + k + ' key, ' + s + ' supporting · written ' + when,
+        by: (k, s, n, when, edited) => 'Synthesis of ' + (k + s) + ' of the thread\'s ' + n + ' chains: ' + k + ' key, ' + s + ' supporting · written ' + when + (edited ? ' · edited ' + edited : ''),
         since: n => n + (n === 1 ? ' chain was' : ' chains were') + ' added since this was written.', change: 'Change', pdf: 'PDF',
         flag: 'Not among the numbers you kept.', figure: k => 'Figure ' + k + '.',
         busy: 'An analysis is running. Wait for it to end, or stop it.', wait: 'The synthesis is being made. Wait for it.',
@@ -71,10 +80,12 @@
     const SEND_ICON = '<svg viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
     const QUESTION = 4000;         // characters of a question about the document, at most: as a question is kept (analyst/brief.py, QUESTION_CHARS)
     const INSTRUCTIONS = 1000;     // characters of the person's instructions for the document, at most: as the engine bounds them (analyst/synthesis.py, INSTRUCTIONS_CHARS)
+    const TEXT = { title: 200, heading: 140, opening: 12000, section: 12000, limitations: 12000 };      // characters of a text of the document, at most: as the engine keeps one (TITLE_CHARS, HEADING_CHARS, TEXT_CHARS)
 
     const st = { open: false, thread: null, step: 'pick', chains: [], picks: null, why: {}, outline: null, instructions: '', record: null, figures: {},
                  opened: {}, folded: {}, busy: '', progress: null, confirm: false, saving: false,
-                 note: '', line: null, asking: null };      // what was asked about the document: the note that is open, the question being typed, the exchange being written
+                 note: '', line: null, asking: null,        // what was asked about the document: the note that is open, the question being typed, the exchange being written
+                 edit: null };                              // the text of the document being changed by hand: which it is, as it was, as the box holds it
     const records = {};            // of each thread the page has asked about: {record} as the server keeps it, or {asking: true}
     let modal = null, opener = null;
 
@@ -233,7 +244,7 @@
                 '<button class="ui-btn ghost sm sy-add" data-act="add-sec">' + WORDS.addSection + '</button>' + tray + fixed(...WORDS.limits) +
                 fixed(...WORDS.appendixPart, appendixPlots().map(id => build.item('pt', id)).join('')) + '</div>';
             const when = st.record && st.record.document ? day(st.record.document.when) : '';
-            const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when, ((st.record && st.record.asked) || []).length > 0)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
+            const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when, !!st.record.document.edited, (st.record.asked || []).length > 0)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
                 '<button class="ui-btn sm" data-act="keep">' + WORDS.replaceNo + '</button></span></div>' : '';
             // the person's instructions for the document (0386), over Write: a field of the kit, held while a step is made
             const box = '<div class="ui-field sy-instructions"><label for="sy-instructions">' + WORDS.instructions.name + ' <span class="ui-muted">' + WORDS.instructions.optional + '</span></label>' +
@@ -254,6 +265,28 @@
             });
             return html;
         },
+        // A text of the document that can be changed by hand (0389), as markup: `open`, where it stands - what Edit finds
+        // it by (partAt()) -, `rest`. While it is being changed it is hidden and its box follows it: its words stay in the
+        // document, so a passage asked about there keeps its mark. In print: the markup alone
+        own(open, rest, print, part, sec = null, block = null) {
+            if (print) return open + rest;
+            const e = st.edit, mine = !!e && e.part === part && e.sec === sec && e.block === block, box = mine ? build.editor(e) : '';
+            return open + ' data-part="' + part + '"' + (sec == null ? '' : ' data-sec="' + sec + '"') + (block == null ? '' : ' data-block="' + block + '"') + (mine ? ' hidden' : '') + rest +
+                (box && part === 'limitations' ? '<li class="sy-editing">' + box + '</li>' : box);
+        },
+        // a text of the document block by block (blocks()): on the page each in a box of its own, which Edit opens; in print as it is
+        part(md, flags, print, part, sec = null) {
+            return blocks(md).map((b, k) => { const html = build.text(b, flags, print); return print ? html : build.own('<div class="sy-block"', '>' + html + '</div>', false, part, sec, k); }).join('\n');
+        },
+        // The box a text is changed in: the text as it was written - plain, a chain cited as [chain 2] -, Save and Cancel
+        // under it; where the text cites a chain, the box says that the citation stays a link
+        editor(e) {
+            const cited = /\[chains?\s+(\d+)/i.exec(e.text), off = e.saving ? ' disabled' : '';
+            return '<form class="xp-edit ' + e.part + '"><textarea rows="1" maxlength="' + TEXT[e.part] + '"' + off + '>' + esc(e.text) + '</textarea><div class="row">' +
+                '<button type="submit" class="ui-btn primary sm"' + (e.saving || !savable(e) ? ' disabled' : '') + '>' + WORDS.edit.save + '</button>' +
+                '<button type="button" class="ui-btn sm" data-act="unedit"' + off + '>' + WORDS.edit.cancel + '</button>' +
+                (cited ? '<span class="hint">' + esc(WORDS.edit.cited(cited[1])) + '</span>' : '') + '</div></form>';
+        },
         // a figure of the document: in the text after its section - Figure 1 - or in the appendix - A1 -, the same size either way
         figure(id, doc, inText, print) {
             const p = doc.plots[id];
@@ -265,13 +298,15 @@
             const flags = doc.flags || {};
             const table = doc.numbers.length ? '<h2 id="sy-numbers">' + WORDS.keyNumbers + '</h2><table class="ui-table sy-numbers"><tr><th>' + WORDS.numberCol + '</th><th>' + WORDS.what + '</th><th>' + WORDS.chainCol + '</th></tr>' +
                 doc.numbers.map(i => { const x = doc.facts[i]; return '<tr><td>' + build.value(x) + '</td><td>' + esc(x.what) + '</td><td>' + build.cite(x.n, print) + '</td></tr>'; }).join('') + '</table>' : '';
-            const sections = doc.sections.map((s, k) => '<h2 id="sy-s' + k + '">' + (k + 1) + '. ' + esc(s.heading) + '</h2>' + build.text(s.text, flags[String(k)], print) + s.figures.map(f => build.figure(f, doc, true, print)).join('')).join('');
-            const limits = '<h2 id="sy-limits">' + WORDS.limitsHead + '</h2><ul>' + doc.limitations.map(p => '<li>' + build.text(p, flags.closing, print).replace(/^<p>|<\/p>\s*$/g, '') + '</li>').join('') + '</ul>';
+            const sections = doc.sections.map((s, k) => build.own('<h2 id="sy-s' + k + '"', '>' + (k + 1) + '. ' + esc(s.heading) + '</h2>', print, 'heading', k) +
+                build.part(s.text, flags[String(k)], print, 'section', k) + s.figures.map(f => build.figure(f, doc, true, print)).join('')).join('');
+            const limits = '<h2 id="sy-limits">' + WORDS.limitsHead + '</h2><ul>' +
+                doc.limitations.map((p, k) => build.own('<li', '>' + build.text(p, flags.closing, print).replace(/^<p>|<\/p>\s*$/g, '') + '</li>', print, 'limitations', null, k)).join('') + '</ul>';
             const appendix = doc.appendix.length ? '<h2 id="sy-appendix">' + WORDS.appendix + '</h2>' + doc.appendix.map(f => build.figure(f, doc, false, print)).join('') : '';
-            return build.text(doc.opening, flags.closing, print) + table + sections + limits + appendix;
+            return build.part(doc.opening, flags.closing, print, 'opening') + table + sections + limits + appendix;
         },
-        // what the document says of itself under its title: how many chains, which kind, when
-        by(doc) { return WORDS.by(doc.kept.key.length, doc.kept.supporting.length, doc.chains, day(doc.when)); },
+        // what the document says of itself under its title: how many chains, which kind, when it was written - and when it was edited, where it was
+        by(doc) { return WORDS.by(doc.kept.key.length, doc.kept.supporting.length, doc.chains, day(doc.when), doc.edited ? day(doc.edited) : ''); },
         doc() {
             const doc = st.record.document, more = Math.max(0, listing().length - doc.chains);
             const toc = '<div class="sy-toc"><div class="ui-side-label">' + WORDS.contents + '</div><a data-act="toc" data-to="sy-top">' + WORDS.openingToc + '</a>' +
@@ -282,7 +317,7 @@
                 : '<button class="ui-btn sm sy-keep" data-act="save" title="' + esc(WORDS.keep.tip) + '"' + (st.saving ? ' disabled' : '') + '>' + BOOKMARK + (st.saving ? WORDS.keep.saving : WORDS.keep.save) + '</button>';
             const bar = '<div class="sy-docbar">' + (more ? '<span class="new"><i></i>' + esc(WORDS.since(more)) + '</span>' : '') + '<span class="sp"></span>' +
                 '<button class="ui-btn sm" data-act="change"' + (st.busy ? ' disabled' : '') + '>' + WORDS.change + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button>' + keep + '</div>';
-            return '<div class="sy-body doc">' + toc + '<div class="sy-docwrap" id="sy-top">' + bar + '<article class="sy-doc"><h1>' + esc(doc.title) + '</h1><p class="sy-by">' +
+            return '<div class="sy-body doc">' + toc + '<div class="sy-docwrap" id="sy-top">' + bar + '<article class="sy-doc">' + build.own('<h1', '>' + esc(doc.title) + '</h1>', false, 'title') + '<p class="sy-by">' +
                 esc(build.by(doc)) + '</p>' + build.article(doc, false) + '</article></div></div>';
         }
     };
@@ -311,24 +346,33 @@
         modal.addEventListener('click', onClick);
         modal.addEventListener('change', onChange);
         modal.addEventListener('focusout', onEdit);
-        // what is typed is taken as it is typed - the instructions, a question about the document -: the dialog drawn again shows it as it stands
+        // what is typed is taken as it is typed - the instructions, a question about the document, a text being changed -:
+        // the dialog drawn again shows it as it stands. A text's box grows with it, and Save is there while it can be saved
         modal.addEventListener('input', e => {
-            if (e.target.id === 'sy-instructions') st.instructions = e.target.value;
-            else if (st.line && e.target.closest && e.target.closest('.xp-ask')) st.line.question = e.target.value;
+            const box = e.target, form = box.closest ? box.closest('.xp-ask, .xp-edit') : null;
+            if (box.id === 'sy-instructions') st.instructions = box.value;
+            else if (st.line && form && form.classList.contains('xp-ask')) st.line.question = box.value;
+            else if (st.edit && form && form.classList.contains('xp-edit')) { st.edit.text = box.value; fit(box); form.querySelector('button[type="submit"]').disabled = !savable(st.edit); }
         });
-        modal.addEventListener('submit', e => { e.preventDefault(); send(); });
+        modal.addEventListener('submit', e => { e.preventDefault(); if (e.target.closest && e.target.closest('.xp-edit')) amend(); else send(); });
         // the line of a question left with nothing typed goes
         modal.addEventListener('focusout', e => { if (st.line && !st.line.question.trim() && e.target.closest && e.target.closest('.xp-ask')) { st.line = null; draw(); } });
-        modal.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.getAttribute && e.target.getAttribute('data-edit')) { e.preventDefault(); e.target.blur(); } });
+        // Enter ends a name of the outline, and saves a title or a heading of the document: each is one line
+        modal.addEventListener('keydown', e => {
+            if (e.key !== 'Enter' || !e.target.getAttribute) return;
+            if (e.target.getAttribute('data-edit')) { e.preventDefault(); e.target.blur(); }
+            else if (e.target.closest('.xp-edit.title, .xp-edit.heading')) { e.preventDefault(); amend(); }
+        });
         modal.addEventListener('dragstart', onDrag);
         modal.addEventListener('dragover', e => { if (e.target.closest && e.target.closest('[data-drop], .sy-sec')) e.preventDefault(); });
         modal.addEventListener('drop', onDrop);
         // Escape shuts the dialog, but not while a plot is open full size over it: that view shuts first (content-rendering.js),
-        // so the dialog hears the key before it does. A question being typed goes first, and the dialog stays
+        // so the dialog hears the key before it does. A question being typed, or a text being changed, goes first, and the
+        // dialog stays
         document.addEventListener('keydown', e => {
             if (e.key !== 'Escape' || !st.open || fullSize()) return;
             e.stopPropagation();
-            if (st.line) { st.line = null; draw(); } else close();
+            if (st.line) { st.line = null; draw(); } else if (st.edit) unedit(); else close();
         }, true);
         return modal;
     }
@@ -338,13 +382,19 @@
         const sub = WORDS.sub(items().filter(ended).length);
         const body = st.step === 'doc' ? build.doc() : (st.step === 'outline' ? build.outline() : build.pick());
         const scrolled = Array.from(m.querySelectorAll('.sy-list, .sy-outline, .sy-docwrap, .sy-side')).map(el => [el.className, el.scrollTop]);
-        const typing = !!m.querySelector('.xp-ask input') && document.activeElement === m.querySelector('.xp-ask input');
+        const active = document.activeElement || document.body, cursor = FIELD.test(active.tagName) && m.contains(active) && active.closest('.xp-ask, .xp-edit') ? [active.selectionStart, active.selectionEnd] : null;
         m.innerHTML = '<div class="sy-dlg" data-step="' + st.step + '">' + build.head(sub) + body + '</div>';
         scrolled.forEach(([cls, top]) => { const el = m.querySelector('.' + cls.split(' ')[0]); if (el && top) el.scrollTop = top; });
         drawPlots(m);
         dress();
-        if (typing && m.querySelector('.xp-ask input')) m.querySelector('.xp-ask input').focus();      // a question being typed stays the one typed into
+        // the field typed in - a question's line, a text's box - is made anew with the dialog: it stays the one typed in, the cursor where it was
+        const field = m.querySelector('.xp-ask input, .xp-edit textarea');
+        if (field && field.closest('.xp-edit')) fit(field);
+        if (field && cursor) { field.focus(); field.setSelectionRange(cursor[0], cursor[1]); }
     }
+    const FIELD = /^(INPUT|TEXTAREA)$/;
+    // a text's box as tall as its text: the text's height, and the box's own lines above and below it
+    function fit(box) { if (box.scrollHeight) { box.style.height = 'auto'; box.style.height = box.scrollHeight + box.offsetHeight - box.clientHeight + 'px'; } }
     // The plots - of the chains in Pick and in the outline, as the page holds them; of the document, as kept -, each a
     // picture of the plot drawn at the size it was made for, shrunk where it stands: its words shrink with it, so nothing
     // overlaps. A click opens the plot itself, full size (zoom())
@@ -455,6 +505,7 @@
         st.chains = []; st.picks = { chains: {}, numbers: [], plots: {}, off: [] }; st.why = {};
         st.instructions = '';                                        // the person's instructions come with the marks, as the synthesis keeps them (pick)
         st.note = ''; st.line = null; st.asking = null;              // no note open, no question being typed
+        st.edit = null;                                              // and no text being changed
         Object.keys(held).forEach(k => delete held[k]);
         if (st.record.document) { st.step = 'doc'; show(); figuresOf(tid); return; }
         st.step = 'pick';
@@ -548,11 +599,11 @@
     }
     // Where a selection in the document can be asked about: its passage - the document's text it holds, and which of
     // its occurrences there - and the words selected. A selection in a note, or one that touches a marked passage, is
-    // at that note's passage: the question is a follow-up. Nothing while a step is being made, or where the selection
-    // lies outside the document
+    // at that note's passage: the question is a follow-up. Nothing while a step is being made or a text is being
+    // changed, or where the selection lies outside the document
     function passageAt(range) {
         const text = article(), node = range.commonAncestorContainer, el = node.nodeType === 1 ? node : node.parentElement;
-        if (!text || st.busy || !text.contains(el)) return null;
+        if (!text || st.busy || st.edit || !text.contains(el)) return null;
         const T = tools(), note = el.closest('.xp-note'), mark = note || Array.from(text.querySelectorAll('.xp-mark')).find(m => range.intersectsNode(m));
         const quote = T.words(range, Array.from(text.querySelectorAll('.xp-note')));      // a selection that runs across a note holds none of its words
         if (mark) { const n = notes()[mark.dataset.k]; return n ? Object.assign({ passage: n.passage, at: n.at, quote }, ASK) : null; }
@@ -564,7 +615,7 @@
     // Ask on a selection (selection.js): the line under the passage's paragraph, the cursor in it. A passage asked about
     // before has its note open over the line
     function start(at) {
-        if (!article() || st.busy) return;
+        if (!article() || st.busy || st.edit) return;
         st.line = Object.assign({ question: '' }, at);
         if (notes().find(n => n.key === tools().key(at)).asked.length) st.note = tools().key(at);
         draw();
@@ -592,6 +643,70 @@
         draw();
     }
 
+    // ------------------------------------------------------------ a text of the document changed by hand (0389)
+    // Edit on a selection (selection.js) opens the text the selection stands in, where it stands: the title, a section's
+    // heading, a block of the opening or of a section's text, a point of the limitations - not the numbers' table, a
+    // figure, or what was asked. The box holds the text as it was written. Save sends the text whole - its other blocks
+    // as they are - and the server keeps it (analyst/synthesis.py, edited()): what comes back is what the document is
+    // drawn with. A block emptied goes; a blank line in one makes two; each line of a point's box is a point. One text
+    // at a time, and no question meanwhile
+    //
+    // a text as its blocks: what stands between blank lines - a paragraph, a list -, each drawn of its own
+    const blocks = md => String(md || '').split(/\n\s*\n/).map(b => b.replace(/^\n+|\s+$/g, '')).filter(Boolean);
+    // the text a block is one of - the opening's, a section's -, and the text a place names, as the document has them
+    const whole = (doc, w) => (w.part === 'opening' ? doc.opening : (doc.sections[w.sec] || {}).text);
+    function sourceOf(doc, w) {
+        if (w.part === 'title') return doc.title;
+        if (w.part === 'heading') return (doc.sections[w.sec] || {}).heading;
+        return w.part === 'limitations' ? doc.limitations[w.block] : blocks(whole(doc, w))[w.block];
+    }
+    // whether what the box holds can be saved: a title, a heading, and the one block or point a text has left are not left empty
+    function savable(e) {
+        const doc = st.record.document, n = e.part === 'limitations' ? doc.limitations.length : (e.part === 'opening' || e.part === 'section' ? blocks(whole(doc, e)).length : 1);
+        return n > 1 || !!e.text.trim();
+    }
+    // The text a selection stands in, where it can be changed by hand: the one its first word lies in, with the words
+    // selected. Nothing in a note, in the numbers' table or under a figure; while a step is being made; or while a
+    // text is being changed already
+    function partAt(range) {
+        const text = article(), node = range.startContainer, el = node.nodeType === 1 ? node : node.parentElement;
+        if (!text || st.busy || st.edit || !text.contains(el) || el.closest('.xp-note, .xp-lost')) return null;
+        const own = el.closest('[data-part]'), n = v => (v == null ? null : Number(v));
+        return own ? { part: own.dataset.part, sec: n(own.dataset.sec), block: n(own.dataset.block), quote: tools().words(range, Array.from(text.querySelectorAll('.xp-note'))) } : null;
+    }
+    // Edit on a selection: the text's box in its place, the cursor in it - the words selected are selected in the box
+    // where the text has them once, so that typing replaces them. A question being typed, and the open note, go
+    function edit(at) {
+        const was = article() && !st.busy && !st.edit ? sourceOf(st.record.document, at) : null;
+        if (was == null) return;
+        st.edit = { part: at.part, sec: at.sec, block: at.block, was, text: was };
+        st.line = null; st.note = '';
+        draw();
+        const box = modal.querySelector('.xp-edit textarea'), k = at.quote ? was.indexOf(at.quote) : -1, once = k >= 0 && was.indexOf(at.quote, k + 1) < 0;
+        box.focus();
+        box.setSelectionRange(once ? k : was.length, once ? k + at.quote.length : was.length);
+    }
+    // Save: the text whole as the box leaves it - and nothing sent where nothing was changed. What the server keeps is
+    // what the document is drawn with; where it keeps nothing the reason is said, and the box stays as typed
+    function amend() {
+        const e = st.edit, doc = st.record.document, tid = st.thread;
+        if (!e || e.saving || !savable(e)) return;
+        if (e.text === e.was) { unedit(); return; }
+        const put = (all, mine) => all.slice(0, e.block).concat(mine, all.slice(e.block + 1));
+        const text = e.part === 'title' || e.part === 'heading' ? e.text
+            : e.part === 'limitations' ? put(doc.limitations, e.text.split('\n').filter(l => l.trim())).join('\n') : put(blocks(whole(doc, e)), blocks(e.text)).join('\n\n');
+        e.saving = true; draw();
+        post('/synthesis/edit', { thread_id: tid, part: e.part, section: e.sec, text, as_of: doc.edited || doc.when }).then(r => r.json()).catch(() => null).then(d => {
+            const record = d && d.synthesis && d.synthesis.document ? d.synthesis : null, mine = st.edit === e;
+            e.saving = false;
+            if (record) { records[tid] = { record }; if (st.thread === tid) st.record = record; if (mine) st.edit = null; redraw(); }
+            else if (mine) say((d && d.error) || WORDS.none + ': ' + WORDS.unreachable + '.');
+            draw();
+        });
+    }
+    // Cancel, Escape: the text as it was
+    function unedit() { st.edit = null; draw(); }
+
     // ------------------------------------------------------------ what the person does
     function onClick(e) {
         const t = e.target;
@@ -613,8 +728,10 @@
         else if (act === 'replace') { st.confirm = false; write(); }
         else if (act === 'keep') { st.confirm = false; draw(); }
         else if (act === 'change') {
+            st.edit = null;                                          // a text being changed is left as it was
             if (!st.chains.length) { st.step = 'pick'; pick(false); } else { st.step = 'pick'; draw(); }
         }
+        else if (act === 'unedit') unedit();
         else if (act === 'add-sec') { st.outline.sections.push({ heading: WORDS.newSection, purpose: '', chains: [], numbers: [], plots: [] }); draw(); }
         else if (act === 'drop-sec') { st.outline.sections.splice(Number(b.getAttribute('data-sec')), 1); draw(); }
         else if (act === 'drop-item') { leave(b.getAttribute('data-kind'), id, !!b.closest('.sy-sec[data-sec]')); draw(); }
@@ -776,5 +893,7 @@
     }
     window.SynthesisUI = { head, open, holds, dressCard, build, lines, WORDS, state: st, records,
                            // the document as a place where text is selected and asked about (selection.js): its element while it is on screen, a selection's place, Ask on a place
-                           asks: { root: article, place: passageAt, start } };
+                           asks: { root: article, place: passageAt, start },
+                           // ... and changed by hand (0389): the text a selection stands in, Edit on it
+                           edits: { part: partAt, start: edit } };
 })();

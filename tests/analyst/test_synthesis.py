@@ -90,12 +90,13 @@ check("... the outline places each key plot in the section it shows, and no supp
       "each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section." in " ".join(S.PROMPTS["outline"].split()), None)
 _ask = " ".join(S.PROMPTS["ask"].split())
 check("the ask part (0387): a question about a passage of the document is answered and no more - a few plain sentences, in the question's language -; a number about the data is one the "
-      "document or its chains hold, and none is computed; what takes a new result, or the document written another way, is said in a sentence and not attempted; what was asked before "
-      "is built on. It lists what it reads - the document, its numbers, its chains, the conversation, where the passage stands, the passage, the question - and replies with the answer alone",
+      "document or its chains hold, and none is computed; what takes a new result, the document written another way, or its words changed by hand (0389), is said in a sentence and not "
+      "attempted; what was asked before is built on. It lists what it reads - the document, its numbers, its chains, the conversation, where the passage stands, the passage, the question "
+      "- and replies with the answer alone",
       "1. Answer what is asked about the passage, and stop. A few plain sentences, about eighty words; more only where the question asks for more. In the language of ASKED." in _ask
       and "5. A number about the data is one the document or its chains hold: under NUMBERS, in the document, or in a chain's lines. Give no other, and compute none." in _ask
       and "6. Where the question asks for something to be computed, changed or tried, say in one sentence what it takes: a new question in the thread for a new result; Change, in the "
-          "document's bar, to have the document written another way. Do not attempt it." in _ask
+          "document's bar, to have the document written another way; Edit, beside Ask, to change its words by hand. Do not attempt it." in _ask
       and "7. CONVERSATION is what the person asked about this document before, about this passage and about others. Build on it" in _ask
       and all(f"- {part}:" in _ask for part in ("DOCUMENT", "NUMBERS", "CHAINS", "CONVERSATION", "WHERE", "PASSAGE", "ASKED")) and _ask.endswith("## Your reply The answer and nothing else."), None)
 _DOMAIN = re.compile(r"\b(athletes?|altitude|sea.level|heart.rate|HR|HRmax|hr_max|pace|runners?|race|marathon|venues?|surfaces?|terrain|km|laps?|weekly load|gap years|site name|F1|Formula|drivers?)\b", re.I)
@@ -377,11 +378,59 @@ check("... a question asked later reads what was asked about the document before
 m12 = Model("", "  ")
 check("... no answer to keep: a thread with no document written, and a document asked about as often as one may be, are said so and no call is made; an empty reply is asked for once "
       "more - in an explanation's words, which ask for the answer -, and empty twice it ends on the reason, the calls counted",
-      why_not(lambda: S.answer(Model(), MAT, {"picks": PICKS}, asked1)) == (S.NOT_WRITTEN, 0) and S.NOT_WRITTEN == "This thread has no synthesis written: there is nothing to ask about."
+      why_not(lambda: S.answer(Model(), MAT, {"picks": PICKS}, asked1)) == ("This thread has no synthesis written: there is nothing to ask about.", 0)
       and why_not(lambda: S.answer(Model(), MAT, dict(RECORD, asked=[said1] * explain.EXCHANGES), asked1)) == (S.ASKED_OUT, 0)
       and S.ASKED_OUT == "This synthesis was asked about 100 times, and that is the most."
       and why_not(lambda: S.answer(m12, MAT, RECORD, asked1)) == ("No explanation was written: the model's reply could not be used (it is empty).", 2)
       and m12.seen[1][1] == m12.seen[0][1] + "\n\nYour last reply could not be read: it is empty. Reply with the answer and nothing else.", [u[-90:] for s, u, k in m12.seen])
+
+# ------------------------------------------------------------------------------- a text changed by hand
+WAS = json.dumps(doc, sort_keys=True)
+_ed = lambda part, section, text, of=doc, as_of=None: S.edited(of, part, section, text, of.get("edited") or of["when"] if as_of is None else as_of)          # noqa: E731
+_but = lambda d, *keys: {k: v for k, v in d.items() if k not in keys + ("edited", "flags")}          # noqa: E731
+_DRAWS = [dict(doc["sections"][0], text="By 4,250 draws, 0.9 [chain 1] (Figure 1)."), dict(doc["sections"][1], text="Level.")]
+check("the numbers of the document's texts that are none of those kept (0389: one function of the document, the writing's and an edit's): by text - a section's under its place, the "
+      "opening's and the limitations' together under closing -, a text with none not named; a number the caption of one of its plots holds is none to mark. What the writing marked is "
+      "what the document says of itself",
+      S.flagged(doc) == doc["flags"] == {"1": ["0.97"]} and S.flagged(doc8) == doc8["flags"]
+      and S.flagged(dict(doc, opening=doc["opening"] + " A lead of 0.61.", limitations=doc["limitations"] + ["A gap of 7.77 was not seen."])) == {"1": ["0.97"], "closing": ["0.61", "7.77"]}
+      and S.flagged(dict(doc, sections=_DRAWS)) == {"0": ["0.9", "4250"]}
+      and S.flagged(dict(doc, sections=_DRAWS, plots={**doc["plots"], "r1:2": dict(doc["plots"]["r1:2"], caption="The gap resampled 4,250 times")})) == {"0": ["0.9"]}, S.flagged(dict(doc, sections=_DRAWS)))
+e_title, e_head, e_open = _ed("title", None, "  B leads;\n C does not "), _ed("heading", 1, " C matches\tA "), _ed("opening", None, "\n By hand [chain 1]. \n")
+e_text, e_points = _ed("section", 0, " One.\n\nTwo. "), _ed("limitations", None, "- One site.\n\n* Six   seasons.\n-0.15 is the lower end.\n• ")
+check("edited (0389): the document with one of its texts as the person changed it by hand - the title and a section's heading on one line; the opening and a section's text without the "
+      "blanks at their ends, a blank line in one as typed; the limitations a point a line, the mark of a list before one dropped - not the minus of a number -, a line of blanks no "
+      "point. Nothing else of the document changes, and the document it was made from is left as it was. A text is cut where a written one is",
+      e_title["title"] == "B leads; C does not" and _but(e_title, "title") == _but(doc, "title")
+      and e_head["sections"] == [doc["sections"][0], dict(doc["sections"][1], heading="C matches A")] and _but(e_head, "sections") == _but(doc, "sections")
+      and e_open["opening"] == "By hand [chain 1]." and _but(e_open, "opening") == _but(doc, "opening")
+      and e_text["sections"] == [dict(doc["sections"][0], text="One.\n\nTwo."), doc["sections"][1]] and _but(e_text, "sections") == _but(doc, "sections")
+      and e_points["limitations"] == ["One site.", "Six seasons.", "-0.15 is the lower end."] and _but(e_points, "limitations") == _but(doc, "limitations")
+      and json.dumps(doc, sort_keys=True) == WAS and "edited" not in doc and S.EDITED == ("title", "opening", "heading", "section", "limitations")
+      and [len(_ed("title", None, "x" * 300)["title"]), len(_ed("heading", 0, "y" * 300)["sections"][0]["heading"]), len(_ed("opening", None, "z" * 13000)["opening"]),
+           len(_ed("section", 1, "z" * 13000)["sections"][1]["text"]), sum(map(len, _ed("limitations", None, "\n".join(["p" * 999] * 13))["limitations"]))]
+      == [S.TITLE_CHARS, S.HEADING_CHARS, S.TEXT_CHARS, S.TEXT_CHARS, 11988], (e_title["title"], e_head["sections"][1], e_points["limitations"]))
+e_none, e_one = _ed("section", 1, "C is level with A [chain 2]."), _ed("opening", None, doc["opening"] + " A lead of 0.61.")
+e_two = _ed("title", None, "By hand", of=e_one)
+check("... the numbers are marked afresh: one typed that is none of the numbers kept is marked under its text - the opening's and the limitations' under closing -, and one taken out is "
+      "marked no more. The document says when it was edited, and the next edit is of the document as that one left it. A text sent as it stands - its blanks, its list marks aside - "
+      "changes nothing: the document as it was, no day of an edit",
+      e_none["flags"] == {} and e_one["flags"] == {"1": ["0.97"], "closing": ["0.61"]} and _ed("limitations", None, "\n".join(doc["limitations"]) + "\nA lead of 0.61.")["flags"] == {"1": ["0.97"], "closing": ["0.61"]}
+      and abs(e_one["edited"] - time.time()) < 60 and e_two["title"] == "By hand" and e_two["opening"] == e_one["opening"] and e_two["edited"] >= e_one["edited"] and e_two["flags"] == e_one["flags"]
+      and _ed("title", None, " " + doc["title"] + "\n") is doc and _ed("limitations", None, "\n".join("- " + p for p in doc["limitations"]) + "\n\n") is doc
+      and _ed("section", 0, doc["sections"][0]["text"] + " ") is doc and _ed("heading", 1, doc["sections"][1]["heading"]) is doc, (e_none["flags"], e_one["flags"]))
+_why = lambda *args: why_value(S.edited, *args)          # noqa: E731
+check("... what cannot be kept is said, in words for the person: a thread with no document written; a document that has changed since the page read it - written again, or edited "
+      "elsewhere: the text is not laid over it -; a text that is none of the document's - no such text, a section that is not there or is not named by its place, a text that is no "
+      "text -; a text left empty, the limitations left without a point",
+      _why(None, "title", None, "T", 1) == _why({"picks": 1}.get("document"), "title", None, "T", None) == "This thread has no synthesis written: there is nothing to edit."
+      and [_why(doc, "title", None, "T", doc["when"] + 1), _why(doc, "title", None, "T", None), _why(e_one, "title", None, "T", doc["when"])] == [S.CHANGED] * 3
+      and S.CHANGED == "The synthesis has changed since this page read it. Close it and open it again."
+      and [_why(doc, *bad, doc["when"]) for bad in (("numbers", None, "T"), ("section", 2, "T"), ("section", -1, "T"), ("section", "0", "T"), ("heading", True, "T"), ("heading", None, "T"),
+                                                    ("title", None, 7), ("opening", None, None), ("limitations", None, ["a point"]))] == [S.NO_TEXT] * 9
+      and S.NO_TEXT == "The synthesis has no such text to edit."
+      and [_why(doc, *bad, doc["when"]) for bad in (("title", None, " \n "), ("heading", 0, ""), ("opening", None, "  "), ("section", 0, "\n"), ("limitations", None, "- \n\n• "))] == [S.LEFT_EMPTY] * 5
+      and S.LEFT_EMPTY == "A text of the synthesis cannot be left empty.", [_why(doc, "section", 2, "T", doc["when"]), _why(doc, "title", None, " ", doc["when"])])
 
 # ------------------------------------------------------------------------------- as it is kept
 work = tempfile.mkdtemp(prefix="synthesis_")
