@@ -22,6 +22,8 @@ SELECT = ("activateTab('answer'); " + FINISHED + "const p = document.querySelect
 MARKED = open(os.path.join(HERE, 'fixtures', 'marked_stub.js')).read()
 # the synthesis of a thread (2026-11-29, docs/SYNTHESIS_DESIGN.md): a thread of six chains and its synthesis (tools/fixtures/synthesis.js, synthesis.json)
 SYNTHESIS = open(os.path.join(HERE, 'fixtures', 'synthesis.js')).read()
+# a report changed by hand in the Answer tab (0390): the report as the server keeps it (tools/fixtures/edit.js, edit.json)
+EDIT = open(os.path.join(HERE, 'fixtures', 'edit.js')).read()
 ASKED = (MARKED + "activateTab('%s'); " + FINISHED
          + "ExplainUI.restore(responses[currentResponseIndex]); setTimeout(() => document.querySelector('#content-%s .xp-mark').click(), 400);")
 # a plot of the analysis, drawn by the page's own function - a figure the library's stand-in draws - with what was asked about it
@@ -57,6 +59,8 @@ STATES = {
     'explain_note': ASKED % ('answer', 'answer'),
     'explain_code': ASKED % ('code', 'code'),
     'explain_plot': PLOT,                                # a plot asked about (2026-11-28): the questions under its figure, in its card; the count on its button
+    'answer_editing': MARKED + EDIT + "galleryEdit.editing();",       # a part of the report being changed by hand (0390): its box where the paragraph stood
+    'answer_edited': MARKED + EDIT + "galleryEdit.edited();",         # ... and changed: the tab says when, the line under the report names a number typed by hand
     'dlg_account': "showSubscriptionModal(false);",
     'dlg_usage': "UsageUI.open();",                      # the dialog over tools/fixtures/usage.json (2026-10-31)
     'dlg_usage_analyses': "UsageUI.open(); setTimeout(()=>{ document.querySelector('.us-tabs [data-tab=analyses]').click(); setTimeout(()=>{ const it=document.querySelector('.us-list .it'); it && it.click(); }, 200); }, 300);",
@@ -107,6 +111,7 @@ def render_all(out, light=False):
     fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'simplify.json'))))     # its report in plain language, as the server gives it when asked (2026-11-28)
     fixtures.update(trace_answer(ROOT))                                                   # its code trace, with its steps in plain words (2026-11-28)
     fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'synthesis.json'))))    # the synthesis of a thread and the answers of its steps (2026-11-29)
+    fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'edit.json'))))         # a report as the server keeps it, as written and changed by hand (0390)
     fixtures['/get_threads']['threads'][1]['synthesis'] = {'when': 1795950000, 'title': 'Regime B gives more grain than A on the same soil'}      # ... a saved thread with one: its card's button
     usage_fx = os.path.join(HERE, 'fixtures', 'usage.json')                               # the usage dialog's answers (2026-10-31): a synthetic month, made on demand
     if not os.path.exists(usage_fx):

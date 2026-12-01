@@ -523,10 +523,11 @@ async function asked(where, question, answer) {
     cr.includes('const source = codeElement.textContent;') && cr.includes('navigator.clipboard.writeText(source)') && cr.includes('new Blob([source], { type: \'text/x-python\' })')
     && cr.indexOf('const source = codeElement.textContent;') < cr.indexOf('hljs.highlightElement(codeElement);') && !cr.includes('writeText(codeElement.textContent)'));
   const guards = fs.readdirSync(path.join(web, 'static', 'js')).filter(f => f.endsWith('.js')).map(f => [f, (js(f).match(/protectLatexDelimiters\(/g) || []).length]).filter(g => g[1]);
-  check('Markdown with formulas is turned into the page\'s HTML in one place - the formulas are kept from the parser once: the Answer, its plain version and a note\'s answer all go through it. The same '
-    + 'function tells this module a text that still holds a formula\'s source',
-    same(guards, [['content-rendering.js', 2], ['explain.js', 1]]) && cr.includes('let finalContent = markdownToHtml(data);') && js('simplify.js').includes('let html = markdownToHtml(text);')
-    && js('explain.js').includes('markdownToHtml(x.answer)'), guards);
+  check('Markdown with formulas is turned into the page\'s HTML in one place - the formulas are kept from the parser once: the Answer, its plain version and a note\'s answer all go through it; '
+    + 'a text as its blocks is made beside it, the formulas kept the same way (0390). The same function tells this module a text that still holds a formula\'s source',
+    same(guards, [['content-rendering.js', 3], ['explain.js', 1]]) && cr.includes('let finalContent = markdownToHtml(data);')
+    && js('simplify.js').includes('plain(text, sources) { return build.dressed(markdownToHtml(text), sources); }') && js('explain.js').includes('markdownToHtml(x.answer)')
+    && cr.includes('function markdownBlocks(text) {\n    const { text: guarded, placeholders } = protectLatexDelimiters(text)') && !/marked\.(lexer|parser|parse)\(/.test(js('edit.js') + js('simplify.js') + js('explain.js')), guards);
   // ---- the tools for a passage in a text, lent to the synthesis's document (0387)
   const T = E.text, lentText = doc.createElement('article'); doc.body.appendChild(lentText);
   lentText.innerHTML = '<p>The lead holds on clay.</p><ul><li>On sand it cannot be told.</li></ul>';
@@ -544,8 +545,16 @@ async function asked(where, question, answer) {
   check('the tools for a passage in a text are lent to the synthesis\'s document (0387), which is no tab: a text read, a passage found and marked in it, its note put under its paragraph - in '
     + 'a list at the end of its item - within the text given, and filled; the note\'s words are none of the text; and the words of a selection, read (0388). A mark outside the content '
     + 'pane is none of this module\'s: a click on it opens and shuts nothing in the pane',
-    same(lent, ['count,fill,find,held,key,lose,put,read,sign,unmark,words,wrap', ['0:holds on clay', '1:cannot be told'], ['p', 'div.xp-note', 'ul'], 'Why there?', '1', 'li', false, 'synthesis\n\n0\nholds on clay'])
+    same(lent, ['count,fill,find,held,key,lose,ours,put,read,sign,unmark,words,wrap', ['0:holds on clay', '1:cannot be told'], ['p', 'div.xp-note', 'ul'], 'Why there?', '1', 'li', false, 'synthesis\n\n0\nholds on clay'])
     && openBefore === openAfter && E.build.note(lentNote).startsWith('<details open><summary>Why there?</summary>'), [lent, openBefore, openAfter]);
+  // ---- what the module says for the report changed by hand (edit.js, 0390)
+  const shown = [E.finished() === responses[currentResponseIndex], E.view('answer'), E.view('code')];
+  responses[currentResponseIndex].status = 'framing'; const unfinished = E.finished(); delete responses[currentResponseIndex].status;
+  const aside = doc.createElement('div'); aside.innerHTML = '<p class="xp-held">A part being changed.</p><form class="xp-edit"><textarea>its box</textarea></form><p>The next part.</p>';
+  E.plain(aside);
+  check('what the module says for the report changed by hand (edit.js, 0390): the finished analysis on screen - none for a chain that is no finished analysis - and the version of its '
+    + 'report in view; what is drawn into a text, as a selector. The export\'s copy of a tab has a part that stood aside for its box in its place, and no box',
+    same(shown, [true, 'technical', '']) && unfinished === null && T.ours === '.xp-note, .xp-lost, .xp-edit' && aside.innerHTML === '<p class="">A part being changed.</p><p>The next part.</p>', [shown, unfinished, aside.innerHTML]);
   // a passage of the pane whose note has the number of a mark outside it: opened, its note stands under it in the pane
   const paneMark = $('contentOutput').querySelectorAll('.xp-mark').find(m => ['0', '1'].includes(m.dataset.k) && !m.classList.contains('lost'));
   if (doc.querySelector('.markdown-content .xp-note')) await click(doc.querySelector('.markdown-content .xp-note').previousElementSibling.querySelector('.xp-mark') || paneMark);
@@ -562,9 +571,9 @@ async function asked(where, question, answer) {
     /\n:is\(#contentOutput, #synthesisModal\) \.xp-mark \{[^}]*border-bottom: 1px dashed var\(--c-model\);[^}]*background: var\(--accent-bg-hover\);[^}]*cursor: pointer; \}/.test(tabsCss)
     && /\n:is\(#contentOutput, #synthesisModal\) \.xp-note \{[^}]*border-left: 2px solid var\(--c-model\);[^}]*font-family: var\(--font-ui\);[^}]*white-space: normal;[^}]*\}/.test(tabsCss)
     && tabsCss.includes(BOTH + ' .xp-lost {') && tabsCss.includes(BOTH + ' .xp-note .live .a { white-space: pre-wrap; }') && tabsCss.includes(BOTH + ' .xp-note .live .a::after {'), '');
-  check('... and looks the same in the document of a thread\'s synthesis, which is asked about the same way (0387): every rule of a mark and of a note holds in the content pane and in the '
-    + 'synthesis\'s dialog alike, and none is the pane\'s alone - the plots\' quiet notes aside, which are the Plots tab\'s',
-    (tabsCss.match(/^:is\(#contentOutput, #synthesisModal\) [^{]*\.xp-/gm) || []).length === 18 && !/^#contentOutput [^{]*\.xp-/m.test(tabsCss)
+  check('... and looks the same in the document of a thread\'s synthesis, which is asked about the same way (0387): every rule of a mark and of a note - and of the box a text is changed in '
+    + '(0390) - holds in the content pane and in the synthesis\'s dialog alike, and none is the pane\'s alone - the plots\' quiet notes aside, which are the Plots tab\'s',
+    (tabsCss.match(/^:is\(#contentOutput, #synthesisModal\) [^{]*\.xp-/gm) || []).length === 24 && !/^#contentOutput [^{]*\.xp-/m.test(tabsCss)
     && (tabsCss.match(/^#content-plot \.xp-note/gm) || []).length === 3, (tabsCss.match(/^[^\n{]*\.xp-[^{]*\{/gm) || []).length);
   const send = qp.slice(qp.indexOf('function handleQuerySubmit('), qp.indexOf("window.authService.fetch('/query'"));
   check('a plot\'s chat button puts the plot on the query box: its own question row is gone - markup, handlers, styles - and with it the page\'s way of sending a picture with an analysis',

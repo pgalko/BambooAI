@@ -154,7 +154,8 @@ Added in 0389. The product owner: an Edit option beside Ask and Copy, so that a 
 his mockup drew it, the paragraph opens where it stands, as plain text, with Save and Cancel.
 
 - **The bar** has **Edit** after Ask and Copy where the text selected can be changed (`selection.js`: a place where
-  text is selected may say which text a selection stands in; the content pane says none).
+  text is selected may say which text a selection stands in; the content pane said none until 0390, when the
+  report in the Answer tab became one - `edit.js`, whose box this dialog draws its own with: `EditUI.box`).
 - **What can be changed**: the title, a section's heading, a paragraph of the opening or of a section, a point of
   the limitations. Not the key numbers' table, a figure or its caption, a heading every synthesis has, or what was
   asked.

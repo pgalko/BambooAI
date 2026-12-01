@@ -107,6 +107,13 @@ window.T = {
              quote: { on: getComputedStyle(quote).display !== 'none', words: quote.querySelector('.t').textContent, whole: quote.querySelector('.t').title, remove: mid(quote.querySelector('button')),
                       clipped: quote.querySelector('.t').scrollWidth > quote.querySelector('.t').clientWidth, height: quote.getBoundingClientRect().height },
              box_text: document.getElementById('queryInput').value, folded: document.getElementById('leftPanel').classList.contains('collapsed') }; },
+  edit() {             // the box a part of the report is changed in (0390): what it holds, what is selected in it, whether the cursor is there and the part stands aside; the tab's line that says
+                       // when the report was edited, the lines quoted under the report, and the tab's parts top to bottom
+    const tab = document.getElementById('content-answer'), body = tab.querySelector('.markdown-content'), form = tab.querySelector('.xp-edit'), field = form && form.querySelector('textarea');
+    return { box: field ? { text: field.value, selected: field.value.slice(field.selectionStart, field.selectionEnd), focus: document.activeElement === field, words: [...form.querySelectorAll('button')].map(b => b.textContent),
+                            aside: getComputedStyle(form.previousElementSibling).display === 'none', fits: field.scrollHeight <= field.clientHeight + 2, hint: (form.querySelector('.hint') || {}).textContent || '' } : null,
+             edited: (tab.querySelector('.answer-edited') || {}).textContent || '', quotes: [...body.querySelectorAll(':scope > blockquote')].map(q => q.textContent.trim()),
+             first: [...body.children].slice(0, 4).map(e => e.tagName + (e.classList.contains('xp-held') ? ' aside' : '')), text: body.textContent }; },
   notes() {            // the marks, each with its note's number, its words and its tab; the notes, each with where it stands and what it holds
     const box = e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
     return { marks: [...document.querySelectorAll('.xp-mark')].map(m => [m.dataset.k, m.textContent, m.closest('.tab-content').id.slice(8), m.classList.contains('lost')]),
@@ -140,8 +147,10 @@ Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { windo
 """
 # The server, as the page sees it. Every call is kept. A question about a passage is answered as the server answers
 # it - the answer in pieces, then everything asked about the analysis so far - or as the suite says (window.__explain);
-# what was asked about a chain is given when the page asks for it. No other call is answered, so nothing arrives later
-# to draw the page again under the test (the executor's status check, answered, clears the tabs and opens the Data tab)
+# what was asked about a chain is given when the page asks for it. The report of the analysis is given as the server
+# keeps it (0390), and one changed by hand is kept as sent, the guards' line under it as the suite says
+# (window.__checked). No other call is answered, so nothing arrives later to draw the page again under the test (the
+# executor's status check, answered, clears the tabs and opens the Data tab)
 def trim(value):
     """A value as a check's detail shows it: a picture's base64 cut short."""
     if isinstance(value, dict):
@@ -151,11 +160,13 @@ def trim(value):
     return value[:48] + "..." if isinstance(value, str) and len(value) > 400 and " " not in value else value
 
 
-SERVER = """window.__sent = []; window.__kept = {}; window.__explain = null; window.__reply = ''; window.__ms = 0;
+SERVER = """window.__sent = []; window.__kept = {}; window.__explain = null; window.__reply = ''; window.__ms = 0; window.__report = null; window.__checked = '';
 window.authService = Object.assign(window.authService || {}, { fetch: (url, opts) => {
   const body = opts && opts.body ? JSON.parse(opts.body) : null; window.__sent.push([url, body]);
   if (url === '/explain') return window.__explain ? window.__explain(body) : window.__stream(body);
   if (url.startsWith('/explain/')) return Promise.resolve({ ok: true, json: async () => ({ asked: window.__kept[url.split('/').pop()] || [] }) });
+  if (url === '/report/edit') window.__report = Object.assign({}, window.__report, { [body.version]: { text: body.text, under: '\\n\\n> ' + window.__checked }, edited: 1796036700 });
+  if (url.startsWith('/report/')) return Promise.resolve({ ok: true, json: async () => ({ report: window.__report }) });
   return new Promise(() => {}); } });
 window.__stream = body => { const key = String(body.chain_id), enc = new TextEncoder(), text = window.__reply, ms = window.__ms, pieces = text.match(/\\S+\\s*/g) || [];
   return Promise.resolve(new Response(new ReadableStream({ start(c) { let i = 0; const step = () => {
@@ -166,6 +177,7 @@ window.__stream = body => { const key = String(body.chain_id), enc = new TextEnc
 # a finished analysis: its tabs drawn by the page's own functions, and the chain kept as the page keeps one when its run ends
 FILL = """([answer, plain, code, output, thread, chain]) => {
   currentData.simplifiedAnswer = plain; currentData.chain_id = chain; currentData.thread_id = thread; currentData.queryText = 'Which regime gives the highest yield?';
+  window.__report = { technical: { text: answer, under: '' }, plain: { text: plain, under: '' }, edited: null, title: 'Yield under the three watering regimes', sources: [] };
   createOrUpdateTab('answer', answer); createOrUpdateTab('code', code); createOrUpdateTab('plot', []); createOrUpdateTab('code_exec_results', output);
   createOrUpdateTab('brief', '<div class="markdown-content"><p>What the answer is for: which regime to keep next season</p></div>');
   document.getElementById('content-plot').innerHTML = '<p>Yield by regime, for each soil type</p>';
@@ -285,8 +297,8 @@ with sync_playwright() as pw:
     check("text selected with the mouse: the bar - Ask, Copy - stands over the selection, not on it, where the pointer let go, inside the window",
           s["on"] and s["asks"] and s["words"] == ["Ask", "Copy"] and over and abs(s["bar"]["x"] + s["bar"]["w"] / 2 - (line["x"] + line["w"] - 1)) <= 2
           and s["bar"]["y"] >= 8 and s["bar"]["x"] + s["bar"]["w"] <= 1440 - 8, s)
-    check("no Edit on the bar here (0389): Edit is on it only where the text selected can be changed by hand, and no text of the content pane is - one line stands between Ask and Copy, "
-          "and none after Copy", s["on"] and s["edits"] is False and s["lines"] == 1, s)
+    check("Edit is on the bar here too (0390): the text selected is a part of a finished analysis' report, which can be changed by hand - a line stands between Ask and Copy, and one "
+          "after Copy", s["on"] and s["edits"] is True and s["lines"] == 2, s)
     check("the bar takes nothing: the selection is still there, the focus has not moved, and the text is marked in the colour it always was",
           s["selected"] == PHRASE and s["focus"] == "BODY"
           and p.page.evaluate("getComputedStyle(document.querySelector('#content-answer p'), '::selection').backgroundColor") == "rgba(140, 231, 182, 0.3)", s)
@@ -863,6 +875,59 @@ with sync_playwright() as pw:
     p.click(held["copy"])
     check("the query box held (a run's view, the Pathfinder replying): Ask is greyed and takes no press, Copy works",
           s["on"] and look == ["0.4", "none"] and not held["quote"]["on"] and held["on"] and len(p.page.evaluate("window.__copies")) == copies + 1, (look, held))
+    check("nothing went wrong on this page either", p.errors[p.offline:] == [], p.errors[p.offline:])
+    p.close()
+
+    # ---- Edit (0390): the part of the report a selection begins in, changed by hand where it stands (edit.js)
+    p = Page(browser)
+    PARAGRAPH = f"Regime B gave the highest yield in this trial. Its lead over regime A is clear on loam and on clay; {PHRASE}."
+    p.select()
+    p.page.click(".selection-bar .edit")
+    p.page.wait_for_selector("#content-answer .xp-edit textarea", timeout=5000)
+    p.page.wait_for_timeout(200)
+    e, s = p.page.evaluate("T.edit()"), p.state()
+    read = [url for url, _ in p.page.evaluate("window.__sent") if url.startswith("/report")]
+    check("Edit on the bar (0390): the paragraph the selection begins in is open where it stood - aside, its box in its place, as tall as its text - holding the paragraph as it was "
+          "written; the words selected are selected in the box and the cursor is there; Save and Cancel stand under it; the bar is gone. The page read the report from the server, once",
+          e["box"] is not None and e["box"]["text"] == PARAGRAPH and e["box"]["selected"] == PHRASE and e["box"]["focus"] and e["box"]["aside"] and e["box"]["fits"]
+          and e["box"]["words"] == ["Save", "Cancel"] and e["first"] == ["H1", "P aside", "FORM", "P"] and not s["on"] and read == [f"/report/{THREAD}/{CHAIN}"], (e, s["on"], read))
+    BY_HAND = "on sand the gap is 12 % either way"
+    p.page.evaluate("window.__checked = 'CHECK: 1 number(s) in this report were not printed by any cell (12). Treat them as unverified.'")
+    p.page.keyboard.type(BY_HAND)                              # typed over the words selected
+    p.page.click("#content-answer .xp-edit button[type=submit]")
+    p.page.wait_for_selector("#content-answer .answer-edited", timeout=5000)
+    p.page.wait_for_timeout(300)
+    e = p.page.evaluate("T.edit()")
+    posted = [body for url, body in p.page.evaluate("window.__sent") if url == "/report/edit"]
+    check("... typing replaces the words selected. Save sends the report whole - its other parts as they are, the paragraph as typed - with the stamp of the report read; the tab is drawn "
+          "from what the server keeps: the paragraph as typed, the guards' line quoted under the report, no box, and over the report the day it was edited",
+          len(posted) == 1 and posted[0] == {"thread_id": THREAD, "chain_id": CHAIN, "version": "technical", "text": ANSWER.replace(PHRASE, BY_HAND), "as_of": None}
+          and e["box"] is None and BY_HAND in e["text"] and PHRASE not in e["text"] and e["quotes"] == ["CHECK: 1 number(s) in this report were not printed by any cell (12). Treat them as unverified."]
+          and e["edited"].startswith("Edited ") and e["first"] == ["H1", "P", "P", "OL"], (posted[0]["text"][:200] if posted else None, e["edited"], e["quotes"], e["first"]))
+    p.elsewhere()
+    p.page.evaluate("document.querySelector('#content-answer .markdown-content > blockquote').scrollIntoView({ block: 'center' })")      # the line stands under the report, far down the tab
+    p.page.wait_for_timeout(200)
+    s = p.select("this report were not printed")
+    quoted = [s["on"], s["edits"]]
+    p.elsewhere()
+    p.page.evaluate("T.scroller().scrollTop = 0")
+    p.page.wait_for_timeout(200)
+    p.select("gave the highest")
+    p.page.click(".selection-bar .edit")
+    p.page.wait_for_selector("#content-answer .xp-edit textarea", timeout=5000)
+    again = p.page.evaluate("T.edit()")["box"]
+    p.page.keyboard.type("typed and left")
+    p.page.keyboard.press("Escape")
+    p.page.wait_for_timeout(200)
+    left = p.page.evaluate("T.edit()")
+    p.tab("code")
+    s = p.select("groupby")
+    in_code = [s["on"], s["edits"]]
+    check("... a line the guards put under the report is not the person's to change: the bar there has no Edit. Edit again opens the paragraph as it now reads, with no reading of the "
+          "server; Escape leaves it as it was, and nothing is sent. In the Code tab the bar has no Edit: only the report is changed by hand",
+          quoted == [True, False] and again is not None and again["text"] == PARAGRAPH.replace(PHRASE, BY_HAND) and again["selected"] == "gave the highest" and left["box"] is None
+          and "typed and left" not in left["text"] and left["first"] == ["H1", "P", "P", "OL"] and in_code == [True, False]
+          and len([1 for url, _ in p.page.evaluate("window.__sent") if url.startswith("/report")]) == 2, (quoted, again, left["first"], in_code))
     check("nothing went wrong on this page either", p.errors[p.offline:] == [], p.errors[p.offline:])
     p.close()
     browser.close()

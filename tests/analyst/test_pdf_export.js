@@ -16,6 +16,10 @@ check('with a head: the kicker, the report\'s title, no lead, then the question 
   && full.rows[1][0] === 'Data' && full.rows[1][1] === head.data && full.rows[2][0] === 'Prepared' && full.rows[2][1] === day + ' with BambooAI · Deep mode · every number re-computed from the recorded cells and reproduced', JSON.stringify(full));
 const plain = m.pdfHeadModel({ queryText: question, reportHead: head, summaryViewMode: 'simplified' }, now);
 check('the plain-language view says so in the Prepared row', plain.rows[2][1].endsWith(' · plain-language version'));
+const edited = m.pdfHeadModel({ queryText: question, reportHead: Object.assign({}, head, { edited: 1796036700 }), summaryViewMode: 'simplified' }, now);
+check('a report changed by hand says so last in the Prepared row, with the day it was (0390); one never changed says nothing of it',
+  edited.rows[2][1].endsWith(' · plain-language version · edited ' + new Date(1796036700 * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }))
+  && !/edited/.test(plain.rows[2][1]) && !/edited/.test(full.rows[2][1]), edited.rows[2][1]);
 const differed = m.pdfHeadModel({ queryText: question, reportHead: Object.assign({}, head, { replay: 'differed', mode: '' }) }, now);
 check('a replay that differed is said as such; no mode, no mode word', differed.rows[2][1] === day + ' with BambooAI · the re-computation differed from the report - read the CHECK lines');
 const bare = m.pdfHeadModel({ queryText: 'What did he write about tired legs in August?' }, now);

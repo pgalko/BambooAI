@@ -181,6 +181,8 @@ class Run:
                                     # 0 in a run made before 2026-11-28, whose plain version was written when it ended
     rewrite: str = ""               # the report in plain language: written when the person asks for it (2026-11-28; at the run's end before)
     title: str = ""                 # the report's title (2026-10-17): its first line, a statement of what was found, for the Answer tab and the export
+    edited: float = 0.0             # when the report, or its plain version, was last changed by hand (analyst/edit.py, 0390): the page's
+                                    # copy of the report is as old as this says; 0 where it never was
     replay_status: str = ""         # reproduced | differed | failed | (empty = not run)
     replay_script: str = ""
     status: str = "running"         # running | answered | asked | stopped | failed | framing (the brief is being written; no analysis yet)

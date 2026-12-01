@@ -14,8 +14,8 @@
 // A thread's synthesis has the bar too (0387): in its document Ask opens a line under the paragraph, where the
 // question is typed and its answer will stand (synthesis.js) - the query box is not in view there.
 //
-// Edit is on the bar where the text selected can be changed by hand (0389): in the synthesis's document, where it
-// opens the text the selection stands in.
+// Edit is on the bar where the text selected can be changed by hand: in the synthesis's document (0389) and in the
+// Answer tab of a finished analysis (0390, edit.js), where it opens the text the selection stands in.
 //
 // window.SelectionUI = { initialize, send, unquote, plot }
 
@@ -43,10 +43,11 @@
     // box and is explained where it stands (explain.js). The document of a thread's synthesis, while it is on screen:
     // the question is typed under the passage's paragraph (synthesis.js). Each: its element, a selection's place in it -
     // nothing where it cannot be asked about - and Ask on a place; and, where its text can be changed by hand (0389),
-    // the text a selection stands in - nothing where it cannot be changed - and Edit on it
+    // the text a selection stands in - nothing where it cannot be changed - and Edit on it: in the content pane the
+    // part of a finished analysis' report (edit.js, 0390)
     function hosts() {
-        const doc = window.SynthesisUI || null, text = doc ? doc.asks.root() : null;
-        return [{ root: byId('contentOutput'), place: range => window.ExplainUI.place(range), ask: quote }]
+        const doc = window.SynthesisUI || null, text = doc ? doc.asks.root() : null, report = window.EditUI || null;
+        return [{ root: byId('contentOutput'), place: range => window.ExplainUI.place(range), ask: quote, part: range => (report ? report.part(range) : null), edit: at => report.start(at) }]
             .concat(text ? [{ root: text, place: doc.asks.place, ask: doc.asks.start, part: doc.edits.part, edit: doc.edits.start }] : []);
     }
     const hostOf = node => hosts().find(h => h.root.contains(node)) || null;

@@ -188,6 +188,16 @@
 :is(#contentOutput, #synthesisModal) .xp-note .live .a { white-space: pre-wrap; }      /* an answer being written is plain text: its lines as they come */
 :is(#contentOutput, #synthesisModal) .xp-note .live .a::after { content: ''; display: inline-block; width: 7px; height: 13px; margin-left: 2px; vertical-align: -2px; background: var(--accent-color); animation: sp-pulse .9s steps(2) infinite; }
 :is(#contentOutput, #synthesisModal) .xp-note .blind { margin: 5px 0 0 13px; font-size: var(--fs-meta); color: var(--text-tertiary); }      /* a plot's answer written without its picture */
+/* a text being changed by hand - of the synthesis's document (0389), of a report in the Answer tab (0390): its box where the text stood, plain
+   text in the text's own letters, Save and Cancel under it. A table's rows and a block of code are not broken: each line is one */
+:is(#contentOutput, #synthesisModal) .xp-edit { margin-bottom: 14px; }
+:is(#contentOutput, #synthesisModal) .xp-edit textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px 11px; border: 1px solid var(--c-model); border-radius: var(--r-2); outline: none; background: var(--bg-secondary); color: var(--text-primary); font: inherit; resize: none; overflow: hidden; }
+:is(#contentOutput, #synthesisModal) .xp-edit textarea:disabled { opacity: .55; }
+:is(#contentOutput, #synthesisModal) .xp-edit textarea[wrap="off"] { overflow-x: auto; white-space: pre; font-family: var(--font-mono); font-size: 12.5px; }
+:is(#contentOutput, #synthesisModal) .xp-edit .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+:is(#contentOutput, #synthesisModal) .xp-edit .hint { margin-left: auto; font-size: var(--fs-small); color: var(--text-tertiary); }
+#content-answer .xp-edit.heading textarea { font-size: 16px; font-weight: 600; }
+#content-answer .xp-held { display: none !important; }      /* the part of the report being changed stands aside for its box */
 /* what was asked about a plot (2026-11-28): under the figure, in the plot's card - quiet, as a caption is: no box of its own, no rule
    between the questions, the open question not in bold. The plot's button says how many questions there are */
 #content-plot .xp-note { position: static; margin: 0; padding: 7px 14px 11px; border: none; border-radius: 0; background: none; }

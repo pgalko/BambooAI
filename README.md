@@ -259,6 +259,13 @@ analysis and press **Ask**. The question you type is answered in a few plain sen
 the passage, which stays marked. No analysis starts: it is one short model call on the Pathfinder's
 seat. To follow up, select words in the note or in the marked passage and press **Ask** again.
 
+To change the report itself, select text in the **Answer** tab and press **Edit**. The paragraph opens
+where it stands, as it was written; **Save** keeps your wording, Cancel leaves it. The report is
+checked again as you save: a number you typed that no cell printed is named in the CHECK line under
+it. What you saved is the report from then on - in the PDF, for follow-up questions, in Saved
+workflows and in a synthesis written later - and the tab says when it was edited. Editing is free. No
+copy of the earlier text is kept, so an edit cannot be undone.
+
 A plot is asked about the same way: its chat button puts the plot on the query box, and the answer
 stands under the plot. The plot's picture goes with the question when the Pathfinder's model, or else
 the Analyst's, has `"multimodal": "true"` in `model_properties`; otherwise the answer is written from

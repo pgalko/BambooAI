@@ -585,25 +585,27 @@ class BambooAI:
         self._context_cache = (key, notes, codes)
         return notes, codes
 
-    def _unit_text(self, unit_id):
+    def _unit_text(self, unit_id, thread_id=None):
         """A document passage's text by id, for the report guard; a context passage's (the English rendering when there
-        is one) for [C.n]; None when there is no such unit."""
+        is one) for [C.n]; None when there is no such unit. `thread_id`: the thread whose documents are read, where it
+        is not the instance's."""
         if re.match(r"^C\.\d+$", unit_id or ""):
             notes, _codes = self._context_frames()
             if notes is None or not len(notes):
                 return None
             hit = notes[notes["id"].astype(str) == unit_id]
             return context_mod.passage_text(hit.iloc[0].to_dict()) if len(hit) else None
-        u = self._document_unit(unit_id)
+        u = self._document_unit(unit_id, thread_id)
         return reading.unit_text(u) if u else None
 
-    def _document_unit(self, unit_id):
-        """A document's unit by id (D1.17), or None."""
+    def _document_unit(self, unit_id, thread_id=None):
+        """A document's unit by id (D1.17), or None. `thread_id`: the thread it is a document of, where that is not the
+        instance's."""
         m = re.match(r"^(D\d+)\.(\d+)$", unit_id or "")
-        if not m or self.thread_id is None:
+        if not m or (thread_id is None and self.thread_id is None):
             return None
         try:
-            units = documents.read_units(self._documents_dir(), m.group(1)).get("units", [])
+            units = documents.read_units(self._documents_dir(thread_id), m.group(1)).get("units", [])
         except (OSError, ValueError, KeyError):
             return None
         return next((x for x in units if x.get("id") == unit_id), None)
@@ -1697,6 +1699,25 @@ class BambooAI:
             self.store.save(self.notebook)
         usage = next((t.usage for t in run.turns if t.kind == "rewrite"), None) or {}
         return {"text": run.rewrite, "card": {**{k: usage.get(k) for k in ("seat", "model", "elapsed", "cost")}, "chain_id": chain}}
+
+    def edit_report(self, thread_id, run_id, version, text, as_of):
+        """The report of a finished analysis changed by hand (analyst/edit.py; the Answer tab's Edit, 0390): one of its
+        versions - the technical report, or its plain version - as the person left it. No model is called and nothing
+        is charged; the instance stays on the thread it is on. The guards read the report again, with the passages
+        of that thread's documents and of the context loaded. A title changed goes to the usage ledger too. Returns
+        the report as the page draws it (edit.view()), or None when the thread's record does not hold the run; raises
+        ValueError with the reason to show."""
+        from analyst import edit
+        nb = self._thread_notebook(thread_id)
+        run = nb.runs.get(str(run_id))
+        if run is None:
+            return None
+        title = run.title
+        if edit.apply(nb, run, version, text, as_of, unit_text=lambda unit_id: self._unit_text(unit_id, thread_id)):
+            self.store.save(nb)
+            if run.title != title:
+                self.store.record(nb, run)
+        return edit.view(nb, run)
 
     def _architect_look(self, lookups):
         """A round of the Pathfinder's lookups (analyst/lookup.py), answered where the analysis' cells run: one

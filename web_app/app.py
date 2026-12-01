@@ -52,6 +52,7 @@ from code_map_routes import code_map_bp
 from architect_routes import architect_bp
 from explain_routes import explain_bp
 from simplify_routes import simplify_bp
+from report_routes import report_bp
 from synthesis_routes import synthesis_bp
 from dictation_routes import dictation_bp
 
@@ -236,6 +237,7 @@ app.register_blueprint(code_map_bp)
 app.register_blueprint(architect_bp)
 app.register_blueprint(explain_bp)
 app.register_blueprint(simplify_bp)
+app.register_blueprint(report_bp)
 app.register_blueprint(synthesis_bp)
 app.register_blueprint(dictation_bp)
 
@@ -1538,11 +1540,15 @@ def get_threads():
 def load_thread(thread_id, chain_id):
     """Load all content for a specific thread, targeting a specific chain. Which chains are branches - of what chain,
     after which turn, under what hint - is said from the thread's record, so the page shows an analysis with its
-    branches as it did when they were made (docs/BRANCH_DESIGN.md)."""
+    branches as it did when they were made (docs/BRANCH_DESIGN.md). A report changed by hand since a chain's copy of
+    the page was saved goes with the chain, as the record holds it: the page draws the answer from that
+    (analyst/edit.py, 0390)."""
     try:
         logger.info(f"Loading thread {thread_id} with target chain {chain_id}")
+        from analyst import edit
         from analyst.notebook import NotebookStore, own_hint
-        runs = NotebookStore(user_path('storage')).read(thread_id).runs
+        nb = NotebookStore(user_path('storage')).read(thread_id)
+        runs = nb.runs
         
         thread_path = user_path('storage', 'favourites', thread_id)
             
@@ -1582,6 +1588,8 @@ def load_thread(thread_id, chain_id):
                     'summaryViewMode': chain_data.get('summaryViewMode', 'technical'),
                     'reportHead': chain_data.get('reportHead'),          # the report's head, for the export (2026-10-17)
                 }
+                if edit.reported(run) and run.edited and (chain_data.get('reportHead') or {}).get('edited') != run.edited:
+                    response['report'] = edit.view(nb, run)
                 
                 responses.append(response)
                 

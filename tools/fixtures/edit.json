@@ -1,0 +1,26 @@
+{
+ "/report/3/21": {
+  "report": {
+   "technical": {
+    "text": "# Regime B gives more grain than regime A on the same soil\n\nOn the same soil, regime B gives +0.57 t/ha more grain than regime A, with a range from +0.38 to +0.76 [cell 4]. The lead holds in five of the six seasons and is widest on clay [cell 6].\n\n## By soil type\n\n1. Loam: regime B leads by +0.49 t/ha.\n2. Clay: regime B leads by +0.81 t/ha.\n3. Sand: the two regimes cannot be told apart.\n\n## What it rests on\n\nSix seasons of plot yields, 96 plots in all; season rainfall was taken into account [cell 2].",
+    "under": "\n\n> Replay reproduced the cited results in a fresh run (6 cells, 9 numbers)."
+   },
+   "plain": null,
+   "edited": null,
+   "title": "Regime B gives more grain than regime A on the same soil",
+   "sources": []
+  }
+ },
+ "/report/3/22": {
+  "report": {
+   "technical": {
+    "text": "# Regime B gives more grain than regime A on the same soil\n\nOn the same soil, regime B gives about 12 % more grain than regime A: +0.57 t/ha, with a range from +0.38 to +0.76 [cell 4]. The lead holds in five of the six seasons and is widest on clay [cell 6].\n\n## By soil type\n\n1. Loam: regime B leads by +0.49 t/ha.\n2. Clay: regime B leads by +0.81 t/ha.\n3. Sand: the two regimes cannot be told apart.\n\n## What it rests on\n\nSix seasons of plot yields, 96 plots in all; season rainfall was taken into account [cell 2].",
+    "under": "\n\n> CHECK: 1 number(s) in this report were not printed by any cell (12). Treat them as unverified.\n\n> Replay reproduced the cited results in a fresh run (6 cells, 9 numbers)."
+   },
+   "plain": null,
+   "edited": 1796036700,
+   "title": "Regime B gives more grain than regime A on the same soil",
+   "sources": []
+  }
+ }
+}

@@ -3,7 +3,8 @@
 // box as a quote, and the question typed there is asked about the passage and explained where it stands (explain.js,
 // tests/analyst/test_explain.js). A plot is quoted whole, by its chat button, its picture beside its name. The
 // document of a thread's synthesis is a second place where text is selected (0387): Ask there is the synthesis's own.
-// Edit is on the bar where the place a selection lies in says its text can be changed by hand (0389).
+// Edit is on the bar where the place a selection lies in says its text can be changed by hand (0389): the synthesis's
+// document, and in the content pane the report of a finished analysis (edit.js, 0390).
 // The module is driven here on the mini DOM, with stand-ins for what the mini DOM has not - the browser's selection and
 // the boxes of its lines - and the page's hooks are read from the source. The real thing, in a real browser on the real
 // page, is tests/e2e/test_selection.py.
@@ -240,14 +241,30 @@ const quoteOn = () => quote.classList.contains('on');
   bar.querySelector('.edit').dispatch('click');
   const tooLate = [syn.edited.length, at().on];
   const fixed = [(await select(900, 175, 'more grain', $('docline'))).on, bar.classList.contains('edits')];
-  await select(); bar.querySelector('.edit').dispatch('click');                // in the content pane no text is changed: a press on Edit there - its styles keep it out of sight - opens nothing
+  await select(); bar.querySelector('.edit').dispatch('click');                // in the content pane nothing says a text can be changed: a press on Edit there - its styles keep it out of sight - opens nothing
   const paneOnly = [syn.edited.length, quoteOn()];
   delete window.SynthesisUI;
-  check('Edit (0389): the bar has it where the place a selection lies in says the text selected can be changed by hand - in the synthesis\'s document, not in the content pane -, whether or '
-    + 'not the selection can be asked about; pressed, the text the selection stands in is handed to that place, and the bar goes. Where the text cannot be changed - or no longer can, '
-    + 'when Edit is pressed - nothing is opened',
+  check('Edit (0389): the bar has it where the place a selection lies in says the text selected can be changed by hand - in the synthesis\'s document; in the content pane only where the '
+    + 'report\'s module says so (below) -, whether or not the selection can be asked about; pressed, the text the selection stands in is handed to that place, and the bar goes. Where the '
+    + 'text cannot be changed - or no longer can, when Edit is pressed - nothing is opened',
     same(plain, [true, false]) && same(inPane, [true, false]) && same(inText, [true, true, true]) && same(editedThere, [['opening:more grain'], false, 1]) && same(tooLate, [1, false])
     && same(fixed, [true, false]) && same(paneOnly, [1, false]), [plain, inPane, inText, editedThere, tooLate, fixed, paneOnly]);
+  // ... and in the content pane: the report of a finished analysis (edit.js, 0390) - that module says where a part can be changed, and Edit on it is its own
+  const report = { can: true, parts: [], started: [] };
+  window.EditUI = { part: range => { report.parts.push(!!range); return report.can ? { quote: picked.text } : null; }, start: at => report.started.push(at.quote) };
+  const inReport = [(await select()).on, bar.classList.contains('edits'), bar.classList.contains('copies')];
+  bar.querySelector('.edit').dispatch('click');
+  const openedThere = [report.started.slice(), at().on, quoteOn()];
+  await select(); report.can = false;                                          // the part can no longer be changed when Edit is pressed
+  bar.querySelector('.edit').dispatch('click');
+  const lateThere = [report.started.length, at().on];
+  const notThere = [(await select()).on, bar.classList.contains('edits')];
+  delete window.EditUI;
+  check('Edit in the content pane (0390): the bar has it where the report\'s module says the part a selection begins in can be changed - beside Ask, which is explain.js\'s to say -; '
+    + 'pressed, the part is handed to that module, the bar goes, and nothing is quoted on the query box. Where that module says no - or no longer says yes when Edit is pressed - the bar has '
+    + 'no Edit, and nothing is opened',
+    same(inReport, [true, true, false]) && same(openedThere, [[PASSAGE], false, false]) && same(lateThere, [1, false]) && same(notThere, [true, false]) && report.parts.every(Boolean),
+    [inReport, openedThere, lateThere, notThere]);
 
   // ---- the page's hooks, from the source
   const qp = js('query-processing.js'), ar = js('architect.js'), core = js('core.js'), cr = js('content-rendering.js'), shell = css('shell.css');

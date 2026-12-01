@@ -422,7 +422,8 @@ function createPDFButton() {
 // timestamp - truncated, and nothing for a reader who had never seen the app. The head comes with the answer and is kept
 // with the chain: the report's title - its first line, written by the analyst as a statement of what was found - and the
 // question as the analyst understood it, its own statement of what it answered, in context, so a follow-up ('Extend to 45
-// terms') reads whole without the thread; then what data the report stands on, the day, the mode and the replay's verdict.
+// terms') reads whole without the thread; then what data the report stands on, the day, the mode and the replay's verdict
+// - and, where the report was changed by hand, the day it was.
 // Without a head (an older chain) the question as typed is the title. The body beneath - the version on screen, technical
 // or plain - opens with the same title line, which the export takes off since the head carries it.
 function pdfHeadModel(data, now) {
@@ -433,13 +434,13 @@ function pdfHeadModel(data, now) {
     const rows = [];
     if (question && title !== question) rows.push(['Question', question]);
     if (head.data) rows.push(['Data', String(head.data)]);
-    const when = now || new Date();
-    const day = when.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-    const prepared = [day + ' with BambooAI'];
+    const when = now || new Date(), dayOf = t => t.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    const prepared = [dayOf(when) + ' with BambooAI'];
     if (head.mode) prepared.push(String(head.mode).charAt(0).toUpperCase() + String(head.mode).slice(1) + ' mode');
     if (head.replay === 'reproduced') prepared.push('every number re-computed from the recorded cells and reproduced');
     else if (head.replay === 'differed') prepared.push('the re-computation differed from the report - read the CHECK lines');
     if (d.summaryViewMode === 'simplified') prepared.push('plain-language version');
+    if (head.edited) prepared.push('edited ' + dayOf(new Date(head.edited * 1000)));      // the report was changed by hand (edit.js, 0390)
     rows.push(['Prepared', prepared.join(' · ')]);
     return { kicker: 'Analysis report', title, rows };
 }

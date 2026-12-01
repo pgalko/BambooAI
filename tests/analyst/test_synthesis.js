@@ -14,6 +14,8 @@ const fs = require('fs'), path = require('path');
 const { makeDocument, fragment, makeSelection, Element } = require(path.join(__dirname, 'minidom.js'));
 // a field's cursor, as the module sets it (0389): the mini DOM's elements have none, and here alone they are given one - another module asks a field whether it has one
 Element.prototype.setSelectionRange = function (from, to) { this.selectionStart = from; this.selectionEnd = to; };
+// ... and what a field holds, which the box reads to set the cursor (edit.js, 0390): its text, until something is typed
+Object.defineProperty(Element.prototype, 'value', { get() { return this.typed != null ? this.typed : this.textContent; }, set(v) { this.typed = String(v); }, configurable: true });
 const web = path.join(__dirname, '..', '..', 'web_app');
 const js = f => fs.readFileSync(path.join(web, 'static', 'js', f), 'utf8');
 const engine = fs.readFileSync(path.join(web, '..', 'analyst', 'synthesis.py'), 'utf8');
@@ -53,6 +55,7 @@ const zoomed = []; global.showPlotFullscreen = (name, fig) => zoomed.push([name,
 global.NodeFilter = { SHOW_TEXT: 4 }; global.protectLatexDelimiters = () => ({ placeholders: [] }); global.renderLatex = () => {};
 const sel = makeSelection(doc); window.getSelection = () => sel.selection;
 require(path.join(web, 'static', 'js', 'explain.js'));
+require(path.join(web, 'static', 'js', 'edit.js'));          // the box a text is changed in is this module's (0390)
 require(path.join(web, 'static', 'js', 'synthesis.js'));
 const S = window.SynthesisUI;
 const tick = async () => { for (let i = 0; i < 12; i++) await new Promise(r => setImmediate(r)); };
@@ -593,6 +596,8 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const redrawn388 = [editText().textContent, doc.activeElement === editText(), [editText().selectionStart, editText().selectionEnd], notesIn().length, S.state.edit.was === OPENING];
   retype('  \n ');
   const emptied = [saveButton().disabled, S.state.edit.text];
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="1"]')); await wait();      // the dialog drawn again with the box emptied: the box is drawn as it stands (edit.js, 0390)
+  const emptiedDrawn = [saveButton().hasAttribute('disabled'), editText().textContent];
   await saveEdit();
   const keptOpen = [calls.length, !!editBox()];
   retype('x');
@@ -610,9 +615,9 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   await saveEdit();
   const unchanged = [!!editBox(), calls.length];
   check('what is typed into the box is taken as it is typed: the dialog drawn again - here by a note opened - shows it, the cursor where it was. Save is there while the text can be saved: '
-    + 'the one block a text has is not left empty. Escape takes the box away and leaves the dialog; so does Cancel: the text stands as it was - and a box opened next has the cursor, '
+    + 'the one block a text has is not left empty - in a dialog drawn again neither. Escape takes the box away and leaves the dialog; so does Cancel: the text stands as it was - and a box opened next has the cursor, '
     + 'whatever had it before. Save with nothing changed shuts the box, and sends nothing',
-    same(redrawn388, ['B gives much more grain than A [chain 1].', true, [7, 11], 1, true]) && same(emptied, [true, '  \n ']) && same(keptOpen, [0, true]) && typedAgain === false
+    same(redrawn388, ['B gives much more grain than A [chain 1].', true, [7, 11], 1, true]) && same(emptied, [true, '  \n ']) && same(emptiedDrawn, [true, '  \n ']) && same(keptOpen, [0, true]) && typedAgain === false
     && same(escaped388, [false, 'flex', null, false, true]) && same(focused, [true, true]) && same(cancelled, [false, true]) && same(unchanged, [false, 0]),
     [redrawn388, emptied, keptOpen, typedAgain, escaped388, focused, cancelled, unchanged]);
   // Save: the server's part, as far as the page shows it - the text put where the request says, when it was edited, and the numbers the suite says are not kept
@@ -887,7 +892,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     src.includes('const TEXT = { title: 200, heading: 140, opening: 12000, section: 12000, limitations: 12000 };') && engine.includes('\nTITLE_CHARS, HEADING_CHARS, PURPOSE_CHARS = 200, 140, 400\n')
     && engine.includes('\nTEXT_CHARS = 12_000 ') && src.includes('edits: { part: partAt, start: edit } };')
     && js('explain.js').includes("const OURS = '.xp-note, .xp-lost, .xp-edit';")
-    && /#synthesisModal \.xp-edit textarea \{ display: block; width: 100%; box-sizing: border-box;[^}]*font: inherit; resize: none; overflow: hidden; \}/.test(dlgCss)
+    && /:is\(#contentOutput, #synthesisModal\) \.xp-edit textarea \{ display: block; width: 100%; box-sizing: border-box;[^}]*font: inherit; resize: none; overflow: hidden; \}/.test(fs.readFileSync(path.join(web, 'static', 'css', 'tabs.css'), 'utf8'))
     && dlgCss.includes('#synthesisModal .xp-edit.title textarea { font-size: 20px; font-weight: 600; line-height: 1.3; }') && dlgCss.includes('#synthesisModal .sy-doc li.sy-editing { margin-left: -20px; list-style: none; }'), null);
   const kitCss = fs.readFileSync(path.join(web, 'static', 'css', 'components.css'), 'utf8');
   check('the instructions\' box, from the sources (0386): what is typed is taken as it is typed; the box is a field of the kit, whose rule puts the note beside a field\'s name in plain case - '

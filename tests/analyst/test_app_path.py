@@ -2227,6 +2227,74 @@ try:
           "from simplify_routes import simplify_bp" in _app_ex and "app.register_blueprint(simplify_bp)" in _app_ex and _routes_sp.count("@requires_auth") == _routes_sp.count("@simplify_bp.route(") == 1
           and "query_refusal" not in _routes_sp and "charge_for_completed_query" not in _insp30.getsource(B.BambooAI.simplify) and "_beside" not in _insp30.getsource(B.BambooAI.simplify)
           and _insp30.getsource(B.BambooAI).count("get_model_name(") == 1, None)
+    # ---- the report changed by hand (0390; the Answer tab's Edit, analyst/edit.py): one of its versions as the person left it, kept with the run. No call and no query;
+    # ---- the instance stays where it is; the guards read the report again, with the passages of that thread's documents
+    import report_routes as RR
+    from analyst import edit as _ed
+    from analyst.notebook import Notebook as _NB95, Run as _Run95
+    _wr = Flask("tr"); _wr.secret_key = "t"; _wr.register_blueprint(RR.report_bp); _wrc = _wr.test_client()
+    with _wrc.session_transaction() as _sess: _sess["session_id"] = "s1"
+    _asked95 = []; _refresh95 = RR.memory.refresh_soon; RR.memory.refresh_soon = lambda storage: _asked95.append(storage)
+    _was95 = (_cand.report, _cand.report_end, _cand.title, _cand.rewrite, _cand.edited, dict(_cand.brief_outcome))
+    _own95, _plain95 = _cand.report[:_cand.report_end], _cand.rewrite
+    _g95 = [_wrc.get(u).get_json() for u in (f"/report/1077/{_c50}", "/report/1077/999999", f"/report/1077/{_c6}", f"/report/31337/{_c50}")]
+    check("GET /report/<thread>/<chain> (0390): the report of an analysis as the thread's record has it, for the page to change - each version's own text, and under it the lines that are "
+          "not the person's to change; never edited; its title and the pages it cites. Nothing for a chain the record does not hold, for a brief not yet run, or in another thread",
+          _g95[0] == {"report": {"technical": {"text": _own95, "under": _cand.report[_cand.report_end:]}, "plain": {"text": _plain95, "under": ""}, "edited": None, "title": _cand.title,
+                                 "sources": _g95[0]["report"]["sources"]}}
+          and _cand.report_end > 0 and _own95.strip() and _g95[1:] == [{"report": None}] * 3, _g95)
+    _seen95 = []; _unit95 = BAMBOO._unit_text; BAMBOO._unit_text = lambda unit_id, thread_id=None: _seen95.append((unit_id, thread_id)) or None
+    _n95, _charged95, _auth["counted"], _at95, _led95 = len(state["calls"]), list(_charged), [], (BAMBOO.thread_id, BAMBOO.chain_id, BAMBOO.notebook), len(open(BAMBOO.store.ledger_path, encoding="utf-8").readlines())
+    _text95 = _own95.rstrip() + "\n\nBy hand: about 7.77 more, the notes say [D1.2]."
+    _r95 = _wrc.post("/report/edit", json={"thread_id": "1077", "chain_id": _c50, "version": "technical", "text": "\n" + _text95 + "\n", "as_of": None})
+    _kept95, _file95 = _r95.get_json().get("report") or {}, _thread_file()[str(_c50)]
+    check("/report/edit (0390): the technical report as the person left it is kept with the run at once, on the record, and what comes back is the report as the page draws it from then on. "
+          "The guards read it again: the number typed by hand is named under it, and the passage cited is looked for among that thread's documents. The run says when it was changed",
+          _r95.status_code == 200 and _kept95 == _ed.view(BAMBOO.notebook, _cand) and _kept95["technical"]["text"] == _text95 == _cand.report[:_cand.report_end]
+          and "CHECK: 1 number(s) in this report were not printed by any cell (7.77)." in _kept95["technical"]["under"] and "[D1.2]" in _kept95["technical"]["under"]
+          and _seen95 == [("D1.2", "1077")] and _kept95["edited"] == _cand.edited > 0 and _file95["report"] == _cand.report and _file95["edited"] == _cand.edited
+          and _file95["report_end"] == len(_text95), (_r95.status_code, _kept95, _seen95))
+    check("... it is no query and no call: nothing is asked of the account, counted, charged or sent to a model; the instance is where it was - its thread, its chain, its record in hand -; "
+          "the title stands, and the usage ledger has no new line; the saved analyses are asked to be read again",
+          len(state["calls"]) == _n95 and _charged == _charged95 and _auth["counted"] == [] and (BAMBOO.thread_id, BAMBOO.chain_id, BAMBOO.notebook) == _at95
+          and len(open(BAMBOO.store.ledger_path, encoding="utf-8").readlines()) == _led95 and _asked95 == [os.path.join(work, "storage", "u1")], (_auth["counted"], _asked95))
+    _edit95 = lambda **change: _wrc.post("/report/edit", json={**{"thread_id": "1077", "chain_id": _c50, "version": "technical", "text": _text95 + " More.", "as_of": _cand.edited}, **change})      # noqa: E731
+    _r96 = [_edit95(as_of=None), _edit95(as_of=_cand.edited - 1), _edit95(version="simplified"), _edit95(text="  "), _edit95(text=7), _edit95(chain_id=999999), _edit95(chain_id=_c6),
+            _wrc.post("/report/edit", json={"chain_id": _c50, "text": "x"}), _wrc.post("/report/edit", json={"thread_id": "1077", "text": "x"})]
+    check("... nothing is kept, and the reason is said in words: of a report changed since the page read it; of a version that is none; of a report left empty, or no text; of a chain the "
+          "record does not hold, and of a brief not yet run; of a request without its thread or its chain",
+          [r.status_code for r in _r96] == [400] * 9 and [r.get_json()["error"] for r in _r96] == [_ed.CHANGED, _ed.CHANGED, _ed.NO_VERSION, _ed.LEFT_EMPTY, _ed.NO_VERSION, _ed.NOT_REPORTED,
+                                                                                                   _ed.NOT_REPORTED] + ["The thread and the chain are needed."] * 2
+          and _thread_file()[str(_c50)]["report"] == _cand.report and _asked95 == [os.path.join(work, "storage", "u1")], [r.get_json() for r in _r96])
+    _stamp97 = _cand.edited
+    _r97 = _edit95(version="plain", text="# By hand, B is higher\n\nPlain, by hand: B is higher by 8.88 here.")
+    _kept97, _led97 = _r97.get_json().get("report") or {}, BAMBOO.store.ledger()[str(_c50)]
+    check("... the plain version is changed the same way: kept as the person left it, its guard's line under it written again. Its title, changed, is the report's and the run's too - and "
+          "the usage ledger's, in a new line",
+          _r97.status_code == 200 and _kept97["plain"]["text"] == "# By hand, B is higher\n\nPlain, by hand: B is higher by 8.88 here." and "(8.88)" in _kept97["plain"]["under"]
+          and _kept97["title"] == _cand.title == "By hand, B is higher" == _led97["title"] and _kept97["technical"]["text"].startswith("# By hand, B is higher\n")
+          and _cand.edited >= _stamp97 and _thread_file()[str(_c50)]["rewrite"] == _cand.rewrite and len(state["calls"]) == _n95, (_kept97, _led97))
+    # another thread than the instance's: its record is read from the store and written back; the instance's own stays in hand
+    _own98 = "# A report of another thread\n\nIts gap is 1.25 units."
+    _nb98 = _NB95("2099"); _nb98.runs["77"] = _Run95(id="77", parent=None, question="q", status="answered", title="A report of another thread", report=_own98, report_end=len(_own98)); BAMBOO.store.save(_nb98)
+    _r98 = _wrc.post("/report/edit", json={"thread_id": 2099, "chain_id": 77, "version": "technical", "text": _own98 + "\n\nBy hand.", "as_of": None})
+    _file98 = json.load(open(os.path.join(work, "storage", "u1", "threads", "2099.json"), encoding="utf-8"))["runs"]["77"]
+    check("... of an analysis of another thread than the instance is on: that thread's record is read, changed and written; the instance's own is in hand as it was",
+          _r98.status_code == 200 and _file98["report"].startswith(_own98 + "\n\nBy hand.") and "(1.25)" in _file98["report"] and _file98["edited"] > 0
+          and (BAMBOO.thread_id, BAMBOO.chain_id, BAMBOO.notebook) == _at95 and _wrc.get("/report/2099/77").get_json()["report"]["edited"] == _file98["edited"], (_r98.get_json(), _file98["report"]))
+    # the run as it was, for what follows
+    _cand.report, _cand.report_end, _cand.title, _cand.rewrite, _cand.edited, _cand.brief_outcome = _was95
+    BAMBOO.store.save(BAMBOO.notebook); BAMBOO.store.record(BAMBOO.notebook, _cand); BAMBOO._unit_text = _unit95; RR.memory.refresh_soon = _refresh95
+    _routes_rp, _step95 = open(os.path.join(ROOT, "web_app", "report_routes.py"), encoding="utf-8").read(), _insp30.getsource(B.BambooAI.edit_report)
+    _load95 = _app_ex[_app_ex.index("def load_thread("):_app_ex.index("@app.route('/get_chain_preview/")]
+    check("the app serves the two routes, each behind the sign-in, and asks nothing of the account for them; the instance's step calls no model, settles no chain and stays on its thread; a "
+          "passage of another thread's documents is read from that thread's folder; a thread loaded from Saved workflows brings the report of a chain along where the chain's copy of the "
+          "page is older than the record",
+          "from report_routes import report_bp" in _app_ex and "app.register_blueprint(report_bp)" in _app_ex and _routes_rp.count("@requires_auth") == _routes_rp.count("@report_bp.route(") == 2
+          and "query_refusal" not in _routes_rp and "_stream" not in _routes_rp and "self._llm" not in _step95 and "charge_for_completed_query" not in _step95 and "self._ready(" not in _step95
+          and "self._on_thread(" not in _step95 and "nb = self._thread_notebook(thread_id)" in _step95
+          and "u = self._document_unit(unit_id, thread_id)" in _insp30.getsource(B.BambooAI._unit_text) and "self._documents_dir(thread_id)" in _insp30.getsource(B.BambooAI._document_unit)
+          and "if edit.reported(run) and run.edited and (chain_data.get('reportHead') or {}).get('edited') != run.edited:\n                    response['report'] = edit.view(nb, run)" in _load95, None)
     # ---- dictation (0370): what is said into the query box's microphone, written down by the Dictation seat's speech model. A take is no query and no chain of its own: it is
     # ---- logged with the next model call, under that call's chain, and its cost is in that call's. The provider's answer is scripted; the configuration here has no Dictation seat
     import base64 as _b64

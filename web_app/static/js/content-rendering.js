@@ -534,6 +534,15 @@ function markdownToHtml(text) {
     return restoreLatexDelimiters(marked.parse(guarded), placeholders);
 }
 
+// Markdown as its blocks - what the page shows as one part each: a paragraph, a heading, a list, a table -, the formulas
+// kept from the parser as above. They are the parser's top-level tokens: their sources joined are the text. Each: its
+// kind, a heading's level and words, its source, its markup. A part of a report is traced to its text with these, where
+// the report is changed by hand (edit.js)
+function markdownBlocks(text) {
+    const { text: guarded, placeholders } = protectLatexDelimiters(text), back = s => restoreLatexDelimiters(s, placeholders), tokens = marked.lexer(guarded);
+    return tokens.map(t => ({ type: t.type, depth: t.depth, words: back(t.text || ''), raw: back(t.raw), html: back(marked.parser(Object.assign([t], { links: tokens.links }))) }));
+}
+
 function renderLatex(element) {
     if (!element) return;
     

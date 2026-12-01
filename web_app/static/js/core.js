@@ -380,6 +380,11 @@ function continueAppInitialization() {
         window.SimplifyUI.initialize();
     }
 
+    // The report changed by hand (edit.js): the box a part of the Answer tab is changed in
+    if (typeof window.EditUI !== 'undefined' && typeof window.EditUI.initialize === 'function') {
+        window.EditUI.initialize();
+    }
+
     // Dictation (dictation.js): the query box's microphone, where what is said can be written down
     if (typeof window.DictationUI !== 'undefined' && typeof window.DictationUI.initialize === 'function') {
         window.DictationUI.initialize();

@@ -316,8 +316,7 @@ def rewrite(llm: Callable, run: Run, system: str) -> Turn:
     if not body.strip():                             # nothing is kept of a reply without a text: the person can ask again
         raise ValueError(REWRITE_EMPTY)
     plain = sources.drop_list(with_title(body, run.title))      # a list of sources of its own goes, as the report's
-    check = rep.guard_rewrite(plain, report_text)
-    run.rewrite = plain + (f"\n\n> {check}" if check else "")
+    run.rewrite = plain + under([rep.guard_rewrite(plain, report_text)])
     turn = Turn(kind="rewrite", note=run.note, text=run.rewrite, usage={**(usage or {}), "elapsed": round(time.time() - t0, 1)})
     run.turns.append(turn)
     return turn
@@ -498,6 +497,54 @@ def evidence_code(turn) -> str:
     if not any(r.get("typed") for r in (turn.results or [])):
         return turn.code or ""
     return "\n".join(ln for ln in (turn.code or "").splitlines() if "RESULT(" not in ln)
+
+
+def under(lines) -> str:
+    """The lines that stand under a report, or under its plain version: each a quoted paragraph of its own."""
+    return "".join(f"\n\n> {x}" for x in lines if x)
+
+
+def checks(nb: Notebook, run: Run, report_text: str, unit_text: Optional[Callable[[str], Optional[str]]] = None) -> List[str]:
+    """What the guards say of a report as it reads, each a line that opens with CHECK: - '' where a guard has nothing
+    to say: of the report the analyst wrote (_finish), and of one a person changed by hand (analyst/edit.py, 0390).
+    In order: its numbers that nothing on the record carries; the passages it cites that are not there to be read
+    (`unit_text`: a passage's text by its id, or nothing); the cells it cites whose RESULT lines a review disputed;
+    the brief it does not answer. What the report says against its brief is kept on the run."""
+    cells = nb.path_cells(run.id)            # the record: what any cell of the path printed verifies a number
+    # a number is verified if a cell printed it - or if it is a constant of the analysis
+    # itself (a filter bound, a bin edge) that appears in a cell's code
+    # a number is also verified if a cited document passage carries it
+    cited = rep.cited_units(report_text)
+    unit_texts, missing = [], []
+    for uid in cited:
+        text_u = unit_text(uid) if unit_text else None
+        (unit_texts if text_u is not None else missing).append(text_u if text_u is not None else uid)
+    for uid in rep.named_units(report_text):       # a passage named by its bare id: a citation where it resolves, nothing otherwise (2026-10-14)
+        text_u = unit_text(uid) if uid not in cited and unit_text else None
+        if text_u is not None:
+            unit_texts.append(text_u)
+    # a number the brief states is the person's own, and one in a saved analysis the run opened is history it may state
+    stated = ([Session._brief(run)] if run.brief else []) + [t.stdout for t in run.turns if t.kind == "show" and (t.stdout or "").startswith("--- saved analysis ")]
+    # a number in a claim a search of the path tied to a source is the source's (0337: a report made of sourced dates
+    # ended by calling each of them unverified); one the search gave no source for is not
+    searched = [t.stdout for t in nb.searches(run.id)]
+    claimed = [text for text in (sources.claims(d) for d in searched) if text]
+    check = rep.guard_technical(report_text, [evidence_text(c) for c in cells] + [evidence_code(c) for c in cells] + unit_texts + stated + claimed,
+                                searched=bool(claimed))
+    check_u = rep.guard_units(missing)
+    disputed = disputed_cells(run)
+    quoted = [c for c in cited_cells(report_text) if c in disputed]
+    check_d = ("CHECK: this report cites " + ", ".join((f"cell {c}, of whose RESULT lines the review {disputed[c]['review']} found one does not describe its code" if disputed[c]["partly"]
+                                                       else f"cell {c}, whose RESULT line the review {disputed[c]['review']} found does not describe its code") for c in quoted)
+               + ". Treat what it quotes from there as unverified.") if quoted else ""
+    check_b = ""
+    if run.brief:
+        run.brief_outcome = briefs.outcome(report_text)
+        # unanswered: the brief gives something to hold the result against, and the part is missing - or the person
+        # said what they expect and the report gives no verdict on it
+        answered = run.brief_outcome["stated"] and (run.brief_outcome["expected"] or not run.brief.get("expects"))
+        check_b = BRIEF_UNANSWERED if briefs.held(run.brief, has_data(run.data)) and not answered else ""
+    return [check, check_u, check_d, check_b]
 
 
 def _note_heading_line(ln: str) -> str:
@@ -1330,46 +1377,12 @@ class Session:
         # guards, the replay, a routine and the plain version read it as such
         figures_section, figures_note = self._figures(run, report_text)
         report_text += figures_section
-        cells = self.nb.path_cells(run.id)            # the record: what any cell of the path printed verifies a number
         computed = self.nb.computed_cells(run.id)     # the computation: what the replay re-runs (2026-10-12: the earlier
                                                       # chains' cells on other data are context, not part of this chain's script)
-        # a number is verified if a cell printed it - or if it is a constant of the analysis
-        # itself (a filter bound, a bin edge) that appears in a cell's code
-        # a number is also verified if a cited document passage carries it
-        cited = rep.cited_units(report_text)
-        unit_texts, missing = [], []
-        for uid in cited:
-            text_u = self.unit_text(uid) if self.unit_text else None
-            (unit_texts if text_u is not None else missing).append(text_u if text_u is not None else uid)
-        for uid in rep.named_units(report_text):       # a passage named by its bare id: a citation where it resolves, nothing otherwise (2026-10-14)
-            text_u = self.unit_text(uid) if uid not in cited and self.unit_text else None
-            if text_u is not None:
-                unit_texts.append(text_u)
-        # a number the brief states is the person's own, and one in a saved analysis the run opened is history it may state
-        stated = ([self._brief(run)] if run.brief else []) + [t.stdout for t in run.turns if t.kind == "show" and (t.stdout or "").startswith("--- saved analysis ")]
-        # a number in a claim a search of the path tied to a source is the source's (0337: a report made of sourced dates
-        # ended by calling each of them unverified); one the search gave no source for is not
-        searched = [t.stdout for t in self.nb.searches(run.id)]
-        claimed = [text for text in (sources.claims(d) for d in searched) if text]
-        check = rep.guard_technical(report_text, [evidence_text(c) for c in cells] + [evidence_code(c) for c in cells] + unit_texts + stated + claimed,
-                                    searched=bool(claimed))
-        check_u = rep.guard_units(missing)
-        disputed = disputed_cells(run)
-        quoted = [c for c in cited_cells(report_text) if c in disputed]
-        check_d = ("CHECK: this report cites " + ", ".join((f"cell {c}, of whose RESULT lines the review {disputed[c]['review']} found one does not describe its code" if disputed[c]["partly"]
-                                                           else f"cell {c}, whose RESULT line the review {disputed[c]['review']} found does not describe its code") for c in quoted)
-                   + ". Treat what it quotes from there as unverified.") if quoted else ""
-        check_b = ""
-        if run.brief:
-            run.brief_outcome = briefs.outcome(report_text)
-            # unanswered: the brief gives something to hold the result against, and the part is missing - or the person
-            # said what they expect and the report gives no verdict on it
-            answered = run.brief_outcome["stated"] and (run.brief_outcome["expected"] or not run.brief.get("expects"))
-            check_b = BRIEF_UNANSWERED if briefs.held(run.brief, has_data(run.data)) and not answered else ""
         # the report ends here: what the session says about it stands under it, and the plain version, written when the
         # person asks for it (rewrite), is made from the report alone
         run.report_end = len(report_text)
-        run.report = report_text + "".join(f"\n\n> {x}" for x in (check, check_u, check_d, check_b, figures_note) if x)
+        run.report = report_text + under(checks(self.nb, run, report_text, self.unit_text) + [figures_note])
         # the replay: the host's runner when it has one (the app's executor, which also
         # yields the figures and the results text), else a fresh kernel
         if run.cells() and (self.replay_runner is not None or self.kernel_factory is not None):
@@ -1388,7 +1401,7 @@ class Session:
             except Exception as exc:                          # noqa: BLE001
                 status, line, script = "failed", f"Replay could not run: {exc}", ""
             run.replay_status, run.replay_script = status, script
-            run.report += f"\n\n> {line}"
+            run.report += under([line])
             self.emit({"type": "replay_end", "run": run.id, "status": status, "line": line})
         # the code trace (2026-10-20, analyst/codemap): built once from the record, mechanically, and kept with the run;
         # nothing of it reaches a prompt, and a failure is recorded on the run, never raised

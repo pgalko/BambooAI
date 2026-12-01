@@ -13,7 +13,7 @@
 // (stream-pane.js paneLate). Where the person has gone to another chain meanwhile, all of that is done to the chain's
 // kept copy. The page's words sit in WORDS; nothing here reaches a prompt.
 //
-// window.SimplifyUI = { initialize, dress, holds, build }
+// window.SimplifyUI = { initialize, dress, show, holds, build }
 
 (function () {
     'use strict';
@@ -47,14 +47,16 @@
                 '<path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path></svg>' +
                 '<span class="simplified-text"></span><div class="simplified-spinner"></div></button>';
         },
-        // the plain version as the Answer tab shows it: its citations chips, as in the technical report (2026-10-11); what
-        // the report says against its brief cut, as there (architect.js, 0312); the report's sources under it (0340)
-        plain(text, sources) {
-            let html = markdownToHtml(text);
+        // a report's markup dressed as the Answer tab shows it: its citations chips (2026-10-11); what the report says
+        // against its brief cut (architect.js, 0312); the report's sources under it (0340). The report drawn afresh to
+        // find the text of a part of the tab is dressed the same way (edit.js)
+        dressed(html, sources) {
             if (typeof paneCiteHtml === 'function') html = paneCiteHtml(html, sources);
             if (window.ArchitectUI) html = window.ArchitectUI.cutAnswer(html).html;
             return html + (typeof paneSourcesHtml === 'function' ? paneSourcesHtml(sources) : '');
-        }
+        },
+        // the plain version as the Answer tab shows it: dressed as the technical report is
+        plain(text, sources) { return build.dressed(markdownToHtml(text), sources); }
     };
 
     // ------------------------------------------------------------ the button
@@ -82,7 +84,8 @@
         draw();
     }
     // One of the report's two versions in the Answer tab: the plain one, or the technical report as it was drawn. Its
-    // formulas are set last: the text and the button stand whatever the library that sets them does
+    // formulas are set last: the text and the button stand whatever the library that sets them does. A report changed
+    // by hand is shown again this way, in the version that was on screen (edit.js)
     function show(view) {
         const body = document.querySelector('#content-answer .content-body'), report = holder(currentData.technicalAnswer);
         if (!body) return;
@@ -147,5 +150,5 @@
         });
     }
 
-    window.SimplifyUI = { initialize, dress, holds, build };
+    window.SimplifyUI = { initialize, dress, show, holds, build };
 })();

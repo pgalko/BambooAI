@@ -28,7 +28,11 @@
 // in a text - read, found, marked, its note put under it - are lent to it as ExplainUI.text. The marks handled here
 // are the content pane's alone.
 //
-// window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build, text }
+// The report in the Answer tab can be changed by hand (edit.js, 0390): the finished analysis on screen and the version
+// of its report in view are said here for that module too, and the box a text is changed in is one of the things
+// drawn into a text - no part of it, as a note is none.
+//
+// window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build, finished, view, text }
 
 (function () {
     'use strict';
@@ -37,7 +41,7 @@
                     later: 'A plot can be asked about once its analysis has finished.', blind: 'Answered without the picture.' };
     const TABS = ['answer', 'code', 'code_exec_results'];      // the tabs a passage can be asked about, as their contents are named (content-rendering.js)
     const PLOT = 'plot';                                       // the Plots tab: a plot is asked about whole
-    const OURS = '.xp-note, .xp-lost, .xp-edit';               // what is drawn into a text: no part of the text's own - a note, a lost passage's line, the box a text is changed in (synthesis.js)
+    const OURS = '.xp-note, .xp-lost, .xp-edit';               // what is drawn into a text: no part of the text's own - a note, a lost passage's line, the box a text is changed in (edit.js, synthesis.js)
     const NOTE = '.markdown-content .xp-note';                 // the open note of a passage: in its tab's text
     const NO_MATH = 'pre, code, .answer-sources';              // where no formula is set (content-rendering.js renderLatex)
 
@@ -389,9 +393,11 @@
             .catch(() => { /* the notes stay as the page has them */ });
     }
 
-    // a copy of a tab's content without what is drawn into it here: the export's
+    // a copy of a tab's content without what is drawn into it here: the export's. A part of the report that stood aside
+    // for its box while it was being changed (edit.js) is in it as it stands
     function plain(root) {
         root.querySelectorAll(OURS).forEach(e => e.remove());
+        root.querySelectorAll('.xp-held').forEach(e => e.classList.remove('xp-held'));
         root.querySelectorAll('.xp-mark').forEach(unmark);
         return root;
     }
@@ -413,7 +419,8 @@
         watch.observe(byId('contentOutput'), { childList: true, subtree: true });
     }
 
-    window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build,
-                         // a passage in a text - read, found, marked, its note put under it, a selection's words: the synthesis's document uses these too
-                         text: { key, sign, read, count, find, held, wrap, unmark, lose, put, fill, words } };
+    window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build, finished, view,
+                         // a passage in a text - read, found, marked, its note put under it, a selection's words: the synthesis's document uses
+                         // these too; and what is drawn into a text, as a selector (edit.js)
+                         text: { key, sign, read, count, find, held, wrap, unmark, lose, put, fill, words, ours: OURS } };
 })();

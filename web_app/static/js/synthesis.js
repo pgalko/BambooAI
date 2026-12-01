@@ -18,7 +18,8 @@
 // The document's texts can be changed by hand (0389): the bar's Edit opens the text the selection stands in - the
 // title, a heading, a paragraph, a point of the limitations - where it stands, as plain text; Save keeps it with the
 // synthesis, Cancel leaves it as it was. No call is made. The line under the title says the document was edited;
-// written again it is another, and the question before replacing says that the edits go.
+// written again it is another, and the question before replacing says that the edits go. The box is the one the
+// Answer tab's report is changed in (edit.js, EditUI.box).
 //
 // The dialog is opened from the Workflow map (workflowGraph.js, head()): until a synthesis is written, from the bar at
 // the top of the map - Create Synthesis -; then from its box over the chains, which lights the chains it is written
@@ -58,7 +59,7 @@
             return 'This replaces the synthesis written on ' + when + (also.length ? (also.length > 1 ? ', ' : ', and ') + also.join(' and ') : '') + '.';
         }, replaceYes: 'Replace', replaceNo: 'Keep it',
         ask: { hint: 'Ask about the words you selected', send: 'Ask', wait: 'An answer is being written. Wait for it.' },
-        edit: { save: 'Save', cancel: 'Cancel', cited: n => '[chain ' + n + '] stays a link to chain ' + n },
+        edit: { cited: n => '[chain ' + n + '] stays a link to chain ' + n },
         working: { pick: 'Marking the chains…', outline: 'Making the outline…', write: (d, of) => 'Writing ' + (d < of - 1 ? 'section ' + (d + 1) + ' of ' + (of - 1) : 'the opening') + '…' },
         keyNumbers: 'Key numbers', what: 'What', chainCol: 'Chain', numberCol: 'Number', limitsHead: 'Limitations and open questions',
         appendix: 'Appendix: supporting plots', contents: 'Contents', openingToc: 'Opening',
@@ -278,14 +279,11 @@
         part(md, flags, print, part, sec = null) {
             return blocks(md).map((b, k) => { const html = build.text(b, flags, print); return print ? html : build.own('<div class="sy-block"', '>' + html + '</div>', false, part, sec, k); }).join('\n');
         },
-        // The box a text is changed in: the text as it was written - plain, a chain cited as [chain 2] -, Save and Cancel
-        // under it; where the text cites a chain, the box says that the citation stays a link
+        // The box a text is changed in (edit.js): the text as it was written - plain, a chain cited as [chain 2] -, Save
+        // and Cancel under it; where the text cites a chain, the box says that the citation stays a link
         editor(e) {
-            const cited = /\[chains?\s+(\d+)/i.exec(e.text), off = e.saving ? ' disabled' : '';
-            return '<form class="xp-edit ' + e.part + '"><textarea rows="1" maxlength="' + TEXT[e.part] + '"' + off + '>' + esc(e.text) + '</textarea><div class="row">' +
-                '<button type="submit" class="ui-btn primary sm"' + (e.saving || !savable(e) ? ' disabled' : '') + '>' + WORDS.edit.save + '</button>' +
-                '<button type="button" class="ui-btn sm" data-act="unedit"' + off + '>' + WORDS.edit.cancel + '</button>' +
-                (cited ? '<span class="hint">' + esc(WORDS.edit.cited(cited[1])) + '</span>' : '') + '</div></form>';
+            const cited = /\[chains?\s+(\d+)/i.exec(e.text);
+            return boxes().html({ kind: e.part, text: e.text, max: TEXT[e.part], off: e.saving, save: savable(e), hint: cited ? WORDS.edit.cited(cited[1]) : '' });
         },
         // a figure of the document: in the text after its section - Figure 1 - or in the appendix - A1 -, the same size either way
         figure(id, doc, inText, print) {
@@ -352,7 +350,7 @@
             const box = e.target, form = box.closest ? box.closest('.xp-ask, .xp-edit') : null;
             if (box.id === 'sy-instructions') st.instructions = box.value;
             else if (st.line && form && form.classList.contains('xp-ask')) st.line.question = box.value;
-            else if (st.edit && form && form.classList.contains('xp-edit')) { st.edit.text = box.value; fit(box); form.querySelector('button[type="submit"]').disabled = !savable(st.edit); }
+            else if (st.edit && form && form.classList.contains('xp-edit')) { st.edit.text = box.value; boxes().fit(box); form.querySelector('button[type="submit"]').disabled = !savable(st.edit); }
         });
         modal.addEventListener('submit', e => { e.preventDefault(); if (e.target.closest && e.target.closest('.xp-edit')) amend(); else send(); });
         // the line of a question left with nothing typed goes
@@ -389,12 +387,10 @@
         dress();
         // the field typed in - a question's line, a text's box - is made anew with the dialog: it stays the one typed in, the cursor where it was
         const field = m.querySelector('.xp-ask input, .xp-edit textarea');
-        if (field && field.closest('.xp-edit')) fit(field);
+        if (field && field.closest('.xp-edit')) boxes().fit(field);
         if (field && cursor) { field.focus(); field.setSelectionRange(cursor[0], cursor[1]); }
     }
     const FIELD = /^(INPUT|TEXTAREA)$/;
-    // a text's box as tall as its text: the text's height, and the box's own lines above and below it
-    function fit(box) { if (box.scrollHeight) { box.style.height = 'auto'; box.style.height = box.scrollHeight + box.offsetHeight - box.clientHeight + 'px'; } }
     // The plots - of the chains in Pick and in the outline, as the page holds them; of the document, as kept -, each a
     // picture of the plot drawn at the size it was made for, shrunk where it stands: its words shrink with it, so nothing
     // overlaps. A click opens the plot itself, full size (zoom())
@@ -563,6 +559,7 @@
     // keeps them, and the record brings them back. The PDF is drawn of its own, and has none of this
     const ASK = { tab: 'synthesis', view: '' };      // where a passage of the document stands, as an exchange says it (analyst/explain.py, SYNTHESIS)
     const tools = () => window.ExplainUI.text;
+    const boxes = () => window.EditUI.box;           // the box a text is changed in: its markup, its height, its cursor (edit.js)
     const article = () => (modal && st.open && st.step === 'doc' ? modal.querySelector('.sy-doc') : null);
     // What was asked, as notes: exchanges at one passage are one note, in the order the passages were first asked
     // about, the exchange being written among them; the passage a question is being typed for is a note too, with
@@ -682,9 +679,7 @@
         st.edit = { part: at.part, sec: at.sec, block: at.block, was, text: was };
         st.line = null; st.note = '';
         draw();
-        const box = modal.querySelector('.xp-edit textarea'), k = at.quote ? was.indexOf(at.quote) : -1, once = k >= 0 && was.indexOf(at.quote, k + 1) < 0;
-        box.focus();
-        box.setSelectionRange(once ? k : was.length, once ? k + at.quote.length : was.length);
+        boxes().aim(modal.querySelector('.xp-edit textarea'), at.quote);
     }
     // Save: the text whole as the box leaves it - and nothing sent where nothing was changed. What the server keeps is
     // what the document is drawn with; where it keeps nothing the reason is said, and the box stays as typed

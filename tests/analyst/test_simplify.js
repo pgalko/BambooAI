@@ -207,6 +207,16 @@ const holder = html => { const d = doc.createElement('div'); d.innerHTML = html;
     body().includes('Plain: regime C') && currentData.summaryViewMode === 'simplified' && word() === 'Technical' && !button().classList.contains('loading') && !button().disabled && !S.holds()
     && A.simplifiedAnswer === PLAIN && stored.length === n1 + 1 && same(lost, ['the formulas\' library is not there']), [word(), lost, stored.length - n1]);
 
+  // ---- what the module lends the report changed by hand (edit.js, 0390)
+  const marked = '<h1>Regime C yields most</h1><p>Body [cell 2].</p><h2>Against the brief</h2><ul><li>Expected: met.</li></ul>';
+  currentResponseIndex = 0; Object.assign(currentData, A, { simplifiedAnswer: '# Shown\n\nA plain version, shown as asked.', technicalAnswer: TECH }); tab = answerTab(); S.dress(tab);
+  S.show('simplified'); const asPlain = [body(), currentData.summaryViewMode, word()];
+  S.show('technical'); const asTechnical = [body().includes('Technical: +0.57 t/ha'), currentData.summaryViewMode, word()];
+  check('what the module lends the report changed by hand (edit.js, 0390): a report\'s markup dressed as the Answer tab shows it - its chips, what it says against its brief cut -, which '
+    + 'the plain version is drawn with; and a version of the report shown in the tab, the button saying what a click then does',
+    S.build.dressed(marked, []) === window.paneCiteHtml('<h1>Regime C yields most</h1><p>Body [cell 2].</p>', []) && S.build.plain('# T\n\nBody [cell 2].', []) === S.build.dressed(markdownToHtml('# T\n\nBody [cell 2].'), [])
+    && same(asPlain, ['<h1>Shown</h1><p>A plain version, shown as asked.</p>', 'simplified', 'Technical']) && same(asTechnical, [true, 'technical', 'Simplified']), [S.build.dressed(marked, []), asPlain, asTechnical]);
+
   // ---- the page's hooks, from the source
   const html = fs.readFileSync(path.join(web, 'templates', 'index.html'), 'utf8'), core = js('core.js'), pdf = js('pdf-export.js'), qp = js('query-processing.js'), nq = js('next-questions.js');
   const wm = js('workflow-management.js'), all = fs.readdirSync(path.join(web, 'static', 'js')).filter(f => f.endsWith('.js'));

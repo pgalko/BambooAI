@@ -63,6 +63,7 @@ function handleQuerySubmit(options = {}) {
     if (window.NextQuestionsUI && window.NextQuestionsUI.holds()) return;      // a set of next questions is being written: nothing starts beside it
     if (window.ExplainUI && window.ExplainUI.holds()) return;                  // ... nor beside an explanation
     if (window.SimplifyUI && window.SimplifyUI.holds()) return;                // ... nor beside a report's plain version
+    if (window.EditUI && window.EditUI.holds()) return;                        // ... nor while a change to a report is being saved
     if (window.SynthesisUI && window.SynthesisUI.holds()) return;              // ... nor beside the thread's synthesis being made
     // the composer's own send with a passage quoted on the box: the question is asked about the passage and explained
     // where it stands - no analysis, no brief (selection.js, explain.js)

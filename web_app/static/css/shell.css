@@ -258,6 +258,7 @@ body.composer-locked .selection-bar button.ask, body.composer-locked #content-pl
 #content-answer .simplified-summary-btn svg, #content-answer .pdf-export-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
 #content-answer .pdf-export-btn:disabled { opacity: .4; }
 #content-answer .simplified-text, #content-answer .pdf-text { font-size: var(--fs-small); }
+#content-answer .answer-edited { margin: 0 0 8px; font-size: var(--fs-meta); color: var(--text-tertiary); }      /* the report was changed by hand, and when (edit.js): over its title */
 
 /* the answer page's key figure (the run's best estimate, written by the closing card) and its citation chips */
 #content-answer .markdown-content > h1:first-child, #content-answer .markdown-content > h2:first-child, #content-answer .markdown-content > p:first-child { padding-right: 160px; }   /* clear of the toolbar */
