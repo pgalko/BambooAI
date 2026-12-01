@@ -6,8 +6,9 @@ of the brief in use that has no draft is due one (due()): a model writes one cel
 cell()), the host runs it where no data is, and what it drew is read, a plot to a figure (read()). draw() is that
 round - the cell asked for once more where it was not run or left a figure without a plot - and settle() takes it into
 the run: what the page shows of each draft, found by the keys beside the brief's versions (keyed(), the framing's
-`drafts`); the round as a turn of the conversation (line()); and the cell on the run's record, where the step that
-draws the figures of the analysis finds it (agreed()).
+`drafts`); the round as a turn of the conversation (line()); and the cell on the run's record, which the next round
+is given to start from. The step that draws the figures of the analysis is given nothing of a draft (0379): it
+reads the figures in words (analyst/session.py).
 
 Two things are held in code. The cell is screened before it runs (screen()): it imports nothing a draft has no use
 for and reads no file - a draft is computed from a rule or drawn on made-up numbers, and the host gives its cell
@@ -237,25 +238,6 @@ def line(turn: dict) -> str:
     drawn = [f"\"{d['title']}\" ({'computed' if d.get('basis') == COMPUTED else 'on made-up numbers'})" for d in turn.get("drawn", [])]
     missing = ", ".join(f'"{t}"' for t in turn.get("missing", []))
     return "Draft of the figures: " + "; ".join((["drawn - " + ", ".join(drawn)] if drawn else []) + ([f"not drawn - {missing}: {turn.get('failed', '')}"] if missing else []))
-
-
-def agreed(run: Run) -> list:
-    """The drafts of the figures a run's brief holds, for the step that draws them after the report: [{"code": the
-    cell, "titles": the figures it drew, "made_up": those of them drawn on made-up numbers}], a cell once, in the
-    figures' order. [] where none was drawn."""
-    kept, out = (run.framing or {}).get("drafts") or {}, []
-    for f in (run.brief or {}).get("figures", []):
-        k = key(run.brief.get("question") or run.question, f)
-        code = next((r["code"] for r in reversed(run.drafts) if k in r["keys"]), "")
-        if not code:
-            continue
-        entry = next((e for e in out if e["code"] == code), None)
-        if entry is None:
-            entry = {"code": code, "titles": [], "made_up": []}
-            out.append(entry)
-        entry["titles"].append(f["title"])
-        entry["made_up"] += [f["title"]] if kept.get(k, {}).get("basis") != COMPUTED else []
-    return out
 
 
 def saved_code(nb: Notebook, run_id: str, chars: int = SAVED_CHARS) -> str:

@@ -933,7 +933,8 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
 
   // Start analysis
   doc.dispatch('click', brief().querySelector('[data-ar="start"]')); await tick();
-  check('Start analysis while another analysis runs: said in plain words, nothing started', submitted.length === 0 && toasts[toasts.length - 1] === 'Another analysis is running. Wait for it to end, or stop it.');
+  check('Start analysis while another analysis runs: the button is greyed (0381), and a click that reaches it all the same is answered in plain words, nothing started',
+    brief().querySelector('[data-ar="start"]').disabled === true && submitted.length === 0 && toasts[toasts.length - 1] === 'Another analysis is running. Wait for it to end, or stop it.');
   queryRunning = false;
   addPart('expects').querySelector('.ar-input').value = 'B above A by 2';
   doc.dispatch('click', brief().querySelector('[data-ar="start"]')); await tick();
@@ -1586,6 +1587,38 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
       && same(reading, { row: 'sp-row tool read pending:SEARCHING MEMORY1 of 3 readSkip', hold: 'Your saved analyses are being read' })
       && same(readThem, { posted: ['/architect/ready', '/architect/say'], sent: 0, said: 'arch|Pathfinder⌘Nothing saved is from two springs ago. What should the bars show?', hold: 'Answer, or say what to change' }),
       [drawing, drawn, looked, reading, readThem]);
+    // Start analysis is greyed while pressing it would start nothing (0381): this brief's own work is under way - the read of its question, a reply -, or an analysis is running
+    const lit = () => !startBtn().disabled, lights = { rest: lit() }, briefWas = answers['/architect/brief'];
+    doc.dispatch('click', lineOf(brief(), 'question').querySelector('.pen'));      // a line being typed that the server does not keep: the start does not go on
+    lineOf(brief(), 'question').querySelector('.ar-input').value = 'Draw the series as bars, then.';
+    answers['/architect/brief'] = 'down';
+    doc.dispatch('click', startBtn()); lights.clicked = lit(); await tick();
+    lights.notKept = lit();
+    answers['/architect/brief'] = briefWas;
+    doc.dispatch('keydown', lineOf(brief(), 'question').querySelector('.ar-input'), { key: 'Escape' });
+    await ask('Draw the series as bars, and nothing else.');
+    const live10 = liveBody(); answers['/architect/ready'] = live10;
+    doc.dispatch('click', startBtn()); await tick();
+    lights.read = lit();
+    live10.send(JSON.stringify({ architect: { framing: readAs([]), clean: true } }) + '\n'); live10.end(); await tick();
+    lights.readDone = lit();                                              // the send is this suite's and starts no run: the start is the coach's again
+    doc.dispatch('click', startBtn()); await tick();
+    lights.again = lit();                                                 // read already, so sent at once - and the start is the coach's again where nothing began
+    const live11 = liveBody(), replied = JSON.parse(JSON.stringify(entry.framing)); answers['/architect/say'] = live11;
+    replied.turns.push({ who: 'person', text: 'One more thing.' }, { who: 'architect', text: 'It is noted.', v: replied.versions.length, cost: 0.01, call: (replied.calls || 0) + 1 });
+    replied.calls = (replied.calls || 0) + 1;
+    A.tell('One more thing.'); await tick();
+    lights.reply = lit();
+    live11.send(JSON.stringify({ architect: { framing: replied } }) + '\n'); live11.end(); await tick();
+    lights.replied = lit();
+    queryRunning = true; updateNavigationButtons(); lights.running = lit();
+    loadResponseContent(entry); lights.drawnAgain = lit();                // the tab drawn again while the analysis runs
+    queryRunning = false; updateNavigationButtons(); lights.ended = lit();
+    check('Start analysis is greyed while pressing it would start nothing (0381: it stood lit through the read before a start, and under a run). Lit while the brief is at rest; greyed from the click on; lit '
+      + 'again where a line being typed was not kept, so that nothing started; greyed through the read of the question; lit where the read is done and no analysis began - also where the question was '
+      + 'read already and the start was sent at once; greyed while the Pathfinder replies, lit once its reply stands; greyed while an analysis runs - on a tab drawn again meanwhile too - and lit when '
+      + 'it has ended',
+      same(lights, { rest: true, clicked: false, notKept: true, read: false, readDone: true, again: true, reply: false, replied: true, running: false, drawnAgain: false, ended: true }), lights);
     answers['/architect/ready'] = undefined;
   }
 
@@ -2035,7 +2068,7 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
     + 'names the call as the host logs it',
     ["checkingRow: 'CHECKING THE QUESTION', checkingHold: 'The question is being read as the Analyst will read it', checkQ: 'CHECK question', standsAlone: 'stands on its own',",
      "unplaced: 'the Analyst cannot place', checkPrompt: 'what the question check was given (run log)'"].every(t => own.includes(t))
-    && own.includes("ready(entry).then(clean => { if (clean && responses[currentResponseIndex] === entry && free()) handleQuerySubmit({ framed: entry, step: steps.on(entry.framing) }); });")
+    && own.includes("if (clean && responses[currentResponseIndex] === entry && free()) handleQuerySubmit({ framed: entry, step: steps.on(entry.framing) });")
     && own.includes("window.authService.fetch('/architect/ready', { method: 'POST'") && own.includes("if (((entry.framing || {}).read || []).indexOf(inUse(entry.framing)) >= 0) return Promise.resolve(true);")
     && own.includes("t.who === 'reader' ? build.checkedQ(t, entry.chain_id)") && own.includes('data-agent="Question check"')
     && fs.readFileSync(path.join(root, 'architect_routes.py'), 'utf8').includes("@architect_bp.route('/architect/ready', methods=['POST'])")
@@ -2073,7 +2106,7 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
     && /\.ar-fig \.ar-wait \{[^}]*background: var\(--bg-tertiary\);[^}]*color: var\(--text-tertiary\);/.test(tabsCss) && !/\.ar-wait(?!\.live)[^{]*\{[^}]*animation/.test(tabsCss)
     && !/\.ar-fig[^{]*\.(ln|pt|s\d|key|ph|dot|cell|ax|bk|tk)\b/.test(tabsCss) && !/\.ar-fig[^{]*> svg/.test(tabsCss) && !tabsCss.includes('var(--s)') && !tabsCss.includes('.ar-was') && !/grid-template-columns[^}]*minmax\(250px/.test(tabsCss)
     && !/\.ar-fig \.drop \{[^}]*opacity: 0;/.test(tabsCss) && /\.ar-fig \.hd \.tag\.mu \{[^}]*color: var\(--c-kernel\);/.test(tabsCss) && /\.ar-fig \.cap \{[^}]*color: var\(--c-kernel\);/.test(tabsCss)
-    && engine('brief.py').includes('\nSERIES = 4 ') && !/POINTS|_points/.test(engine('brief.py')) && !engine('architect.py').includes('sketched')
+    && engine('brief.py').includes('\nSERIES = 8 ') && !/POINTS|_points/.test(engine('brief.py')) && !engine('architect.py').includes('sketched')
     && !/\bplaced\b|\bDRAWN\b|\bFRONT\b|\bDEPTH\b|byData|\.sketched\b|sketched[(:]|\bMARKS\b|\bNAMED\b|\bCLOUD\b|function drawing|WORDS\.sketch|ar-was|drewThen|get_chain_preview|fig\.note/.test(own)
     && own.includes('const TRIES = 2;') && /\nTRIES = 2 /.test(engine('draft.py'))
     && ["figures: 'What it will look like'", "saved: 'MEMORY',", "searching: 'SEARCHING MEMORY', readSoFar: (r, m) => (m == null ? '' : (r || 0) + ' of ' + m + ' read'),",

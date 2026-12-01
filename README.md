@@ -275,8 +275,8 @@ through with you in the left pane, and the brief builds up on its own tab.
   Any line can be changed in place.
 - **Checks.** What the brief rests on is looked up in the data and marked *holds*, *does not hold* or *cannot be
   checked*. The Pathfinder may also propose up to two other explanations; you tick the ones to test.
-- **Figures.** Ask for a figure and a draft appears in the brief, so you see what you will get. A draft drawn on
-  made-up numbers is marked so.
+- **Figures.** Ask for a figure and a draft appears in the brief. It shows the kind of plot, its axes and what is
+  plotted; the final look is the analysis's to choose. A draft drawn on made-up numbers is marked so.
 - **Going back.** Each message or change is a step. Go back to any step and continue from there: the conversation
   branches, and the path you left stays on the **Pathfinding map** (see [Branching](#branching)).
 - **Start analysis.** The question is first read without the conversation, as the Analyst will read it. If it
@@ -365,8 +365,9 @@ The analyses you save are the Pathfinder's memory. Deleting a saved workflow rem
 While a brief is written, the Pathfinder can look through them, on its own once it knows the subject or when you
 ask. What it finds is shown as exact quotes, each with its analysis and date. A quote that is not word for word in
 the record is dropped. Where earlier analyses disagree, it says so and asks which way this one goes. Say *build on
-this one* and the brief lists it. The Analyst then gets its passages as earlier results to test, and can open its
-report and code. A result from another person's data is marked as such, without saying whose.
+this one* and the brief lists it. The Analyst then reuses its method and settings, and can open its report and
+code; its numbers are history, not results of the new run. An analysis of another person's data is marked as such,
+without saying whose.
 
 Each look stops after two minutes or $0.50, and **Skip** ends it sooner. `tools/memory_view.py` and
 `tools/memory_ask.py` read the same record from the command line.

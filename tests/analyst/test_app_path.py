@@ -2545,7 +2545,7 @@ try:
     _sm = {"framing": _wac.post("/architect/brief", json={"thread_id": _opm["thread_id"], "chain_id": _cm, "changed": ["saved.0"], "brief": _sm["framing"]["versions"][-1]["brief"]}).get_json()["framing"]}
     check("the exchange after a reading, and 'build on it' (0308): the Pathfinder reads what the saved analyses hold, the analysis under its number, and that the brief builds on none yet; the person's word "
           "is theirs to give in the conversation, and the reply that names the analysis by its number brings its passage into the brief, accepted - a version of the Pathfinder's - so the analyst receives it "
-          "as a claim to test. The cross on the page takes it out again, a version of the person's; a brief sent with the passage has it back",
+          "as an analysis to build on (0380: its method and settings to reuse, its numbers history). The cross on the page takes it out again, a version of the person's; a brief sent with the passage has it back",
           f'\nSaved analyses (1 saved, 1 read through):\n[1] {_kept_m["when"]} "Was B above A in spring?": in its report "B led A by 3 units" - The same comparison, in spring.\n' in _seen_found
           and "\nbuilds_on: (empty)\n\nCONVERSATION:" in _seen_found and "First Person" not in _seen_found
           and f'\nbuilds_on:\n- [1] {_kept_m["when"]} "Was B above A in spring?"\n\nCONVERSATION:' not in state["architect_seen"][-1][3]      # the prompt of the reply that built on it: not yet
@@ -2553,7 +2553,7 @@ try:
           and _lnmb[-1]["architect"]["framing"]["versions"][-1]["brief"]["saved"] == [_kept_b]
           and (_undone["versions"][-1]["by"], _undone["versions"][-1]["changed"]) == ("person", ["saved"]) and "saved" not in _undone["versions"][-1]["brief"] and _undone["found"] == [_kept_m]
           and _sm["framing"]["versions"][-1]["brief"]["saved"] == [_kept_b]
-          and _bf.render(_bf.agreed(_sm["framing"]["versions"][-1]["brief"])).splitlines()[-2:] == ["Saved analyses the person chose (earlier results: claims to test, not evidence):",
+          and _bf.render(_bf.agreed(_sm["framing"]["versions"][-1]["brief"])).splitlines()[-2:] == ["Saved analyses the person chose to build on (reuse their method and settings; their numbers are history, not results of this run):",
               f'1. {_kept_m["when"]} "Was B above A in spring?" (spring.csv, 2026-03-01 to 2026-05-31, another person\'s data): in its report "B led A by 3 units"'], (_seen_found[-500:], _sm))
     _one = _wac.get("/architect/saved/7301/7302")
     _nbp = _NB3("7401")                                          # a saved analysis built on a step that is not saved: for the moment of one request
@@ -2728,7 +2728,7 @@ try:
           and sorted(_wrun.framing["aside"]) == ["6", "8", "9"] and len(_wrun.framing["steps"]) == 10
           and (_wrun.brief.get("decision"), _wrun.brief.get("thinks"), _wrun.brief.get("version")) == ("to see which arm works more", None, 4), (_wprompt[:500], _wrun.question, _wrun.framing.get("at")))
     # the figures and their draft (0309, 0310; §2.19, §2.20): the figures a reply gives are a part of the brief - a version; after the reply a draft of them is drawn, by a cell that
-    # runs with no data, and kept beside the record; the person takes one out by hand; the Analyst and the step that draws read the ones that stand - the step with the cell that drew them
+    # runs with no data, and kept beside the record; the person takes one out by hand; the Analyst and the step that draws read the ones that stand, in words - the step nothing of their draft (0379)
     from analyst import draft as _draft, tools as _tools
     from bambooai.bambooai import DRAFT_GUARD
     import subprocess as _sub
@@ -3022,14 +3022,13 @@ try:
     _dprompts = [u for a, u in state["calls"][_nf:] if "THE REPORT, AS WRITTEN:" in u and u.startswith("QUESTION:")]
     _frun = BAMBOO.notebook.runs[str(_cf)]
     _lines2 = '1. "Hours of each arm" - bars; x: arm; y: hours; holds: A, B; to make clear: Which arm works more.\n'
-    check("Start analysis under a brief with figures (0309, 0310): the Analyst reads the figure that stands in its BRIEF block, and the step that draws reads the same line under its question, to "
-          "draw first and under its title - and under it the cell that drew the figure's draft, with the word that its numbers were made up; the figures taken out are in neither. The run keeps "
-          "the brief, its framing and the draft's cells, and the report holds the figure and no line about a missing one",
+    check("Start analysis under a brief with figures (0309; 0379): the Analyst reads the figure that stands in its BRIEF block, and the step that draws reads the same line under its question, to "
+          "draw first and under its title - and nothing of the figure's draft: the report follows the line at once, and neither prompt holds the cell that drew the draft or a word of it. The "
+          "figures taken out are in neither. The run keeps the brief, its framing and the draft's cells, and the report holds the figure and no line about a missing one",
           ("\nFigures agreed with the person:\n" + _lines2) in _aprompt and len(_dprompts) == 1
           and _dprompts[0].startswith("QUESTION:\nChart the hours of each arm, in all.\n\nTHE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):\n"
-                                      + _lines2 + '\nTHE DRAFT THE PERSON SAW (it drew "Hours of each arm" - on made-up numbers: "Hours of each arm"):\n```python\n' + _cell_f + "\n```\n\nTHE REPORT, AS WRITTEN:\n")
-          and all("Hours by month" not in u.split("THE DRAFT THE PERSON SAW")[0] and "The rule given" not in u.split("THE DRAFT THE PERSON SAW")[0] for u in (_aprompt, _dprompts[0]))
-          and "THE DRAFT THE PERSON SAW" not in _aprompt
+                                      + _lines2 + "\nTHE REPORT, AS WRITTEN:\n")
+          and not any(x in u for x in ("Hours by month", "The rule given", "DRAFT", "made-up", _cell_f) for u in (_aprompt, _dprompts[0]))
           and _frun.status == "answered" and [f["title"] for f in _frun.brief["figures"]] == ["Hours of each arm"] and [d["keys"] for d in _frun.drafts] == [_kf, _kh]
           and _frun.framing["drafts"] == _fh2["drafts"]
           and "## Figures\n\n- [fig 2] the hours of each arm" in _frun.report and "not drawn" not in _frun.report, (_aprompt[:700], [u[:900] for u in _dprompts], _frun.report[-300:]))

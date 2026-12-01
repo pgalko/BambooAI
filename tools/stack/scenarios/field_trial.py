@@ -787,14 +787,14 @@ class Scenario:
         each. The follow-ups need none: a number answers, or the earlier chain's figure is cited.
 
         Where the prompt lists the figures agreed with the person (docs/ARCHITECT_DESIGN.md §2.19), each is drawn
-        from the data under its title, word for word - whatever cell drew its draft. With two or more agreed, the
-        first reply leaves the last one out: the step is asked again, and then draws them all."""
+        from the data under its title, word for word. With two or more agreed, the first reply leaves the last one
+        out: the step is asked again, and then draws them all."""
         agreed = re.search(r"^THE FIGURES AGREED WITH THE PERSON[^\n]*\n((?:\d+\. .*\n)+)", user, re.M)
         if agreed:
             titles = re.findall(r'^\d+\. "(.*?)"(?: - .*)?$', agreed.group(1), re.M)
             draw = titles if len(titles) < 2 or "YOUR LAST REPLY LEFT OUT" in user else titles[:-1]
             return "```python\n" + agreed_cell(draw) + "\n```\n" + "\n".join(f"CAPTION: {t[:1].lower() + t[1:]}" for t in draw)
-        m = re.search(r"QUESTION:\n(.*?)\n\n(?:HINT FROM THE PERSON|THE FIGURES AGREED|THE DRAFT THE PERSON SAW|THE REPORT)", user, re.S)
+        m = re.search(r"QUESTION:\n(.*?)\n\n(?:HINT FROM THE PERSON|THE FIGURES AGREED|THE REPORT)", user, re.S)
         q = (m.group(1) if m else "").strip()
         if q != QUESTIONS[0]:
             return "NONE"

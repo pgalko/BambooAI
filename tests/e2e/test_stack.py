@@ -1505,11 +1505,11 @@ def walk_saved(page, st, mod, wa, edition, user, tid, cid2):
     page.click("#tab-brief")
     after = brief_on_screen(page)
     check("Start analysis from step 6 (0316): the analysis runs under the brief of the step on screen, not the last one. The Analyst is given the passage of the analysis that brief builds on, "
-          "in its BRIEF block, numbered - the day, what was asked then, where it stands, the passage, the data - as an earlier result to test; the passage of the other analysis found is "
+          "in its BRIEF block, numbered - the day, what was asked then, where it stands, the passage, the data - as an analysis to build on (0380); the passage of the other analysis found is "
           "nowhere in its prompt, nor on the run's own brief. The question's read is a step that follows step 6 - another way than the cross, which is left - and the analysis starts from "
           "it: the record says which version is in use and which step; the framing folds above the run under that step, the seventh of its way, with both readings' rows inside, and the "
           "Brief tab, read after the run, shows it - with no pencil and no Start analysis",
-          f'\nSaved analyses the person chose (earlier results: claims to test, not evidence):\n1. {day} "{mod.BRIEF_ANSWER}" ({data}): in its report "{quote}"' in prompt and other not in prompt
+          f'\nSaved analyses the person chose to build on (reuse their method and settings; their numbers are history, not results of this run):\n1. {day} "{mod.BRIEF_ANSWER}" ({data}): in its report "{quote}"' in prompt and other not in prompt
           and ran.get("status") == "answered" and ran.get("brief", {}).get("version") == 4 and [(x["run"], x["passage"], x["accepted"]) for x in ran.get("brief", {}).get("saved", [])] == [(str(cid2), quote, True)]
           and ran.get("framing", {}).get("at") == 4 and len(ran["framing"].get("versions", [])) == 5
           and steps_of(ran["framing"])[-2:] == [(7, 6, 5, [5], 0), (8, 6, 4, [], 1)] and (ran["framing"].get("step"), ran["framing"].get("tip")) == (8, 8)
@@ -1906,7 +1906,7 @@ def walk_draft(page, st, mod, wa, edition, user):
     """The figures and their draft (2026-11-18, docs/ARCHITECT_DESIGN.md §2.19, §2.20), on data. Asked to show the figures, the Pathfinder describes them, and a draft of each is drawn in the
     same exchange: a cell written by the model that drafts, run where no data is, each plot kept beside the thread's record and drawn on the Brief tab - on made-up numbers what the data will
     give, computed what follows from a rule. Asked for another order, the Pathfinder names the figures by their numbers and nothing is drawn again. The coach takes one out with its cross and
-    goes back a step. The analysis then runs under the brief: the Analyst reads the figures that stand, the step that draws reads the same lines and the cell that drew their draft -
+    goes back a step. The analysis then runs under the brief: the Analyst reads the figures that stand, the step that draws reads the same lines and nothing of their draft (0379) -
     its first reply leaves one out, and it is asked again before anything runs - and the report holds each agreed figure under its title."""
     page.evaluate("() => { handleNewConversation(); }")
     page.wait_for_url("**/?new=true", timeout=60000)
@@ -2038,9 +2038,10 @@ def walk_draft(page, st, mod, wa, edition, user):
           and [(f["title"], f["drawn"]) for f in f4["figs"]] == [(boxes, True), (line, True), (target, True)] and b4["v"] == "3 of 4" and b4["start"] == "Start analysis from step 3"
           and [f["title"] for f in f5["figs"]] == [boxes, line], (f3, v3, b4["v"], b4["start"]))
 
-    # Start analysis: the Analyst reads the figures that stand, the step that draws reads them and the cell that drew their draft
+    # Start analysis: the Analyst reads the figures that stand, the step that draws reads them in words - nothing of their draft (0379). The button is lit, and greyed from
+    # the click (0381): read in the page, in the moment of the click - the tab is drawn again, without it, as soon as the run starts
     page.evaluate("setMode('deep')")
-    page.click('#content-brief [data-ar="start"]')
+    lit = page.evaluate("""() => { const b = document.querySelector('#content-brief [data-ar="start"]'), was = !b.disabled; b.click(); return [was, !b.disabled]; }""")
     wait_run_end(page, 1)
     page.wait_for_function("() => responses.length === 1 && !responses[0].status", timeout=60000)
     prompt = turn_prompt(page, 1)
@@ -2051,20 +2052,22 @@ def walk_draft(page, st, mod, wa, edition, user):
         page.wait_for_timeout(200)
     steps = [(t["kind"], t.get("cell_no"), (t.get("stdout") or "").strip()[:120], [f.get("title") for f in t.get("figures", []) if isinstance(f, dict)]) for t in ran.get("turns", []) if t.get("step") == "figures"]
     lines = lines_of(want[1], want[0])
-    saw = (f'THE DRAFT THE PERSON SAW (it drew "{boxes}", "{line}" - on made-up numbers: "{boxes}", "{line}"):\n```python\n' + mod.draft_cell([line, boxes, target]) + "\n```\n")
+    drafted = mod.draft_cell([line, boxes, target]).splitlines()[0]      # the first line of the cell that drew the drafts
     answer = page.inner_text("#content-answer")
     page.click("#tab-brief")
     drawn(2)
     f6, b6 = figures_on_screen(page), brief_on_screen(page)
-    check("Start analysis under a brief with figures: the Analyst reads the two that stand in its BRIEF block, numbered, in words - the one taken out is not in its prompt, nor the draft's "
-          "cell. The step that draws reads the same lines under its question, to draw first and under their titles, and under them the cell that drew their draft, with the word that both "
-          "stand on made-up numbers. Its first reply left the second figure out: nothing ran, the attempt is on the record with what was left out, and it was asked again with that title; "
+    check("Start analysis under a brief with figures: the button is lit, and greyed from the click (0381). The Analyst reads the two that stand in its BRIEF block, numbered, in words - the "
+          "one taken out is not in its prompt, nor the draft's cell. The step that draws reads the same lines under its question, to draw first and under their titles, and nothing of their "
+          "draft (0379): the report follows the lines at once, and neither of its prompts holds the cell that drew the drafts or a word of them. Its first reply left the second figure "
+          "out: nothing ran, the attempt is on the record with what was left out, and it was asked again with that title; "
           "its next cell drew both from the data, each under its agreed title. The report's Figures part holds the two, with no line about a figure not drawn. The Brief tab, read after "
           "the run, still shows the two drafts - with no cross - and the run keeps the cell that drew them",
-          ("\nFigures agreed with the person:\n" + lines) in prompt and target not in prompt and "THE DRAFT THE PERSON SAW" not in prompt
+          lit == [True, False] and bool(drafted) and ("\nFigures agreed with the person:\n" + lines) in prompt and target not in prompt
+          and not any(x in p for x in ("DRAFT", "made-up", drafted) for p in [prompt] + drew)
           and len(drew) == 2 and drew[0].startswith(f"QUESTION:\n{mod.FIGURES_QUESTION}\n\nTHE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):\n"
-                                                    f"{lines}\n{saw}\nTHE REPORT, AS WRITTEN:\n")
-          and "YOUR LAST REPLY LEFT OUT" not in drew[0] and drew[0].count("THE DRAFT THE PERSON SAW") == 1
+                                                    f"{lines}\nTHE REPORT, AS WRITTEN:\n")
+          and "YOUR LAST REPLY LEFT OUT" not in drew[0]
           and f'YOUR LAST REPLY LEFT OUT a figure agreed with the person (attempt 1 of 4): "{line}". Nothing was run.' in drew[1]
           and [s[0] for s in steps] == ["error", "cell"] and steps[0][2] == f'the reply left out a figure agreed with the person: "{line}"' and steps[1][1] is not None and steps[1][3] == [boxes, line]
           and ran.get("status") == "answered" and [f["title"] for f in ran.get("brief", {}).get("figures", [])] == [boxes, line] and ran.get("drafts") == ran1.get("drafts")

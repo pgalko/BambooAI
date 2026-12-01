@@ -21,9 +21,9 @@ nothing in it is measured, and the question gives all it takes. Compute it in fu
 so on the figure: `fig.update_layout(meta="computed")`.
 
 **Anything else.** Its shape will come from the person's data, or from a result nobody has yet. Draw the figure as
-it will stand - the same kind of traces, axes, units and names - on numbers you make up, in
-ranges that fit what is measured. Give it no `meta`: the person is then told that the numbers are made up. Where
-the figure is to print a value - in a label, a legend or its title - print `?` in its place.
+it will stand - the same kind of traces, axes, units and names - on numbers you make up, in ranges that fit what
+is measured. Give it no `meta`: the person is then told that the numbers are made up. Where the figure is to print
+a value - in a label, a legend or its title - print `?` in its place.
 
 When in doubt, it is the second kind.
 

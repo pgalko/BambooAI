@@ -1,4 +1,4 @@
-# The Architect and memory from saved analyses — design v0.36 (2026-11-22; 0333, the map's panel on the right; 0332, the map's foot from the first; 0331, a branch's drafts; 0328, the Architect is the Pathfinder; 0327, the map of the steps in the maps drawer; released as 2.8.0, 0305, then 0306, 0307, 0308, 0309, 0310, 0311, 0312, 0313, 0314 and 0315; released as 2.8.1, 0317, with 0316, the steps of a brief's conversation and their map; released as 2.9.0, 0326, with 0325, the branch button on the Architect's cards; built: the old memory retired, 0294; the brief in the engine, 0295, and on the page, 0296; the Architect talks, 0297, checks what the brief rests on, 0298, proposes other explanations, 0299, and proposes next questions, 0300; the memory view, 0301, its reader, 0302, memory in the Architect, 0303; the Analyst opens what the brief names, the brief in memory, the seats, 0304; the Architect as a tutor and the conversation in memory, 0306; the question the coach takes, what the Analyst gets, opening on request, 0307; one question that changes as the talk goes, the version on screen, the brief without empty parts, saved analyses to read, 0308; the figures sketched before the run, 0309)
+# The Architect and memory from saved analyses — design v0.37 (2026-12-01; 0379-0381 with 0383, what the Pathfinder hands over and who decides how a figure looks; 0333, the map's panel on the right; 0332, the map's foot from the first; 0331, a branch's drafts; 0328, the Architect is the Pathfinder; 0327, the map of the steps in the maps drawer; released as 2.8.0, 0305, then 0306, 0307, 0308, 0309, 0310, 0311, 0312, 0313, 0314 and 0315; released as 2.8.1, 0317, with 0316, the steps of a brief's conversation and their map; released as 2.9.0, 0326, with 0325, the branch button on the Architect's cards; built: the old memory retired, 0294; the brief in the engine, 0295, and on the page, 0296; the Architect talks, 0297, checks what the brief rests on, 0298, proposes other explanations, 0299, and proposes next questions, 0300; the memory view, 0301, its reader, 0302, memory in the Architect, 0303; the Analyst opens what the brief names, the brief in memory, the seats, 0304; the Architect as a tutor and the conversation in memory, 0306; the question the coach takes, what the Analyst gets, opening on request, 0307; one question that changes as the talk goes, the version on screen, the brief without empty parts, saved analyses to read, 0308; the figures sketched before the run, 0309)
 
 **The name (0328).** Since 2.9 the Architect is called the **Pathfinder**: on the page, in its instructions, in a
 conversation as the other models read it, in the run log and Usage, and as its seat in `LLM_CONFIG` (decision 59).
@@ -68,12 +68,12 @@ in the product owner's hands; the page's own screens replace them as they are bu
 | 43 | The Analyst and the step that draws read the agreed figures in words, and the step draws them first, under their titles. Code holds the titles: a reply that leaves one out is asked again once, and the report says where one was not drawn (§2.19). |
 | 44 | A figure of the brief is shown as a draft before the run: a model writes one cell, it runs where no data is, and the Brief tab draws the plot. A shape that follows from a rule alone is computed; any other is drawn on made-up numbers, and marked so. In doubt, made up (2026-11-18, from the product owner's test of 0309; §2.20). |
 | 45 | The draft's cell is given no data, is screened before it runs and is stopped after a few seconds. A draft never fails the exchange: the reply stands, and the figure's window says that no draft could be drawn (§2.20). |
-| 46 | The step that draws is given the cell that drew the draft and draws the agreed figures as it did, from the run's own values. Beside the agreed figures it may add two of its own (§2.20). |
+| 46 | The step that draws is given the cell that drew the draft and draws the agreed figures as it did, from the run's own values. Beside the agreed figures it may add two of its own (§2.20). *The cell, and drawing as it did: reversed by decision 62.* |
 | 47 | Where the brief builds on a saved analysis, its code is given to the model that writes the draft. What it drew is not shown: 0310 put the picture its favourite keeps under its line, and the product owner took it out after his live test (0311; §2.20). |
 | 48 | A row of the conversation that is in flight says what is being done: *SEARCHING MEMORY*, *DRAWING A DRAFT*. Done, it is named for what it is about: *MEMORY*, *FIGURES* (0311: *SAVED analyses* read as something saved, and *FIGURES* said nothing of what was happening; §2.20, §3.7). |
 | 49 | How the Architect described a figure - its kind, its axes, its note - is for the model that draws and for the Analyst. The page shows the figure's title and its draft (0311; §2.20). |
 | 50 | The Answer is what goes to other people, so it says nothing that only a reader of the brief can place. What the report says against the brief is shown at the foot of the run's Brief tab, under *How it turned out*, and not in the Answer or its export (0312, from the product owner's live test: the Answer "could be shared via PDF with third parties not familiar with the mechanic"; §2.21). *Did not fit* stays in the Answer: it reads as a finding. |
-| 51 | The question is written for the Analyst, who was not in the conversation. It says what is to be done and on what, in two or three sentences, and points to nothing the Analyst is not given: the question, the brief, the data, the analyses the question follows, and of the saved analyses those the brief builds on. How a figure is to look is the figure's to say (0313, from the product owner's live run: a question that pointed to an analysis of another day; §2.22). |
+| 51 | The question is written for the Analyst, who was not in the conversation. It says what is to be done and on what, in two or three sentences, and points to nothing the Analyst is not given: the question, the brief, the data, the analyses the question follows, and of the saved analyses those the brief builds on. How a figure is to look is the figure's to say (0313, from the product owner's live run: a question that pointed to an analysis of another day; §2.22). *How a figure looks: replaced by decision 62.* |
 | 52 | Before an analysis starts, its question is read by a model that is given what the Analyst will be given, and nothing else. The words it cannot place go back to the Architect, which words the question again; the coach sees it, and starts again. A read holds a start up once, and a read that cannot be made holds nothing up (0313; §2.22). |
 | 53 | The closing card of a run says the run's numbers beside its title, and offers what can be done next as two buttons alike: *Next questions* and *Code map*. It links to no tab: the tabs are there to click (0313, the second of three mockups, the product owner's choice; §2.23). |
 | 54 | Next questions are a panel inside the closing card, not a list that drops over the page. The panel says what the questions are and what each of the five ways does, a sentence each, in the words of what the Architect is told to do at that way. The questions of the way picked take the list's place, in rows of the same look. The row a run opens on says the way and not what the question came from (0314, the first of three mockups, the product owner's choice: "very little explanation what the feature does, what the options mean", and of *From did not fit* on the run's row: "What does from did not fit even mean"; §2.24). |
@@ -82,6 +82,11 @@ in the product owner's hands; the page's own screens replace them as they are bu
 | 57 | The steps have a map: the Workflow map's own drawer and drawing, a box to a step - opened by a button beside the arrows until 0327, since then the *Pathfinding* level of the maps drawer (docs/BRANCH_DESIGN.md §5). The way to the step on screen is lit, the pointer on a box says what the step was, and a click goes to it. Branching ends with Start analysis: after it the map is read, the run keeps the way it started from, and so does memory (§2.25). |
 | 58 | The Architect's card of a step has a branch button, as a turn's card of an analysis has: a click goes to the step with no map opened, and what is said next goes on from there. The button of the step in use is lit, and brings the end of the way back (2026-11-21, the product owner: "it would be beneficial and close the loop"; §2.25). |
 | 59 | The Architect is the **Pathfinder** (2026-11-21, the product owner: it explores an idea with the person more than it draws up a plan; the level of the maps drawer that shows its steps is *Pathfinding*, and what it makes is still the brief). The name changes wherever a person or a model reads it: the switch, the cards, the messages, its instructions (`analyst/architect.md`), the `Pathfinder:` lines of a conversation, the run log and Usage, and the seat `{"agent": "Pathfinder"}` in `LLM_CONFIG`. What was written before is still read: a config that names the seat `Architect`; calls recorded as the Architect's, in Usage and behind a card's prompt button; memory's kept file is made again (format 6); a chain kept on the page says the new name when it comes on screen - the fold above its run and its cards, their prompt buttons, the chips of the lines it proposed (`architect.js` `renamed`). The names in the code - `architect.py`, `ArchitectUI`, `/architect/...`, `who: "architect"` on the record - stay. |
+| 60 | The Pathfinder works first for the person: to capture what they are after, also what they cannot put into words on their own - with explanations, choices, drafts of the figures and what their saved analyses hold. Its second step is to pack the outcome for the Analyst: short, with nothing of what the person meant lost. The Pathfinder, the Draft and the Question check work as one: none repeats another, and none says against another (2026-12-01, the product owner; §2.26). |
+| 61 | The question states what the person settled as settled, and leaves what is open to the Analyst, saying so. A loose wish is settled with the person or passed on in their words - never turned into a condition of the Pathfinder's own, which the Analyst would have to prove. What the answer is for stands in the brief, and not again in the question. The Analyst is given no rule to choose quickly: that would favour the fast answer over the considered one (0381, from the product owner's run logs; §2.26). |
+| 62 | How a figure looks is the drawing step's to choose. The step is given the agreed figures in words and nothing of a draft. The Pathfinder's description says what a figure is to make clear and no look - only one the person asked for, in their words. A draft promises the kind of plot, its axes, its lines and their names; the rest of its look is a sketch. A figure holds eight names (0379-0381, from the product owner's run logs: the figures of the analysis repeated their drafts, made-up look and all; §2.26). *Reverses decision 46, and what decision 51 says of a figure's look.* |
+| 63 | A saved analysis the brief builds on is there to build on. The Analyst reuses its method and settings where the question does not say otherwise; its numbers are history, not results of this run, and are not checked again unless the question asks (0380, from the product owner's run logs: given as claims to test, they took the Analyst's turns; §2.26). |
+| 64 | Start analysis is greyed while pressing it would start nothing: while the brief's own work is under way - a reply, a draft, the read of the question - and while an analysis runs (0381, the product owner, of a button that stayed lit: "This confuses the users"; §2.26). |
 
 ## 2. The Architect
 
@@ -875,9 +880,10 @@ would look like. A sketch on the Brief tab shows it before anything runs.
 **A figure is a part of the brief** (decision 41). `figures`: three at most, each `{title, kind, x, y, z, series,
 note}` (`brief.normalise()`). A figure is its title, which names one figure whatever its case. `kind` is one of
 `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap`, `line3d`; any other is dropped and the title kept. `series`
-is what the figure holds: up to four names. Every text is bounded; the note as a line of the brief is (0311: at
-240 characters a live note - the layout of two panels, then what they were to make clear - was cut in the middle
-of a word). There is no step to accept a figure: what the brief holds is what the Analyst gets (decision 37).
+is what the figure holds: up to eight names (four until 0380). Every text is bounded; the note as a line of the
+brief is (0311: at 240 characters a live note - the layout of two panels, then what they were to make clear - was
+cut in the middle of a word). There is no step to accept a figure: what the brief holds is what the Analyst gets
+(decision 37).
 
 **The Architect describes.** The description comes in the reply that carries the message. The reply's key is
 `figures` - every figure as it is to stand, in order. One that stays as it is comes as its number in BRIEF alone,
@@ -923,7 +929,7 @@ Code holds the titles:
   itself (not Plotly) has no title to read; the cell's code stands for it.
 
 Each agreed figure is a figure of its own in the report, in the agreed order. A figure of several panels is one
-figure: its note says how it is laid out (0310).
+figure: until 0380 its note said how it is laid out; since then how a figure looks is the drawing step's (§2.26).
 
 **The record.** A brief's `figures`. A brief without figures reads, and runs, as before.
 
@@ -956,7 +962,7 @@ wrong; and the saved analysis' own figure and code went unused. The drawing libr
   numbers**, and marked. The cell is given no data, so the wait does not grow with the data.
 - Where the brief builds on a saved analysis, its code is given to the model that writes the cell. (0310 also
   showed what that analysis drew; 0311 took that out.)
-- The step that draws the figures of the analysis is given the draft's cell.
+- The step that draws the figures of the analysis is given the draft's cell. (Until 0379: §2.26.)
 - Where there is no draft, the figure's place says so. (0310: the grey sketch of 0309; 0311: a grey window with
   one line.)
 
@@ -978,8 +984,11 @@ decides which of two it is:
 
 - *Its shape follows from a rule alone.* The cell computes it in full and says so on the figure:
   `fig.update_layout(meta="computed")`.
-- *Anything else.* The cell draws the figure as it will stand - traces, panels, axes, names - on numbers it makes
+- *Anything else.* The cell draws the figure as it will stand - traces, axes, units, names - on numbers it makes
   up, says nothing, and prints `?` where the figure is to print a value. In doubt, this.
+
+Since 0381 the instructions open on what a draft promises - the kind of plot, its axes, its lines and their names -
+and call the rest of its look a sketch (§2.26); *panels* left the list above with it.
 
 A reply without a cell, a cell that is not run and one that leaves a figure without a plot - it failed before it
 drew it, or drew none under its title - are asked for once more, with what went wrong. What a cell drew before it
@@ -1038,15 +1047,17 @@ the draft above it and the reading's passages below, the product owner found the
 
 **The Architect.** It describes; it does not draw, and it does not see the draft. Its instructions: a draft is
 drawn right after the reply; say that it is being drawn, and nothing of how it looks; when the coach wants it
-another way, change the description - or the wording, where the change is to what is computed. A figure's `note`
-also says how a figure of several panels is laid out. What a draft came to is a line of CONVERSATION (`line()`):
+another way, change the description - or the wording, where the change is to what is computed. Until 0380 a figure's
+`note` also said how a figure of several panels is laid out (§2.26). What a draft came to is a line of
+CONVERSATION (`line()`):
 *Draft of the figures: drawn - "…" (computed), "…" (on made-up numbers); not drawn - "…": why*.
 
-**The step that draws** (decision 46). Under the agreed figures its prompt holds *THE DRAFT THE PERSON SAW*: the
-cell that drew them, a cell once, with the figures it drew and which of them stand on made-up numbers
-(`draft.agreed()`). Its instructions: draw each as the draft drew it - the same traces, panels, axes, colours and
-names - from what the kernel holds; no number comes from the draft, and where the draft prints `?` the figure
-prints the value.
+**The step that draws** (decision 46; reversed by decision 62). Until 0379 its prompt held, under the agreed figures,
+*THE DRAFT THE PERSON SAW*: the cell that drew them, with the figures it drew and which of them stood on made-up
+numbers. Its instructions had it draw each as the draft drew it - the same traces, panels, axes, colours and names -
+from what the kernel holds. The product owner's runs showed what came of it: the figures of the analysis repeated
+their drafts, made-up look and all. Since 0379 the step is given the agreed figures in words and nothing of a draft
+(§2.26). The run still keeps the cells that drew (`Run.drafts`): the next draft is given the last to start from.
 
 **The wait and the cost.** One short model call and a cell that takes a second or two. The coach reads the reply
 meanwhile. The draft's instructions are some 500 tokens; the Architect's are as long as before.
@@ -1058,7 +1069,8 @@ draws a figure plainly: lines, bars, boxes, the words across. `walk_draft`, on d
 is drawn - the row, the composer held, a grey window to each figure that shows and breathes, taken as the page
 first draws it (0311) -; the three drafts on the Brief tab; the record, the files and the route; the draft's
 prompt; another order, with nothing drawn again; the cross and the arrows; the analysis - the step that draws is
-given the cell and is asked again for the figure it left out - and the Brief tab after the run. `walk_saved`:
+given the figures in words, no draft since 0379, and is asked again for the figure it left out - and the Brief tab
+after the run. `walk_saved`:
 nothing of the analysis built on is drawn, and the page asks for no picture (0311). The gallery has
 `architect_draft` and `architect_drawing`: the reply with a grey window to each figure (0311; it was
 `architect_sketch`).
@@ -1137,7 +1149,8 @@ conversation, no saved analysis the brief does not build on, and no day on which
 - It is told what the Analyst is given, and to point to nothing else: what the question needs from the
   conversation or from a saved analysis the brief does not build on, the wording says itself.
 - How a figure is to look belongs in the figure's description. Its `note` now holds how the figure is laid out
-  and is to look, where the coach said, and what it is to make clear.
+  and is to look, where the coach said, and what it is to make clear. (Until 0380: how a figure looks is the
+  drawing step's, §2.26.)
 - When what is to be done changes, the whole question is worded afresh from what now stands: what is wanted,
   not what was dropped on the way.
 
@@ -1407,6 +1420,101 @@ message's button, with not a word of the way left -, the map in the browser, the
 come back from, and after the run the fold, the record and the steps set aside; (0325) the cards' buttons in a browser
 - where they stand, a click, the lit one and the way back.
 
+### 2.26 What the Pathfinder hands over, and who decides how a figure looks — built (0379, 0380 and 0381, 2026-12-01; their tests and leftovers, 0383)
+
+**Why.** After 0376 and 0377 were taken back (0378), the product owner ran 0375 again, and its run logs showed three
+things. The figures of the analysis repeated their drafts, made-up look and all: the step that draws was given the
+draft's cell and told to draw as it drew. The Analyst spent its turns checking again the numbers of the saved analysis
+the brief built on: they came to it as *claims to test*. And a request for two figures took fifteen turns: its
+question held conditions the Pathfinder had made up ("long enough that..."), a point it had asked about and the person
+had not answered, and what the answer was for, said in the brief and again in the question. Each was changed where its
+cause was - agreed as the text before and after, shipped as a quick patch and tested by him the same day. 0383 holds
+the tests to them, takes out what they left without a reader, and adds this section.
+
+**What the Pathfinder is for** (decision 60). It works first for the person, and then for the Analyst. With the person
+it finds out what they are after - also what they cannot put into words on their own -, explains, offers choices, has
+drafts drawn and brings up what their saved analyses hold. For the Analyst it packs the outcome: the question and the
+brief, short, with nothing of what the person meant lost. Three models work on a framing, and two more read what comes
+of it:
+
+|  | Runs | Is given | Gives |
+|---|---|---|---|
+| the Pathfinder | at each message | the data as described, the analyses the question follows, the question and the brief as they stand, the conversation, what it opened | its message and choices, the brief's parts, the question's wording, the figures in words |
+| the Draft | after a reply, for each figure without a draft | the question, the figures in words, the draft before, the code of a saved analysis the brief builds on | a plot of each figure, for the person; one line of the conversation, for the Pathfinder |
+| the Question check | once for a version of the question, when Start analysis is pressed | what the Analyst will be given, and nothing else | the words of the question that point to something not given |
+| the Analyst | the run | the analyses the question follows, the data, the question, the brief | the report |
+| the step that draws | after the report | the question, the agreed figures in words, the report, the cells and their results | the figures |
+
+They are meant to work as one, so a rule stands in one place. The rules below are in the Pathfinder's instructions
+alone; the Draft is told nothing of what the Analyst may choose; and the Question check is as it was - it reads for
+pointers to what was not given, and does not judge the task.
+
+**The hand-over** (decision 61; `analyst/architect.md`, *What you hand over*). The instructions open on the two parts
+of the work. A section of its own, before the question's, says what the Analyst is given - the question, the brief,
+the data, the analyses the question follows, and nothing else - and what it can do with it: it cannot ask the person
+anything without ending its run, it sees no figure, and whatever the question states it sets out to establish, with
+numbers. Six rules follow from that:
+
+- Point to nothing the Analyst is not given: what the question needs from there, the wording says itself. (The rule of
+  0313, moved here.)
+- Keep the person's meaning. A loose wish - "clearer", "not too many" - is settled with them and stated as settled, or
+  passed on in their words; never as a condition of the Pathfinder's own, which the Analyst would have to prove.
+- What the person settled - a value, a method, a choice - is stated as settled.
+- What is open is the Analyst's to choose, and the question says so. A point the Pathfinder asked about and the person
+  did not answer is open.
+- What the answer is for, what the person thinks and what they expect stand in the brief, and are not said again in
+  the question.
+- The person may start the analysis after any reply: question and brief stand fit for it every time.
+
+The Analyst's contract gained nothing for this. A rule that had it settle an open point in one step was drafted and
+dropped on the product owner's word: it would favour the fast answer over the considered one.
+
+**How a figure looks** (decision 62). The step that draws is given the agreed figures in words and nothing of a
+draft - neither the cell that drew it nor a word of it (0379; `session._figures_prompt()`, `FIGURES_SYSTEM`) - and
+chooses how each figure looks. The rest follows from that. The Pathfinder's description says what a figure is to make
+clear: its `note` holds nothing of colours, lines, markers or layout, only a look the person asked for, in their words
+(0380). A figure holds eight names (`brief.SERIES`; four until 0380, which cut a figure of five). And the Draft's
+instructions say what a draft promises - the kind of plot, its axes, its lines and their names, so that the person can
+say what to change - and call the rest of its look a sketch, which the analysis draws its own way (0381;
+`analyst/draft.md`). The run still keeps the cells that drew its drafts, each with the keys of its figures
+(`Run.drafts`): the next draft is given the last to start from.
+
+**A saved analysis the brief builds on** (decision 63). The Analyst's BRIEF block lists it under *Saved analyses the
+person chose to build on (reuse their method and settings; their numbers are history, not results of this run)*, and
+the contract says the same: reuse its method and settings where the question does not say otherwise; `SHOW SAVED k`
+opens it; its numbers are not checked again unless the question asks (0380; `brief.render()`,
+`analyst/contract_brief.md`). The Pathfinder marks no line of the brief by what a reading found, as before: an earlier
+result is history, not a check of this data. A line the brief *rests on* that comes from an earlier result is still a
+claim to test: that is the person's view, not the work built on.
+
+**Start analysis** (decision 64; `architect.js`, `holdStart()`). The button is greyed while pressing it would start
+nothing: while this brief's own work is under way - a reply, a draft of its figures, the read of its question - and
+while an analysis runs, this chain's or another's. It is set where the tab is drawn (`mount()`), where the page is
+told which chain is on screen or that a run ended (`onChain()`), and where a start does not go on (`start()`). Once
+the run starts the Brief tab is read-only and has no button. A click that reaches a greyed button all the same is
+answered as before: the page says that another analysis is running.
+
+**The size.** The Pathfinder's instructions are 18,042 characters: 1,049 more than before 0381, some 260 tokens on
+each of its calls. One test holds them under 18,500, where 17,000 stood in three.
+
+**Tests** (0383). `test_analyst.py`: the hand-over section phrase by phrase, its place before the question's, and that
+what the Analyst is given is said once; the note, the eight names and the rule on a figure's look; what a draft
+promises; the step that draws under a brief whose figures were drafted - its prompt is that of a run without drafts,
+its instructions name none, and nothing in the engine gathers a run's drafts for it; the heading and the contract's
+sentence for a saved analysis built on. `test_app_path.py` and the walk: the same through the host and in a browser.
+`test_architect.js`: the button lit and greyed, through a read, a reply and a run; the walk reads it lit before the
+click and greyed from it. Gone with 0383, having no reader left: the heading of the draft's block (`FIGURES_DRAFT`),
+`draft.agreed()`, the session's import of the draft module, the words on a draft in the hint's heading over the agreed
+figures, and the stack's stand-in looking for the block.
+
+**Not run against a live model** in the tests, as before: every reply there is scripted. What the three patches do in
+a live run is what the product owner's run logs showed after 0381: the same request took ten turns where it had taken
+fifteen, the open points were handed to the Analyst as its to choose, and the purpose stood once.
+
+**Left as it is, on the product owner's word.** The Question check; the way the Pathfinder offers to build on a saved
+analysis; the draft's code and values, which are passed on to nobody. **Parked:** keeping a cell the Analyst opened
+again in view for the rest of its run, as an earlier chain it opens is - a patch of its own, if at all.
+
 ## 3. Memory from saved analyses
 
 ### 3.1 What counts (agreed)
@@ -1654,7 +1762,8 @@ under *Fixed before the run*, it asks which way, with the ways as choices.
 person chose (earlier results: claims to test, not evidence)*: the day, what was asked, where the passage stands,
 the passage, the data, and that it is another person's where it is. The run keeps them on its brief. Its
 contract says what such a passage is: a method may carry over; a number is history about the data it ran on, and
-no result of this run.
+no result of this run. (Since 0380 the heading and the contract say to build on it, and the Pathfinder's
+instructions call an earlier result history: §2.26.)
 
 **The money.** The reader's calls are logged under the brief's own chain, as *Memory Reader* and *Memory Pieces*,
 and are charged with it, as the Architect's are.
@@ -1782,8 +1891,8 @@ The removed `memory_path` option of the library is why the release is 2.8.0 and 
 ## 6. Parts touched by the release
 
 - The Analyst's contract and session: the brief comes in, `RECALL` and the ideas path go out, the report gains two
-  parts. The step that draws the figures reads the ones agreed in the brief (0309), and the cell that drew their
-  draft (0310).
+  parts. The step that draws the figures reads the ones agreed in the brief (0309) - and, from 0310 until 0379,
+  the cell that drew their draft.
 - New in 0310: the draft of the figures (`analyst/draft.py`), its plots beside the thread's record, a time limit
   for a script on the coach's own machine.
 - New in 0313: the question read before its analysis (`analyst/cold.py`, `analyst/cold.md` - in the package
@@ -1838,6 +1947,10 @@ on the last one.
 | 0325 | 2.9: the branch button on the Architect's cards (decision 58). | built |
 | 0327 | 2.9: the map of the steps is the *Pathfinding* level of the maps drawer; the button beside the arrows is gone (docs/BRANCH_DESIGN.md §5). | built |
 | 0328 | 2.9: the Architect is the Pathfinder (decision 59). | built |
+| 0379 | From the product owner's run logs: the step that draws the figures is given no draft (decision 62; §2.26). | built |
+| 0380 | The same day: a figure's description holds no look, a figure holds eight names, and a saved analysis the brief builds on is reused, its numbers history (decisions 62, 63; §2.26). | built |
+| 0381 | The same day: what the Pathfinder hands over - the two parts of its work, the section *What you hand over* -, what a draft promises, Start analysis greyed (decisions 60, 61, 64; §2.26). | built |
+| 0383 | The clean-up of the three: their tests, what they left without a reader, this document. | built |
 
 ## 8. Not in this release
 

@@ -28,7 +28,7 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Callable, Dict, List, Optional
 
-from . import tools, report as rep, reach, brief as briefs, draft as drafts, plain, sources
+from . import tools, report as rep, reach, brief as briefs, plain, sources
 from .notebook import Notebook, NotebookStore, Run, Turn, has_data, hint_block
 from .routines import corrected_by
 from .replay import verify
@@ -207,15 +207,14 @@ FIGURES_CUT = ("YOUR LAST REPLY WAS CUT OFF at the length limit before a cell ar
 FIGURES_NO_BLOCK = ("YOUR LAST REPLY carried no python block and was not NONE (attempt {k} of {n}). Reply with one ```python block "
                     "and its CAPTION lines, or the word NONE.")
 FIGURES_FAILED = ("YOUR LAST CELL FAILED - it was rolled back (attempt {k} of {n}); write a corrected cell:\n```python\n{code}\n```\nERROR:\n{error}")
-# the figures the person agreed in the brief (docs/ARCHITECT_DESIGN.md §2.19, §2.20): the step is given them in words
-# - not the cell that drew their draft (2026-12-01: the figures repeated their drafts) -, a reply that leaves one out
-# is asked again once - before anything runs - and the report says where one was not drawn
+# the figures the person agreed in the brief (docs/ARCHITECT_DESIGN.md §2.19, §2.26): the step is given them in words
+# and nothing of their draft (0379: given the cell that drew it, the figures repeated their drafts), a reply that
+# leaves one out is asked again once - before anything runs - and the report says where one was not drawn
 FIGURES_AGREED = "THE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):"
 # in a branch the hint is the person's later word: it holds where it asks for another drawing, and a figure it takes out is
 # not asked for again (docs/BRANCH_DESIGN.md, decision 15)
-FIGURES_AGREED_HINT = FIGURES_AGREED[:-2] + "; where the hint asks for another drawing, of these or of their draft, the hint holds):"
+FIGURES_AGREED_HINT = FIGURES_AGREED[:-2] + "; where the hint asks for another drawing of these, the hint holds):"
 FIGURES_LEFT_OUT_HINT = " A figure the hint takes out stays out."
-FIGURES_DRAFT = "THE DRAFT THE PERSON SAW"
 FIGURES_LEFT_OUT = ("YOUR LAST REPLY LEFT OUT a figure agreed with the person (attempt {k} of {n}): {titles}. Nothing was run. Write the "
                     "cell again with every agreed figure in it, each under its title, word for word.")
 DIGEST_VIEW_CHARS = 12_000   # a search or read digest rides into the next prompt whole, like the newest cell's output; a longer one

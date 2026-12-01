@@ -1807,11 +1807,12 @@ check("has_data: a run has data unless its record says nothing is loaded - no fr
 check("brief: the report's part names its verdict words - met, not met, cannot tell; seen, not seen, cannot tell - and a check that could not be made is written with the same words (the page marks the line)",
       all(w in " ".join(BRIEF_AGAINST.split()) for w in ("a line `Expected:` with `met`, `not met` or `cannot tell` and the number that says so", "a line `Would change their mind:` with `seen`, `not seen` or `cannot tell`",
                                                        "then one line for each Also check line, with what it showed - or `cannot tell` and why.")))
-check("brief: the contract's section says the six things the analyst does with it - the decision is what the answer is for, what is fixed is what is computed, what it rests on is a frame and not evidence, every Also check line is tested, a line under Saved analyses is an earlier analysis, which SHOW SAVED opens in the next prompt - its method may carry over, its numbers are history - and where the data cannot give what is fixed it asks",
+check("brief: the contract's section says the six things the analyst does with it - the decision is what the answer is for, what is fixed is what is computed, what it rests on is a frame and not evidence, every Also check line is tested, a line under Saved analyses is an earlier analysis the person chose to build on (0380) - its method and settings are reused where the question does not say otherwise, SHOW SAVED opens it in the next prompt, and its numbers are history, not checked again unless the question asks - and where the data cannot give what is fixed it asks",
       all(s in CONTRACT_BRIEF for s in ("What the answer is for: the report's opening paragraph says what the result means for it", "What is fixed before the run - the comparison, the measure, the period - is what you compute", "A part the brief\n  does not fix is yours to choose",
                                         "is the person's frame, not evidence", "Every line under Also check is tested", "put nothing else in its place: ASK, saying what is missing and what the data would\n  allow",
-                                        "A line under Saved analyses is an earlier analysis with the passages the person chose from it. `SHOW SAVED <k>`\n  opens it in your next prompt: its report and the code of its cells. Its method may carry over: write it anew,\n"
-                                        "  its names are not in your kernel. Its numbers are history about the data it ran on - another person's where the\n  line says so - and no result of this run.")))
+                                        "A line under Saved analyses is an earlier analysis the person chose to build on, with passages from it. Reuse\n  its method and settings where the question does not say otherwise. `SHOW SAVED <k>` opens it in your next\n"
+                                        "  prompt: its report and the code of its cells - write the code anew, its names are not in your kernel. Its\n  numbers are history about the data it ran on - another person's where the line says so - and no result of this\n"
+                                        "  run: do not re-check them unless the question asks.")))
 _b_in = {"version": 3, "question": " Did  it work? ", "decision": "repeat it or not", "thinks": "it worked",
          "rests_on": ["the two were measured the same way", {"text": "the first was larger", "source": "data", "mark": "does not hold", "note": "41 against 44"},
                       {"text": "nothing else changed", "source": "nobody", "mark": "maybe"}, {"text": "  "}, {"text": "an earlier finding", "source": "result"}, {"text": "the logs are whole", "mark": "cannot be checked"}],
@@ -1852,9 +1853,10 @@ for _t in _cts: _t.start()
 for _t in _cts: _t.join()
 check("the thread record has one writer at a time: saves from several threads at once leave the file whole, and none fails",
       not _cerr and _cs.load("tc").runs[_cr.id].report == _cr.report, _cerr[:2])
+_SAVED_HEAD = "Saved analyses the person chose to build on (reuse their method and settings; their numbers are history, not results of this run):"      # as the analyst reads it (0380)
 _block = briefs.render(_b)
 check("brief.render: the BRIEF block as the analyst reads it - every part that holds something on its line, each line it rests on with what it is worth (checked and what the check found, cannot be checked, an earlier result as a claim to test, the person's word), "
-      "the three standing checks after the person's, of what is fixed the parts the person fixed and no other, the saved analyses as claims, what was set aside",
+      "the three standing checks after the person's, of what is fixed the parts the person fixed and no other, the saved analyses under what they are there for - to build on: their method and settings reused, their numbers history (0380: under 'claims to test' the analyst spent its turns checking them again) -, what was set aside",
       _block == ("BRIEF (agreed with the person before this run):\n"
                  "What the answer is for: repeat it or not\n"
                  "What the person thinks: it worked\n"
@@ -1874,7 +1876,7 @@ check("brief.render: the BRIEF block as the analyst reads it - every part that h
                  "- how the cases compared came to be chosen [always]\n"
                  "Fixed before the run:\n"
                  "- comparison: after against before\n"
-                 "Saved analyses the person chose (earlier results: claims to test, not evidence):\n"
+                 + _SAVED_HEAD + "\n"
                  "1. March \"an earlier question\" (the spring file): \"it was 3.1\"\n"
                  "Set aside (considered and dropped): a change of place"), _block)
 _thin = briefs.render(briefs.normalise({"fixed": {"period": "the last year"}}))
@@ -2363,7 +2365,7 @@ check("brief.agreed: the analyst receives the passages the person accepted and n
       "they stand in the brief; an analysis named without a passage is a line too; a passage that names no run stands alone",
       briefs.agreed(_ticked)["saved"] == [dict(_KEPT[0], accepted=True)] and "saved" not in briefs.agreed(_rb) and "saved" not in briefs.agreed({**_rb, "saved": [dict(_KEPT[0], accepted="yes"), dict(_KEPT[1], accepted=1)]})
       and [x["accepted"] for x in briefs.normalise({"question": "q", "saved": [dict(_KEPT[0], accepted="yes"), {"passage": "p"}]})["saved"]] == [False, False]
-      and briefs.render(briefs.agreed(_ticked)).splitlines()[-2:] == ["Saved analyses the person chose (earlier results: claims to test, not evidence):",
+      and briefs.render(briefs.agreed(_ticked)).splitlines()[-2:] == [_SAVED_HEAD,
                                                                        '1. 2026-03-02 "Was B above A in spring?" (spring.csv, 2026-03-01 to 2026-05-31, another person\'s data): in its report "B led A by 3 units"']
       and briefs.render(briefs.agreed({**_rb, "saved": _wpass})).splitlines()[-3:] == [
           '1. 2026-03-02 "Was B above A in spring?" (spring.csv, 2026-03-01 to 2026-05-31, another person\'s data): in its report "B led A by 3 units"; in its cell 1 "gap = b - a"', '2. 2026-04-02 "Synthesis: Two arms": in its cell 2 "gap = b - a"',
@@ -2556,20 +2558,20 @@ check("brief.said: the conversation a brief came from, as text - the question as
       and briefs.said({"versions": [{"n": 1, "brief": {"question": "q"}}], "turns": [{"who": "check", "found": []}]}, "q") == "" and briefs.said({}, "q") == "" and briefs.said(None) == "", briefs.said(_sf, "x"))
 del _asked_of[:]
 # ---- 0309, 0310 (docs/ARCHITECT_DESIGN.md §2.19, §2.20): the figures the person asks to see are a part of the brief. The Pathfinder describes each one, a draft of it is drawn before the
-# ---- run, the analyst computes for it and the step that draws is given it in words - and the cell that drew its draft
+# ---- run, the analyst computes for it and the step that draws is given it in words - and, since 0379, nothing of its draft
 _FIG = {"title": "  Two paths  on the curve ", "kind": "line3d", "x": "x", "y": "y", "z": "z", "note": "They run together, then part.",
         "series": [{"name": "start A", "points": [[0, 50], [7.123456, 66], [14, 38.5]]}, "start B", {"name": "start A"}, {"name": ""}]}
-_fb = briefs.normalise({"question": "q", "figures": [_FIG, {"title": "two paths on the CURVE"}, {"kind": "line"}, "no figure", {"title": "Spread", "kind": "violin", "series": ["a", "b", "c", "d", "e"]},
+_fb = briefs.normalise({"question": "q", "figures": [_FIG, {"title": "two paths on the CURVE"}, {"kind": "line"}, "no figure", {"title": "Spread", "kind": "violin", "series": list("abcdefghij")},
                                                        {"title": "T3", "kind": ["line"]}, {"title": "T4"}]})
 _long = briefs.normalise({"figures": [{"title": "t" * 300, "x": "x" * 300, "note": "n" * 700, "series": ["s" * 300, {"name": "many", "points": [[k, k] for k in range(40)]}, {"name": "one"}]}]})["figures"][0]
 _layout = "Two panels side by side: on the left the full run with the five paths in five colours; on the right, on the same axes and in the same colours, its first stretch only. " * 2 + "To make clear how soon the paths part."
 check("brief.normalise, the figures (0309-0311): a figure is its title - without one it is none, and a title names one figure whatever its case - with its kind where it is one the engine knows, what is on "
-      "each axis, the lines it holds by name, four at most and none named twice, and its note; three figures at most, every text bounded - the note as a line of the brief is: one that says how "
+      "each axis, the lines it holds by name, eight at most (0380: a live figure of five lost its fifth) and none named twice, and its note; three figures at most, every text bounded - the note as a line of the brief is: one that says how "
       "two panels are laid out and what they are to make clear is kept whole (0311: a live note was cut in the middle of a word at 240 characters). A brief that holds only figures is a brief; "
       "agreed() and working() keep them. A line is its name and nothing else: points a reply gives with it are not kept - a model's numbers draw no figure (0310)",
       _fb["figures"] == [{"title": "Two paths on the curve", "kind": "line3d", "x": "x", "y": "y", "z": "z", "series": [{"name": "start A"}, {"name": "start B"}],
-                          "note": "They run together, then part."}, {"title": "Spread", "series": [{"name": "a"}, {"name": "b"}, {"name": "c"}, {"name": "d"}]}, {"title": "T3"}]
-      and briefs.MAX["figures"] == 3 and briefs.SERIES == 4 and not hasattr(briefs, "POINTS") and list(briefs.KINDS) == ["line", "scatter", "bar", "histogram", "box", "heatmap", "line3d"]
+                          "note": "They run together, then part."}, {"title": "Spread", "series": [{"name": n} for n in "abcdefgh"]}, {"title": "T3"}]
+      and briefs.MAX["figures"] == 3 and briefs.SERIES == 8 and not hasattr(briefs, "POINTS") and list(briefs.KINDS) == ["line", "scatter", "bar", "histogram", "box", "heatmap", "line3d"]
       and [len(x) for x in (_long["title"], _long["x"], _long["series"][0]["name"], _long["note"])] == [120, 80, 60, 600] and _long["series"][1:] == [{"name": "many"}, {"name": "one"}]
       and 240 < len(_layout) < 600 and briefs.normalise({"figures": [{"title": "T", "note": _layout}]})["figures"][0]["note"] == _layout and briefs.FIGURE_CHARS["note"] == briefs.TEXT_CHARS == 600
       and briefs.normalise({"figures": [{"title": "T"}]}) == {"figures": [{"title": "T"}], "version": 1}
@@ -2639,7 +2641,7 @@ check("architect.exchange, the figures (0309): a reply's `figures` are the brief
       and "BRIEF (version 2):" in _gseen[4][1] and '- [1] "Two paths on the curve" - ' in _gseen[4][1] and '- [2] "Spread" - box plots' in _gseen[4][1] and '- [2] "New" - bars' in _gseen[5][1],
       ([v["changed"] for v in _g6["versions"]], [f["title"] for f in briefs.latest(_g5).get("figures", [])]))
 # the step that draws is given the agreed figures; a reply that leaves one out is asked again once, before anything runs; the report says where one was not drawn
-from analyst.session import FIGURES_SYSTEM as _FSYS, FIGURES_AGREED as _FAGREED, FIGURES_DRAFT as _FDRAFT
+from analyst.session import FIGURES_SYSTEM as _FSYS, FIGURES_AGREED as _FAGREED
 from analyst import draft as drafts, tools
 _carries = briefs.carries
 _under = lambda *pairs: ("```python\nimport plotly.graph_objects as go\n" + "\n".join(f"t{k} = {agreed!r}\nf{k} = go.Figure(go.Bar(x=[1], y=[float(pct)])); f{k}.update_layout(title={title!r}); f{k}.show()"      # noqa: E731
@@ -2691,7 +2693,6 @@ try:
     _fq, _fq_seen = _fig_run([_under(("After against before", "After against before"), ("The rise in percent", "Another title"))], _fgb)
     _fp, _fp_seen = _fig_run([_draws("One of its own"), _draws("One of its own", "And another")], _fgb)
     _fr, _fr_seen = _fig_run([_draws("After against before", "The rise in percent")], _fgb, [_plot("After against before", "computed"), _plot("The rise in percent")])
-    _ft, _ft_seen = _fig_run([_draws("After against before", "The rise in percent")], _fgb, [_plot("The rise in percent")])
 finally:
     if _pp9 is None: os.environ.pop("PYTHONPATH", None)
     else: os.environ["PYTHONPATH"] = _pp9
@@ -2702,9 +2703,9 @@ check("the figures agreed in the brief (0309), in a run: the analyst reads them 
       "so three agreed figures left the report none of its own). A run without agreed figures reads none of it",
       all("\nFigures agreed with the person:\n1. \"After against before\" - bars; x: part; " in u for _, u in _fa_seen["analyst"])
       and "- The figures agreed with the person are drawn after your report, by a step that sees only what the kernel holds:\n  compute what each one needs, and keep it in a variable.\n" in _fa_seen["analyst"][0][0]
-      and _fa_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _agreed_block + "\n\nTHE REPORT, AS WRITTEN:\n") and _FDRAFT not in _fa_seen["figures"][0]
+      and _fa_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _agreed_block + "\n\nTHE REPORT, AS WRITTEN:\n")
       and ("\n\nWhere the prompt lists THE FIGURES AGREED WITH THE PERSON, NONE is no reply: draw each of them first, in the order given, as it is described - its kind, what is on each axis, "
-           "what it holds - and under its title, word for word; add a figure of your own only where the report needs one the list does not have, two at most. Where the prompt gives ") in _FSYS
+           "what it holds - and under its title, word for word; add a figure of your own only where the report needs one the list does not have, two at most.\n\nThe drawing's own arithmetic") in _FSYS
       and "three figures in all" not in _FSYS
       and _FAGREED == "THE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word):"
       and _fe_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\nTHE REPORT, AS WRITTEN:\n") and "Figures agreed" not in _fe_seen["analyst"][0][1] and len(_fe_seen["figures"]) == 1
@@ -2735,17 +2736,16 @@ check("the figures step, NONE where figures were agreed (0309): it is asked agai
       and '\n\n> Figures agreed in the brief were not drawn: "After against before"; "The rise in percent".' in _fp.report
       and _carries("fig.update_layout(title='After  AGAINST before')", "after against  before") and not _carries("title='After against'", "After against before") and not _carries("anything", " ")
       and not _carries(None, "t"), (_fsteps(_fc), _fc.report[-200:], _fsteps(_fd)))
-check("the figures step and the draft (0310): where the brief's figures were drafted before the run, the step is given the cell that drew them - under the agreed figures, before the report - with "
-      "the figures it drew and which of them stand on made-up numbers; its instructions say to draw each as the draft drew it, from what the kernel holds, with no number of the draft's and the "
-      "value where the draft prints `?`. A figure whose draft was not drawn is not named there; a run whose figures had no draft is given none",
-      _fr_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _agreed_block + "\n\n" + _FDRAFT + ' (it drew "After against before", "The rise in percent" - on made-up numbers: '
-                                        '"The rise in percent"):\n```python\n' + _DRAFT_CELL + "\n```\n\nTHE REPORT, AS WRITTEN:\n")
-      and _FDRAFT == "THE DRAFT THE PERSON SAW" and _fr_seen["figures"][0].count(_FDRAFT) == 1 and "- [fig 2] After against before\n- [fig 2] The rise in percent" in _fr.report
-      and ("Where the prompt gives THE DRAFT THE PERSON SAW, it is the cell that drew those figures before the run, where no data was: draw each as the draft drew it - the same traces, panels, "
-           "axes, colours and names - from what the kernel holds. No number comes from the draft, and where the draft prints `?` the figure prints the value.\n") in _FSYS
-      and ('\n\n' + _FDRAFT + ' (it drew "The rise in percent" - on made-up numbers: "The rise in percent"):\n```python\n') in _ft_seen["figures"][0]
-      and [d["keys"] for d in _fr.drafts] == [_fr.framing["versions"][0]["keys"]] and _fr.status == "answered" and _fr.framing["turns"][-1]["who"] == "draft"
-      and len(_fa.drafts) == 0, (_fr_seen["figures"][0][:900], _ft_seen["figures"][0][:600]))
+check("the figures step and the draft (0379): the step is given nothing of a draft. Where the brief's figures were drafted before the run, its prompt is that of a run without drafts - the agreed "
+      "figures in words, then the report; neither the cell that drew the drafts nor a word of them - and its instructions name no draft: given the cell, the figures of the analysis repeated their "
+      "drafts, look and all. Nothing in the engine gathers a run's drafts for the step any more. The run still keeps the cells that drew, each with the figures it drew: the next draft starts from "
+      "the last",
+      _fr_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _agreed_block + "\n\nTHE REPORT, AS WRITTEN:\n") and len(_fr_seen["figures"]) == 1
+      and not any(x in _fr_seen["figures"][0] for x in ("DRAFT", "made-up", _DRAFT_CELL)) and "draft" not in _FSYS.lower()
+      and not hasattr(sys.modules["analyst.session"], "FIGURES_DRAFT") and not hasattr(drafts, "agreed")
+      and "- [fig 2] After against before\n- [fig 2] The rise in percent" in _fr.report
+      and _fr.drafts == [{"code": _DRAFT_CELL, "keys": _fr.framing["versions"][0]["keys"]}] and _fr.status == "answered" and _fr.framing["turns"][-1]["who"] == "draft"
+      and len(_fa.drafts) == 0, (_fr_seen["figures"][0][:900], _fr.drafts))
 
 # ---- 0310 (docs/ARCHITECT_DESIGN.md §2.20): the draft of the figures - a model writes one cell, the host runs it where no data is, and what it drew is kept, a plot to a figure
 _dq, (_df1, _df2) = "Did it work?", briefs.normalise(_fgb)["figures"]      # the figures as a brief holds them
@@ -2913,23 +2913,6 @@ check("draft.settle and draft.line (0310): a round taken into its run - the fram
       and drafts.line(_t2) == 'Draft of the figures: not drawn - "The rise in percent": the sandbox did not answer'
       and arch.conversation([{"who": "architect", "text": "A draft is being drawn."}, _t1]) == "CONVERSATION:\nPathfinder: A draft is being drawn.\n" + drafts.line(_t1)
       and drafts.lost("why") == {"drawn": {}, "cells": [], "failed": "why", "calls": 0, "cost": 0.0} and drafts.lost("why", 2)["calls"] == 2, (_rd.framing["drafts"], _t1, _t2))
-_ra.brief = briefs.agreed(briefs.latest(_ra.framing))
-drafts.settle(_re2, drafts.due(_re2.framing), _me)
-_re2.brief = briefs.agreed(briefs.latest(_re2.framing))
-_rd.brief = briefs.agreed(briefs.latest(_rd.framing))
-_newer = Notebook("n").new_run(_dq); _newer.framing, _newer.brief, _newer.drafts = _ra.framing, _ra.brief, _ra.drafts + [{"code": "a later cell", "keys": [_k2]}]
-_other = Notebook("n").new_run(_dq); _other.framing, _other.drafts, _other.brief = _ra.framing, _ra.drafts, {**_ra.brief, "question": "Did it work at all?"}
-_bare = Notebook("n").new_run(_dq); _bare.framing, _bare.drafts, _bare.brief = {**_ra.framing, "drafts": {}}, _ra.drafts, _ra.brief
-check("draft.agreed (0310): what the step that draws the figures is given of their drafts - the cell that drew each agreed figure, a cell once, with the figures it drew and which of them stand on "
-      "made-up numbers; where two cells drew, both; where a figure was drawn again, its last cell. A figure without a draft is not there, nor is any under another question than the one the "
-      "drafts were drawn for, and a run without a brief has none. A figure whose basis is not on record reads as made up",
-      drafts.agreed(_ra) == [{"code": "c1", "titles": ["After against before", "The rise in percent"], "made_up": ["The rise in percent"]}]
-      and drafts.agreed(_re2) == [{"code": "c1", "titles": ["After against before"], "made_up": ["After against before"]}, {"code": "c2", "titles": ["The rise in percent"], "made_up": []}]
-      and drafts.agreed(_rd) == [{"code": "c1", "titles": ["After against before"], "made_up": ["After against before"]}]
-      and drafts.agreed(_newer) == [{"code": "c1", "titles": ["After against before"], "made_up": []}, {"code": "a later cell", "titles": ["The rise in percent"], "made_up": ["The rise in percent"]}]
-      and drafts.agreed(_other) == [] and drafts.agreed(Notebook("n").new_run("q")) == []
-      and drafts.agreed(_bare) == [{"code": "c1", "titles": ["After against before", "The rise in percent"], "made_up": ["After against before", "The rise in percent"]}],
-      (drafts.agreed(_ra), drafts.agreed(_re2), drafts.agreed(_newer), drafts.agreed(_bare)))
 _cn = Notebook("c"); _c1 = _cn.new_run("q1"); _c1.status = "answered"
 _c1.turns = [Turn(kind="cell", code="a = 1\n", cell_no=1), Turn(kind="cell", code="1/0", error="boom"), Turn(kind="cell", code="fig = draw(a)\n", cell_no=2, step="figures", figures=[{"plotly": True, "title": "T"}])]
 _c2 = _cn.new_run("q2", _c1.id); _c2.status = "answered"; _c2.turns = [Turn(kind="cell", code="b = a + 1", cell_no=3), Turn(kind="cell", code="c = b * 2", cell_no=4)]
@@ -2969,25 +2952,29 @@ check("draft.lineage and Plots.carry (0331): a run and the chains it went on fro
 _dsys = " ".join(drafts.SYSTEM.split())
 _dtexts = {"the draft's instructions": drafts.SYSTEM, **{f"analyst/draft.py string {k}": t for k, t in enumerate(_authored_strings("analyst/draft.py"))}}
 _dsaid = {"what it is": "You draw a draft of the figures a person asked to see, before their question is analysed.", "no result": "It is not a result.",
+          "what it shows the person": "The draft shows what they will get - the kind of plot, its axes, its lines and their names - so that they can say what to change.",
+          "the rest is a sketch": "The rest of its look is a sketch: the analysis draws the figure its own way.",
           "the reply": "Reply with one Python cell, as a ```python block, and nothing else.",
           "every figure, under its title": "It draws every figure under FIGURES TO DRAW, in the order given, with Plotly: one `fig.show()` for each, under its title, word for word.",
           "no data": "It has no data. Nothing is loaded, and it reads no file and no address.",
           "what it imports": "It imports " + ", ".join(drafts.MODULES[:4]) + " and the standard maths modules, and nothing else.",
           "light": "It ends within a few seconds: a draft takes no more points than its shape needs.",
           "a rule: computed, and said": 'Compute it in full, as the analysis will, and say so on the figure: `fig.update_layout(meta="computed")`.',
-          "anything else: made up": "Draw the figure as it will stand - the same kind of traces, the same panels, axes, units and names - on numbers you make up, in ranges that fit what is measured.",
+          "anything else: made up": "Draw the figure as it will stand - the same kind of traces, axes, units and names - on numbers you make up, in ranges that fit what is measured.",
           "no meta": "Give it no `meta`: the person is then told that the numbers are made up.",
           "no value printed": "Where the figure is to print a value - in a label, a legend or its title - print `?` in its place.",
           "in doubt": "When in doubt, it is the second kind.",
           "the draft before": "THE DRAFT BEFORE: the cell that last drew figures for this question. The person asked for a change since: keep what the change does not touch.",
           "the saved analysis": "A SAVED ANALYSIS THE QUESTION BUILDS ON: the code of its cells.",
           "once more": "A cell that fails comes back to you once, with what went wrong."}
-check("the draft's instructions (0310): one cell that draws every figure under its title; it has no data and imports what the screen lets through; a figure whose shape follows from a rule alone "
+check("the draft's instructions (0310): what the draft shows the person - the kind of plot, its axes, its lines and their names - and that the rest of its look is a sketch, which the analysis "
+      "draws its own way (0381: the step that draws is given no draft, so the draft promises no look); one cell that draws every figure under its title; it has no data and imports what the "
+      "screen lets through; a figure whose shape follows from a rule alone "
       "is computed and says so - the word the engine reads - and any other is drawn as it will stand on made-up numbers, says nothing, and prints no value; in doubt it is made up; the two things "
       "it may be given are named as the prompt names them. The standing rules hold: none of the tested tasks' vocabulary, no section named for thinking or reasoning - in the instructions and "
       "in every string of analyst/draft.py",
       not [k for k, s in _dsaid.items() if s not in _dsys] and all(h + ":\n" in drafts.prompt("q", [_df1], "x", "y") for h in ("THE DRAFT BEFORE", "A SAVED ANALYSIS THE QUESTION BUILDS ON", "FIGURES TO DRAW"))
-      and f'meta="{drafts.COMPUTED}"' in drafts.SYSTEM and len(drafts.SYSTEM) < 2400 and drafts.SECONDS == 20
+      and f'meta="{drafts.COMPUTED}"' in drafts.SYSTEM and len(drafts.SYSTEM) < 2400 and drafts.SECONDS == 20 and "panels" not in drafts.SYSTEM
       and not {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _dtexts.items() if _DOMAIN.search(t)}
       and not _re_c.search(r"(?i)\b(thinking|reasoning|scratchpad|memory|private)\b", drafts.SYSTEM),
       ([k for k, s in _dsaid.items() if s not in _dsys], {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _dtexts.items() if _DOMAIN.search(t)}, len(drafts.SYSTEM)))
@@ -3108,27 +3095,27 @@ _csaid = {"what it is given": "QUESTION, the BRIEF it comes with, DATA where dat
           "few and short": "Three at most, each the fewest words that hold the pointer.",
           "nothing to name": "An empty list where QUESTION can be worked from what\nyou were given."}
 _ctexts = {"the cold reader's instructions": cold.SYSTEM, **{f"analyst/cold.py string {k}": t for k, t in enumerate(_authored_strings("analyst/cold.py"))}}
-_said13 = {"what and on what, to the analyst": "give the whole question under `wording`: what is to be done\n  and on what, in two or three sentences addressed to the analyst.",
-           "what the analyst is given": "The analyst is given QUESTION, BRIEF, the data and the analyses under EARLIER, and nothing else: not this\n  conversation, and of the saved analyses only "
+_asys = " ".join(arch.SYSTEM.split())             # the Pathfinder's instructions on one line: a sentence is found wherever its lines break
+_said13 = {"what and on what, to the analyst": "give the whole question under `wording`: what is to be done and on what, in two or three sentences addressed to the analyst.",
+           "what the analyst is given": "The analyst is given QUESTION, BRIEF, the data and the analyses under EARLIER, and nothing else: not this conversation, and of the saved analyses only "
                                         "those the brief builds on.",
-           "nothing outside it": "Point to nothing it is not given: what\n  the question needs from there, say in the wording itself.",
-           "the look is the figure's": "How a figure is to look belongs in its description under `figures`, not in the wording.",
-           "afresh": "word the whole question afresh from what now stands. Say what is\n  wanted, not what was dropped on the way.",
-           "the cold read": "Before the analysis starts, a reader is given what the analyst will be given, and nothing else. What that reader\n  could not place comes back in CONVERSATION: "
-                            "word the question again so that it stands without it, and say in a\n  sentence what you changed."}
+           "nothing outside it": "Point to nothing it is not given: what the question needs from there, say in the wording itself.",
+           "afresh": "word the whole question afresh from what now stands. Say what is wanted, not what was dropped on the way.",
+           "the cold read": "Before the analysis starts, a reader is given what the analyst will be given, and nothing else. What that reader could not place comes back in CONVERSATION: "
+                            "word the question again so that it stands without it, and say in a sentence what you changed."}
 check("the instructions, 0313 (the product owner's live run: a question that pointed to an analysis of another day, carried how the figure looks, kept a correction as a 'no' and spoke of the "
       "analyst): the Pathfinder words what is to be done and on what, in two or three sentences addressed to the analyst; is told what the analyst is given - the question, the brief, the data, the "
-      "analyses the question follows, and of the saved analyses those the brief builds on - points to nothing else, and says in the wording what the question needs from there; leaves how a "
-      "figure looks to the figure's description; words the question afresh, as what is wanted; and words it again where a reader could not place something. Nothing is left of 'shown how', nor "
+      "analyses the question follows, and of the saved analyses those the brief builds on - points to nothing else, and says in the wording what the question needs from there (since 0381 "
+      "under what it hands over; how a figure looks is no longer the description's either - 0380, with the figures); words the question afresh, as what is wanted; and words it again where a reader could not place something. Nothing is left of 'shown how', nor "
       "of the wording given 'again, as changed'. The cold reader has its own short instructions: what it is given, what to find - and that what the data can settle is no pointer -, the object to "
       "reply with - the key the engine reads. The "
       "standing rules hold for both: none of the tested tasks' vocabulary, no section named for thinking or reasoning",
-      not [k for k, s in _said13.items() if s not in arch.SYSTEM] and "shown how" not in arch.SYSTEM and "again, as changed" not in arch.SYSTEM and "does not reach the analyst" not in arch.SYSTEM
-      and not [k for k, s in _csaid.items() if s not in cold.SYSTEM] and '"cannot_place"' in cold.SYSTEM and len(cold.SYSTEM) < 1000 and len(arch.SYSTEM) < 17000
+      not [k for k, s in _said13.items() if s not in _asys] and "shown how" not in arch.SYSTEM and "again, as changed" not in arch.SYSTEM and "does not reach the analyst" not in arch.SYSTEM
+      and not [k for k, s in _csaid.items() if s not in cold.SYSTEM] and '"cannot_place"' in cold.SYSTEM and len(cold.SYSTEM) < 1000
       and not {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _ctexts.items() if _DOMAIN.search(t)}
       and not _re_c.search(r"(?i)\b(thinking|reasoning|scratchpad|memory|private)\b", cold.SYSTEM),
-      ([k for k, s in _said13.items() if s not in arch.SYSTEM], [k for k, s in _csaid.items() if s not in cold.SYSTEM],
-       {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _ctexts.items() if _DOMAIN.search(t)}, len(cold.SYSTEM), len(arch.SYSTEM)))
+      ([k for k, s in _said13.items() if s not in _asys], [k for k, s in _csaid.items() if s not in cold.SYSTEM],
+       {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _ctexts.items() if _DOMAIN.search(t)}, len(cold.SYSTEM)))
 # ---- 0307: a part of an analysis the question follows is opened on request - its report, a cell, the conversation it was framed in - and read whole by the replies that follow, until the person speaks
 _on = Notebook("o")
 _o1 = _on.new_run("Does B beat A?"); _o1.status = "answered"; _o1.report = "# B beats A\n\nB beats A by 3 units.\n\n## How\nSee [cell 2]."
@@ -3226,21 +3213,20 @@ check("architect, opening, the edges: a reply that asks all the same after it wa
       ([t["who"] for t in _ins["turns"]], [t["who"] for t in _ins2["turns"]], _pt))
 del _asked_of[:]
 _atexts = {"the Pathfinder's instructions": arch.SYSTEM}
-_asys = " ".join(arch.SYSTEM.split())             # the instructions on one line: a sentence is found wherever its lines break
 for _path in ("analyst/architect.py", "analyst/lookup.py"):
     for _k, _t in enumerate(_authored_strings(_path)):
         _atexts[f"{_path} string {_k}"] = _t
-check("the Pathfinder's instructions: who it is - a patient tutor, who gives before it asks, keeps no order, never asks again what the person could not answer and never hurries them - every part of the "
+check("the Pathfinder's instructions: who it is - with the person a patient tutor, who gives before it asks, keeps no order, never asks again what the person could not answer and never hurries them - every part of the "
       "brief under the name its reply uses, the question it words and does not write, the reply's form, the three things a lookup does, the three marks and what a proposal holds; and the standing rules hold for its texts - "
       "none of the tested tasks' vocabulary, no section named for thinking or reasoning - in the instructions and in every string of analyst/architect.py and analyst/lookup.py, whose words reach it",
       arch.SYSTEM.startswith("You are the Pathfinder.") and "`question`" not in arch.SYSTEM and all(f"`{k}`" in arch.SYSTEM for k in ("wording", "build", "open", "decision", "thinks", "rests_on", "expects", "would_change", "also_check", "fixed", "comparison", "measure", "period", "brief", "drop", "say", "choices",
                                                                                                   "lookups", "marks", "count", "list", "total", "where", "by", "data", "holds", "does not hold", "cannot be checked", "propose"))
       and '{"text": "<the explanation, one line>", "shows": "<what the analysis would find if it were so>", "column": "<the column of DATA that tells>"}' in arch.SYSTEM and "two lines at most" in arch.SYSTEM
       and all(f'"{op}"' in arch.SYSTEM for op in lookup.OPS + lookup.EVERY + briefs.MARKS) and "six at most" in arch.SYSTEM and lookup.MAX_LOOKUPS == 6 and "forty groups at most" in arch.SYSTEM and lookup.MAX_GROUPS == 40
-      and "One JSON object and nothing else" in arch.SYSTEM and len(arch.SYSTEM) < 17000 and all(f"`{k}`" in arch.SYSTEM for k in ("builds_on", '"recall": true', '"build": [2]', '"build": []'))
+      and "One JSON object and nothing else" in arch.SYSTEM and len(arch.SYSTEM) < 18500 and all(f"`{k}`" in arch.SYSTEM for k in ("builds_on", '"recall": true', '"build": [2]', '"build": []'))
       and not any(f"`{k}`" in arch.SYSTEM for k in ("accept", "tick", "saved"))
-      and "When EARLIER is given, do not" not in _asys and "an earlier result is a claim for the analysis to test" in _asys
-      and all(x in _asys for x in ("You talk with them as a patient tutor would", "Give before you ask.", '"I do not know" and "I am not sure" are answers: never ask that again', "Keep no order.",
+      and "When EARLIER is given, do not" not in _asys and "an earlier result is history, not a check of this data." in _asys and "a claim for the analysis to test" not in _asys
+      and all(x in _asys for x in ("With the person, you talk as a patient tutor would", "Give before you ask.", '"I do not know" and "I am not sure" are answers: never ask that again', "Keep no order.",
                                    "Never hurry the person.", "you do not say what the person's data will show",
                                    "as your message say only that you are having a look", "build on it, or go another way", "Where nothing was found, say so in a few words and go on.",
                                    "A new line is written as \\n."))
@@ -3288,8 +3274,8 @@ _said10 = {"when it describes": "When the person asks for a figure, or asks to s
            "the title": "| `title` | the title the figure will carry, in a few words |",
            "the kinds": "| `kind` | `line`, `scatter`, `bar`, `histogram`, `box`, `heatmap` or `line3d` |",
            "the axes": "| `x`, `y` | what is on each axis; `z` too for `line3d`, and for `heatmap` what the colour shows |",
-           "what it holds": '| `series` | the lines, the groups of points, the bars or the boxes it holds, four at most: `[{"name": "..."}]` |',
-           "the note: short, the layout and the look, and no result": "| `note` | in a sentence or two: how it is laid out and is to look, where the person said, and what it is to make clear - never what will be found |",
+           "what it holds": '| `series` | the lines, the groups of points, the bars or the boxes it holds, eight at most: `[{"name": "..."}]` |',
+           "the note: what it is to make clear, and no result": "| `note` | in a sentence: what it is to make clear - never what will be found |",
            "a draft follows": "Right after your reply a draft of each figure is drawn from QUESTION and your description, and the person sees it in the brief.",
            "what a draft's numbers are": "A shape that follows from a rule alone is computed. One that only the data can give is drawn on made-up numbers, and marked so.",
            "it does not see the draft": "You do not see the draft: CONVERSATION says what came of it.",
@@ -3297,14 +3283,40 @@ _said10 = {"when it describes": "When the person asks for a figure, or asks to s
            "all out": '`"figures": []` takes every figure out.',
            "the message": "In your message say that a draft is being drawn, and ask whether it is what they want to see. Say nothing of how the draft looks.",
            "another way": "When they want it another way, change the description, or the wording where the change is to what is computed: the draft is drawn again.",
-           "drawn as its draft": "The analysis draws each figure after its report, under its title, as its draft drew it. What is to be computed for it belongs in the wording.",
+           "the analysis draws it, and chooses its look": "The analysis draws each figure after its report, under its title, and chooses how it looks.",
+           "no look in the description": "Say nothing of colours, lines, markers or layout, in the `note` or in the wording - only a look the person asked for, in their words, in the `note`.",
+           "what is computed, in the wording": "What is to be computed for a figure belongs in the wording.",
            "what it receives": "`figures` lists the figures described, each under its number."}
 check("the Pathfinder's instructions, 0310: it describes a figure when the person asks for one or asks to see the result, and not otherwise; a figure's keys - the kinds the engine knows, the bounds the "
-      "engine keeps, the note for how a figure of several panels is laid out; a draft is drawn after its reply, computed where a rule gives the shape and on made-up numbers where only the data "
+      "engine keeps (eight names since 0380), the note for what the figure is to make clear; a draft is drawn after its reply, computed where a rule gives the shape and on made-up numbers where only the data "
       "can, and the Pathfinder says so without describing a draft it has not seen; `figures` is every figure as it is to stand, one that stays by its number; a change is made to the description "
-      "or the wording; nothing is left of the points a model wrote (0309), nor of the word for them",
-      not [k for k, s in _said10.items() if s not in _asys] and all(f"`{k}`" in _said10["the kinds"] for k in briefs.KINDS) and briefs.MAX["figures"] == 3 and briefs.SERIES == 4
-      and "`points`" not in arch.SYSTEM and "sketch" not in arch.SYSTEM.lower() and len(arch.SYSTEM) < 17000, ([k for k, s in _said10.items() if s not in _asys], len(arch.SYSTEM)))
+      "or the wording; the analysis draws each figure and chooses how it looks - the description says nothing of colours, lines, markers or layout, only a look the person asked for, in their words "
+      "(0380: the figures took over a look nobody had asked for); nothing is left of the points a model wrote (0309), nor of the word for them",
+      not [k for k, s in _said10.items() if s not in _asys] and all(f"`{k}`" in _said10["the kinds"] for k in briefs.KINDS) and briefs.MAX["figures"] == 3 and briefs.SERIES == 8
+      and "`points`" not in arch.SYSTEM and "sketch" not in arch.SYSTEM.lower() and not any(x in _asys for x in ("as its draft drew it", "How a figure is to look", "how it is laid out")),
+      [k for k, s in _said10.items() if s not in _asys])
+
+_said81 = {"two parts": "Your work has two parts.",
+           "with the person": "With the person, you talk as a patient tutor would: you find out what they are after - also what they cannot yet put into words -, explain what they need in order to say "
+                              "it, and bring up what their saved analyses hold.",
+           "for the analyst": "For the analyst, you hand over what they mean: the question it is asked and the brief it works under, short, and with nothing of what the person meant lost.",
+           "what the analyst can do with it": "It works from them alone: it cannot ask the person anything without ending its run, it cannot see a figure, and whatever the question states it sets "
+                                              "out to establish, with numbers.",
+           "the person's meaning": 'Keep the person\'s meaning. A loose wish - "clearer", "more recent", "not too many" - you settle with them and state as settled, or pass on in their words.',
+           "no condition of its own": 'Never as a condition of your own ("long enough that...", "few enough that..."): the analyst would have to prove it.',
+           "settled is settled": "What the person settled - a value, a method, a choice - is stated as settled.",
+           "open is the analyst's": "What is open is the analyst's to choose, and said so. A point you asked about and they did not answer is open.",
+           "the purpose once": "What the answer is for, what they think and what they expect stand in the brief, and are not said again in the question.",
+           "fit to start after any reply": "The person may start the analysis after any reply: QUESTION and BRIEF stand as they are, every time."}
+_heads = re.findall(r"^## (.+)$", arch.SYSTEM, re.M)
+check("the Pathfinder's instructions, 0381 (the product owner: it works first for the person - to capture what they cannot put into words on their own - and then packs that for the analyst, short and "
+      "with every nuance): its opening says the two parts. A section of its own, before the question's, says what the analyst is given and what it can do with it - it cannot ask without ending its "
+      "run, sees no figure, and sets out to establish whatever the question states - and what follows for the hand-over: point to nothing it is not given; keep the person's meaning - a loose "
+      "wish settled with them or passed on in their words, never as a condition of the Pathfinder's own, which the analyst would have to prove; state what is settled as settled; leave what is "
+      "open to the analyst, and say so; say what the answer is for once, in the brief; and leave question and brief fit to start after any reply. What the analyst is given is said once",
+      not [k for k, s in _said81.items() if s not in _asys]
+      and _heads[:5] == ["Who you are talking to", "How you talk", "What you may bring", "What you hand over", "The question"] and _asys.count("The analyst is given QUESTION, BRIEF") == 1,
+      ([k for k, s in _said81.items() if s not in _asys], _heads))
 
 # ---- lookups (0298, docs/ARCHITECT_DESIGN.md §2.4, §2.13): what the brief rests on is checked against the data - a count, a list or a
 # total, and nothing else - and the lines are marked by what was found
@@ -4307,11 +4319,11 @@ _src.drafts = [{"code": "c1", "keys": [_draft_mod.key("q", _fig)]}]
 _src.data = {"df_id": "f1", "name": "trial.csv", "aux": []}
 _src.turns = [Turn(kind="cell", cell_no=1, code="x = 1", carry={"turn": 1}), Turn(kind="review", text="after turn 1"), Turn(kind="cell", cell_no=2, code="y = 2", carry={"turn": 2}), Turn(kind="report", text="r")]
 _br = _nbr.branch(_src.id, 2, "hint")
-check("branch: the brief the person agreed stays - the branch runs under a copy of it, with the conversation that made it and the drafts of its figures, so the "
-      "step that draws them follows the same drafts - and so do the mode and the data record; the turns it keeps are those up to the turn, a review between "
+check("branch: the brief the person agreed stays - the branch runs under a copy of it, with the conversation that made it and the drafts of its figures, which its "
+      "Brief tab shows and the next draft starts from - and so do the mode and the data record; the turns it keeps are those up to the turn, a review between "
       "them included, the report never",
       _br.brief == _src.brief and _br.brief is not _src.brief and _br.framing == _src.framing and _br.framing is not _src.framing and _br.drafts == _src.drafts
-      and _br.drafts is not _src.drafts and _draft_mod.agreed(_br) == [{"code": "c1", "titles": ["B against A"], "made_up": []}]
+      and _br.drafts is not _src.drafts
       and _br.mode == "Quick" and _br.data == _src.data and _br.data is not _src.data
       and [t.kind for t in _br.turns] == ["cell", "review", "cell"] and [t.kind for t in kept_turns(_src, 1)] == ["cell"] and len(_src.turns) == 4, [t.kind for t in _br.turns])
 _load = {"df_id": "f1", "name": "trial.csv", "rows": 92, "columns": [{"name": "plot"}, {"name": "yield_t"}]}
@@ -4398,7 +4410,7 @@ check("branch: under a brief with figures, in a run - the analyst's instructions
       "hint takes out stays out; the cell that leaves it out again runs, and the report says which agreed figure was not drawn",
       _fh.status == "answered" and _fh.branch == {"of": _fh_src.id, "turn": 1} and _fh.brief == _fh_src.brief and HINT_OVER_BRIEF in _fh_seen["analyst"][0][0]
       and FIGURES_AGREED_HINT == ("THE FIGURES AGREED WITH THE PERSON (draw these first, in this order, each as described and under its title, word for word; "
-                                  "where the hint asks for another drawing, of these or of their draft, the hint holds):")
+                                  "where the hint asks for another drawing of these, the hint holds):")
       and _fh_seen["figures"][0].startswith("QUESTION:\nDid it work?\n\n" + _FHINT + "\n\n" + FIGURES_AGREED_HINT + '\n1. "After against before" - bars; ')
       and _FAGREED + "\n" not in _fh_seen["figures"][0] and len(_fh_seen["figures"]) == 2
       and _fh_seen["figures"][1] == _fh_seen["figures"][0] + ('\n\nYOUR LAST REPLY LEFT OUT a figure agreed with the person (attempt 1 of 4): "The rise in percent". Nothing was run. '
