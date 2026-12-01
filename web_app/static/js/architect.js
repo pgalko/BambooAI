@@ -619,6 +619,7 @@
     let mine = false;          // the composer's words are the Pathfinder's
     let busy = false;          // a change or a message is on its way to the server
     let talking = null;        // the exchange in flight: {entry, sent, saved: how far a reading of the saved analyses is}
+    const runningNow = () => typeof queryRunning !== 'undefined' && queryRunning;      // an analysis is running, this chain's or another's
 
     function isOn() { return on; }
     function setOn(value) {
@@ -663,8 +664,17 @@
         fig.classList.remove('drawn');
         [fig.querySelector('.tag'), fig.querySelector('.cap'), el].forEach(x => { if (x) x.remove(); });
     }
+    // Start analysis is greyed while pressing it would start nothing (2026-12-01: it stood lit through the read before
+    // a start, and under a run): this brief's own work is under way - a reply, a draft of its figures, the read -, or
+    // an analysis is running. Set wherever the tab is drawn (mount), where the chain on screen or the end of a run is
+    // told (onChain), and where a start does not go on (start)
+    function holdStart(root) {
+        const button = root ? root.querySelector('[data-ar="start"]') : null, entry = button ? entryOf(root) : null;
+        if (button) button.disabled = !!(entry && talking && talking.entry === entry) || runningNow();
+    }
     function mount(root) {
         if (!root) return;
+        holdStart(root);
         const at = [root.getAttribute('data-thread'), root.getAttribute('data-chain')];
         root.querySelectorAll('.ar-fig.drawn .plot').forEach(el => {
             if (el.arLive) return;
@@ -725,8 +735,9 @@
         }
         if (window.RoutinesUI && typeof window.RoutinesUI.inRunView === 'function' && window.RoutinesUI.inRunView()) return;      // a routine's run is on screen: its hold stands
         mine = true;
+        holdStart(briefRoot());
         const input = byId('queryInput'), send = byId('submitQuery');
-        const running = typeof queryRunning !== 'undefined' && queryRunning;
+        const running = runningNow();
         if (talking && talking.entry === entry || running) {
             if (typeof composerLock === 'function') composerLock(running ? WORDS.busyRun : talking.saved ? WORDS.readingSaved : talking.drawing ? WORDS.drawingHold : talking.checking ? WORDS.checkingHold : WORDS.replying);
             if (send && running) send.disabled = false;
@@ -850,7 +861,7 @@
         const entry = responses[currentResponseIndex], root = briefRoot();
         text = String(text || '').trim();
         if (busy || !text || !entry || entry.status !== 'framing') return Promise.resolve(false);
-        if (typeof queryRunning !== 'undefined' && queryRunning) { say(WORDS.busyRun); return Promise.resolve(false); }
+        if (runningNow()) { say(WORDS.busyRun); return Promise.resolve(false); }
         return (root ? keep(root) : Promise.resolve({})).then(out => {
             if (!out) return false;
             emptyComposer();
@@ -982,13 +993,17 @@
     }
     function start(root) {
         const entry = entryOf(root);
-        const free = () => { const running = typeof queryRunning !== 'undefined' && queryRunning; if (running) say(WORDS.busyRun); return !running; };
+        const free = () => { const running = runningNow(); if (running) say(WORDS.busyRun); return !running; };
         if (!entry || !free()) return;
+        root.querySelector('[data-ar="start"]').disabled = true;      // from the click on: each drawing of the tab from here sets it by what goes on
         keep(root).then(out => {
-            if (!out) return;
+            if (!out) { holdStart(briefRoot()); return; }               // not kept: the line stays open, and the start is the person's again
             // the read takes a moment: the analysis starts where the brief is still on screen, and nothing else began meanwhile. It starts from the
             // step in use then - the one on screen, or the read, which is a step of its own - under the brief that stands there
-            ready(entry).then(clean => { if (clean && responses[currentResponseIndex] === entry && free()) handleQuerySubmit({ framed: entry, step: steps.on(entry.framing) }); });
+            ready(entry).then(clean => {
+                if (clean && responses[currentResponseIndex] === entry && free()) handleQuerySubmit({ framed: entry, step: steps.on(entry.framing) });
+                holdStart(briefRoot());                                 // where no analysis began - the read named something, another chain is on screen, the page held the start - the start is the person's again
+            });
         });
     }
     // the analysis of a brief begins (handleQuerySubmit, after the panes are cleared): the framing folds to one row above
