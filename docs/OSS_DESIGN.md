@@ -316,7 +316,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-02: after 2.9.5, not yet released (patches 0370-0391, of which 0378 takes 0376 and 0377 back
+- **Status 2026-12-02: after 2.9.5, not yet released (patches 0370-0392, of which 0378 takes 0376 and 0377 back
   and 0383 and 0384 are the clean-up of 0379-0381; executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
   Dictation seat's speech model - OpenAI's GPT Transcribe on OpenRouter as shipped, and where a configuration has no
@@ -351,7 +351,8 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   where it was meant to (0391): Edit opens the text that holds most of it - not the heading it happens to begin at
   -, the bar stays with its selection when the text is scrolled, the same words can be selected twice, and the
   synthesis's dialog is not drawn again under a press, keeps its place when it is drawn, and is not shut by text
-  selected to its edge.
+  selected to its edge. The number check reads the last number of a sentence (0392): until then a number right
+  before a full stop was read as none, so "The gap is 0.57." was never checked.
   What the Pathfinder hands over
   (0379-0381; docs/ARCHITECT_DESIGN.md §2.26): its instructions open on the two parts of its work - with the person,
   then for the Analyst - and say what the Analyst can do with what it is given, so the question states what is settled

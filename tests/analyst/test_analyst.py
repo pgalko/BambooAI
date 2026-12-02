@@ -1241,6 +1241,24 @@ check("guard: a constant that appears in a cell's code (a filter bound) is not f
 check("guard: years and small integers are not policed; rounding is tolerated",
       report.numbers_missing("In 2024 we saw 3 groups and a mean of 1.70", ["mean 1.699"]) == [])
 check("guard: a real missing number is reported", report.numbers_missing("the estimate is 42.5", ["nothing"]) == ["42.5"])
+check("guard: the last number of a sentence is read like any other (0392) - the full stop that ends the sentence is no part of it, nor is one before a bracket or a quotation mark that "
+      "closes there, or the first of three dots. Until then a number right before a full stop was read as none, and never checked",
+      report.numbers_missing("The gap is 0.57.", ["x"]) == ["0.57"] and report.numbers_missing("It grew to 1,234.", ["x"]) == ["1234"] and report.numbers_missing("There are 12. And more.", ["x"]) == ["12"]
+      and report.numbers_missing('He said "it is 0.57." (It was 12.5.)', ["x"]) == ["0.57", "12.5"] and report.numbers_missing("It ends on 0.57...", ["x"]) == ["0.57"]
+      and report.numbers_missing("The gap is 0.57.", ["gap 0.5712"]) == [] and report.numbers_missing("It was 1.5e3.", ["x"]) == ["1.5e3"]
+      and report.guard_technical("The gap is 0.57.", ["x"]) == "CHECK: 1 number(s) in this report were not printed by any cell (0.57). Treat them as unverified.",
+      (report.numbers_missing("The gap is 0.57.", ["x"]), report.numbers_missing('He said "it is 0.57." (It was 12.5.)', ["x"])))
+check("... and so in what a text is checked against: a number that ends a sentence there is one to round to",
+      report.numbers_missing("About 612 units", ["the top was 611.8."]) == [] and report.numbers_missing("About 614 units", ["the top was 611.8."]) == ["614"])
+check("... a dot inside a longer token is still no end of a number: a version, a date, a file's name, an address stay unread, with or without a full stop after them",
+      report.numbers_missing("pandas 2.2.3. Python 3.12.x, on 28.11.2026. See plot12.png, 12.png and 10.0.0.12.", ["x"]) == []
+      and report.numbers_missing("The next sentence follows at once: 0.57.The", ["x"]) == [],
+      report.numbers_missing("pandas 2.2.3. Python 3.12.x, on 28.11.2026. See plot12.png, 12.png and 10.0.0.12.", ["x"]))
+check("... the number that opens a line as the mark of a list's item, or of a numbered heading, is no number of the text - the old rule left it unread by the way, for its full stop; "
+      "a number of the item itself is read, and so is a number that opens a line and is no mark",
+      report.numbers_missing("10. Loam leads\n11) Clay leads\n  12. Sand\n## 13. Limitations\n> 14. quoted", ["x"]) == [] and report.numbers_missing("10. Loam leads by 77.7.", ["x"]) == ["77.7"]
+      and report.numbers_missing("It was\n42.5 in all, of\n4250. That is all, or\n425.", ["x"]) == ["42.5", "425", "4250"],
+      report.numbers_missing("10. Loam leads\n11) Clay leads\n  12. Sand\n## 13. Limitations\n> 14. quoted", ["x"]))
 
 # ---- the contract has no benchmark vocabulary ----
 import re
@@ -4558,11 +4576,13 @@ check("plain steps: a sentence of a step's lines holds only where every number i
       and _ponly("There are 96 plots.") == "" and plain_steps.read("=== cell 1 ===\nDID: Counted.\nSHOWED: There are 96 plots.", _ps)["cell 1"]["showed"] == "There are 96 plots."
       and plain_steps.holds("The top is 2,480 units.", "max 2480.0") and not plain_steps.holds("It was 7.77 units.", "x 0.42") and plain_steps.holds("It led.", "x"),
       (_pone("B gives 0.4 t/ha more."), _pone("B gives 7.77 t/ha more."), _ponly("B gives 0.42 t/ha more. That makes 7.77 in all. B leads on loam.")))
-check("plain steps: the last number of a sentence is read like any other - the report's guard takes a number right before a full stop for none - in the lines and in what was given: "
+check("plain steps: the last number of a sentence is read like any other - as the report's guard reads it (0392: until then the guard took a number right before a full stop for none, "
+      "and the full stops were taken out here first) - in the lines and in what was given: "
       "one the record lacks leaves its sentence out there too, and one the record ends a sentence with is there to be rounded",
       _ponly("The lead of B is 7.77.") == "" and _ponly("The lead of B is 0.42.") == "The lead of B is 0.42." and not plain_steps.holds("It was 7.77.", "x 0.42") and plain_steps.holds("It was 0.42.", "x 0.42")
       and plain_steps.holds("About 612 units.", "the top was 611.8.") and not plain_steps.holds("About 614 units.", "the top was 611.8.")
-      and report.numbers_missing("It was 7.77.", ["x"]) == [], (_pone("The lead of B is 7.77."), report.numbers_missing("It was 7.77.", ["x"])))
+      and report.numbers_missing("It was 7.77.", ["x"]) == ["7.77"] and "_FULL_STOP_RE" not in open(os.path.join(ROOT, "analyst", "plain.py")).read()
+      and "(?=\\s|$)" not in open(os.path.join(ROOT, "analyst", "synthesis.py")).read(), (_pone("The lead of B is 7.77."), report.numbers_missing("It was 7.77.", ["x"])))
 check("plain steps: a line is kept as the whole sentences of it that hold and fit - what a step did shorter than what it showed; a sentence left out takes no room, and a sentence that does "
       "not fit ends the line - one whose first sentence does not fit is '', and its step keeps the other line",
       _ponly(" ".join(_plong)) == " ".join(_plong[:2]) and len(" ".join(_plong[:2])) <= plain_steps.SHOWED_CHARS < len(" ".join(_plong))

@@ -34,7 +34,12 @@ def _ref_numbers(group: str) -> Set[int]:
         else:
             out |= set(nums)
     return out
-_NUM_RE = re.compile(r"(?<![\w.])[-+]?\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?(?![\w.])")
+# A number as a text writes it: no part of a longer token - a word, a version (1.2.3), a file's name (12.png). The full
+# stop that ends a sentence is no part of it: "The gap is 0.57." holds 0.57 (0392: until then a number right before a
+# full stop was read as none, so the last number of a sentence was never checked)
+_NUM_RE = re.compile(r"(?<![\w.])[-+]?\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?(?!\w|\.\w)")
+# the number that opens a line as the mark of a list's item or of a numbered heading - "12. Limitations" - is none of the text's
+_ITEM_RE = re.compile(r"^[ \t>]*(?:#{1,6}[ \t]+)?\d{1,3}[.)](?=[ \t])", re.M)
 _TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
@@ -81,9 +86,9 @@ def referenced_figures(text: str) -> List[int]:
 def _numbers(text: str, min_len: int = 2) -> Set[str]:
     """Numeric literals worth checking: at least `min_len` significant digits
     (so '2', '10' and years-as-labels do not trip the guard), thousands
-    separators removed, sign dropped."""
+    separators removed, sign dropped. The mark of a list's item is no number."""
     out = set()
-    for m in _NUM_RE.finditer(text or ""):
+    for m in _NUM_RE.finditer(_ITEM_RE.sub("", text or "")):
         tok = m.group(0).lstrip("+-").replace(",", "")
         digits = re.sub(r"[^\d]", "", tok.split("e")[0].split("E")[0])
         if len(digits) >= min_len and not re.fullmatch(r"(19|20)\d\d", tok):

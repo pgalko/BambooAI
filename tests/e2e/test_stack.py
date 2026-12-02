@@ -2733,7 +2733,7 @@ def walk_edit(page, mod, wa, edition, user):
           and (opened["box"]["selected"] == words if block.count(words) == 1 else opened["box"]["selected"] == "") and opened["box"]["focus"] and opened["box"]["aside"]
           and opened["box"]["words"] == ["Save", "Cancel"] and opened["box"]["fits"] and opened["bar"] == [] and "P aside" in opened["parts"]
           and len(opened["parts"]) == len(before["parts"]) + 1, (words, before["bar"], opened["box"], opened["parts"]))
-    typed = " By hand: about 7.77 units more."
+    typed = " By hand: more by about 7.77."               # the number ends the sentence: the guard reads it there too (0392)
     page.evaluate("() => { const f = document.querySelector('#content-answer .xp-edit textarea'); f.setSelectionRange(f.value.length, f.value.length); }")
     page.keyboard.type(typed)
     page.click("#content-answer .xp-edit button[type=submit]")
@@ -2743,7 +2743,8 @@ def walk_edit(page, mod, wa, edition, user):
     said = page.evaluate("(t) => 'Edited ' + new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })", now.get("edited") or 0)
     kept_under = now["report"][now["report_end"]:].split("\n\n> ")[1:]
     check("... Save keeps the report as the person left it: on the record the report is the changed one - its other parts as they were -, with when it was changed; the guards read it "
-          "again, and the number typed by hand that no cell printed is named in their line under the report, the session's other lines after it as they stood. No call was made and no "
+          "again, and the number typed by hand that no cell printed is named in their line under the report - it ends its sentence, where the guard read no number until 0392 -, the "
+          "session's other lines after it as they stood. No call was made and no "
           "query counted. The tab is drawn from what the server keeps: the sentence typed, the guards' line, no box; a line over the report says when it was edited; the passage asked "
           "about before is marked still",
           now["report"][:now["report_end"]] == own.replace(block, block + typed).strip() and now.get("edited", 0) > 0

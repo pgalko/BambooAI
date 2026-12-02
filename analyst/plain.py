@@ -42,7 +42,6 @@ GOES_ON = "(the print goes on)"
 NOT_WRITTEN = "not written"
 _NAME_RE = re.compile(r"^[\s=*#\[\-]*(cell|turn)\s+(\d+)\s*(?:\([^)\n]*\))?[\s=*#\]:\-]*$", re.I)     # a step's name on a line of its own, in any dress
 _LINE_RE = re.compile(r"^[\s*_\-]*(DID|SHOWED)[\s*_]*:[\s*_]*(.*)$", re.I)
-_FULL_STOP_RE = re.compile(r"\.(?=\s|$)")      # the full stop that ends a sentence
 
 
 def _read_as(run: Run, i: int) -> str:
@@ -91,11 +90,10 @@ def prompt(run: Run) -> Tuple[str, List[dict]]:
 
 
 def holds(sentence: str, given: str) -> bool:
-    """Whether a sentence of a step's lines is kept: no number in it is one the step's own record lacks. The report's
-    guard does not take a number that stands right before a full stop for one: here the full stops that end sentences
-    are taken out first, on both sides, so the last number of a sentence is read like any other."""
-    stops_out = lambda text: _FULL_STOP_RE.sub(" ", text)                                            # noqa: E731
-    return not rep.numbers_missing(stops_out(sentence), [stops_out(given)])
+    """Whether a sentence of a step's lines is kept: no number in it is one the step's own record lacks - the last
+    number of a sentence like any other, on both sides, as the report's guard reads them (0392: until then the guard
+    read a number right before a full stop as none, and the full stops were taken out here first)."""
+    return not rep.numbers_missing(sentence, [given])
 
 
 def kept(text: str, given: str, chars: int) -> str:

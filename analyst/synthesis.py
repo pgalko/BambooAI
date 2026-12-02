@@ -371,9 +371,8 @@ def plan(llm: Callable, chains: List[dict], picks: dict, question: str, instruct
 # ------------------------------------------------------------------ the writing
 def unkept(text: str, allowed: List[str]) -> List[str]:
     """The numbers of a text that are none of the numbers kept (report.numbers_missing), its chain and figure
-    references aside. A number that ends a sentence is read without its full stop: report.numbers_missing reads no
-    number a full stop follows."""
-    return numbers_missing(re.sub(r"(\d)\.(?=\s|$)", r"\1", _CITE_RE.sub(" ", text or "")), allowed)
+    references aside."""
+    return numbers_missing(_CITE_RE.sub(" ", text or ""), allowed)
 
 
 def _section_text(reply: str) -> str:
