@@ -352,16 +352,16 @@ nothing. No plot is drawn again.
 
 1. **Pick.** Each chain is **Key**, **Supporting** or **Leave out**. The first time, one model call suggests the
    marks and says why. Open a chain to choose its numbers and plots; a line of the thread can be left out whole.
-2. **Outline.** One call proposes a title and sections. Rename, reorder or remove them, and drag chains, numbers and
-   plots between them. A plot in a section stands in the text; the appendix lists the others, and × there leaves one
-   out. Under **Custom instructions** you can say what the document should lead with, stress, play down or give in
-   detail. The box is optional.
+2. **Outline.** One call proposes a title and sections. Rename, reorder or remove them, and drag chains and plots
+   between them. Each plot is a row: drag it to change the order. A plot in a section stands in the text; the
+   appendix lists the others, and × there leaves one out. Under **Custom instructions** you can say what the
+   document should lead with, stress, play down or give in detail. The box is optional.
 3. **Write.** Each section is written from its own chains, then the opening and the limitations, following your
    instructions. Every number in the text must be one you kept: a section with another is written again, and a
    number that stays is underlined. Instructions shape the text; they add no facts.
 
-The document cites its chains (a click opens one), lists the numbers you kept, shows the plots you chose - a click
-opens one full size - and exports to PDF. Select text in it to **Ask** about it, **Copy** it or **Edit** it. A
+The document cites its chains (a click opens one), shows the plots you chose - a click opens one full size -, lists
+the numbers you kept in its appendix, and exports to PDF. Select text to **Ask** about it, **Copy** or **Edit** it. A
 question is typed under the paragraph and answered there, in a note that is kept with the synthesis and left out of
 the PDF. Edit opens the paragraph where it stands, as plain text: Save keeps your wording, and the document says it
 was edited. **Save**, beside PDF, saves the thread with it; the thread's card in **Saved workflows** then has a

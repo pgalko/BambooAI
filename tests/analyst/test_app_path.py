@@ -2476,7 +2476,7 @@ try:
           and BAMBOO.chain_id == _chain70 and BAMBOO.kill_signal is False and not BAMBOO._stop_event.is_set(), (_st70, _ln70[-1:], _seat70, _kw70, _on70, _auth["counted"]))
     _auth["counted"] = []
     _st71, _ln71 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70})
-    state["synthesis"] = ['{"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [1, 2], "numbers": [], "plots": ["1.1"]}]}']
+    state["synthesis"] = ['{"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [1, 2], "plots": ["1.1"]}]}']
     _st72, _ln72 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70})
     _counted72, _calls72 = list(_auth["counted"]), len(state["calls"])
     _st73, _ln73 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70})
@@ -2484,7 +2484,8 @@ try:
     check("... asked again, the marks come back as kept, with no call and nothing asked of the account; /synthesis/outline makes the outline - one call under the same chain, authorised and not "
           "counted - and keeps it with the marks it was made for; asked again with the same marks, it comes back as kept",
           _st71 == 200 and _ln71[-1]["synthesis"]["picks"] == _picks70 and _ln71[-1]["synthesis"]["why"] == _ln70[-1]["synthesis"]["why"] and _calls72 == _n70 + 2 and _counted72 == [False]
-          and _st72 == 200 and _outline70 == {"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [c["id"] for c in _list70], "numbers": [], "plots": [_list70[0]["id"] + ":1"]}]}
+          and _st72 == 200 and _outline70 == {"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [c["id"] for c in _list70], "plots": [_list70[0]["id"] + ":1"]}],
+                                              "appendix": []}
           and state["synthesis_seen"][-1][2] == _on70 and state["synthesis_seen"][-1][3] == _sy.PROMPTS["outline"] and _logged(_on70) == ["Synthesis"] * 2
           and _store70.read("1077")["outline"] == _outline70 and _store70.read("1077")["made_for"] == _sy.fingerprint(_picks70)
           and _st73 == 200 and _ln73[-1]["synthesis"]["outline"] == _outline70 and len(state["calls"]) == _calls72 and _charged == _charged70, (_ln71[-1:], _ln72[-1:], _counted72, _ln73[-1:]))
@@ -2508,7 +2509,7 @@ try:
           and not any("INSTRUCTIONS" in x[4] for x in state["synthesis_seen"]) and _store70.read("1077")["instructions"] == "", (_ln74[-2:], _auth["counted"], _charged[len(_charged70):]))
     # the person's instructions for the document (0386): with an outline asked for again, then - others - with the writing
     _asked81 = "Lead with the comparison.\n\nKeep the check short."
-    state["synthesis"] = ['{"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [1, 2], "numbers": [], "plots": ["1.1"]}]}']
+    state["synthesis"] = ['{"title": "B above A", "sections": [{"heading": "B is above A", "purpose": "The comparison.", "chains": [1, 2], "plots": ["1.1"]}]}']
     _st81, _ln81 = _syn("/synthesis/outline", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "again": True, "instructions": "  " + _asked81 + " \n"})
     _plan81, _kept81, _n82 = state["synthesis_seen"][-1], _store70.read("1077").get("instructions"), len(state["calls"])
     _st82, _ln82 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70})

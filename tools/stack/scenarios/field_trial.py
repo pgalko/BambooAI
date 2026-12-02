@@ -479,8 +479,8 @@ class Scenario:
         """The four calls of a thread's synthesis, read off their prompts. The marks: the first chain that answered with
         numbers is key, the other chains that answered supporting, the rest out (SYNTHESIS_WHY says why); every number of
         the key and supporting chains, the key chain's first plot key and the other plots supporting. The outline: a
-        section for each key chain, with the supporting chains and their numbers in the first; the supporting plots in
-        none, so they go to the appendix. A section says what each of its chains asked - its digits left out, a chain
+        section for each key chain, with the supporting chains in the first - it names no number (0394) -; the supporting
+        plots in none, so they go to the appendix. A section says what each of its chains asked - its digits left out, a chain
         named only in its citation - and the first of its numbers as NUMBERS gives it, and refers to its figures. The opening is the first section's first
         sentence; the limitations, a line for each chain that gave some, and one more. Where a call carries the person's INSTRUCTIONS
         (0386) it takes up their first line, as asked: a section's purpose in the outline ends on it, a section's text ends on it, and
@@ -505,8 +505,7 @@ class Scenario:
             keys, others = [c for c in chains if c["role"] == "key"], [c for c in chains if c["role"] != "key"]
             return json.dumps({"title": SYNTHESIS_TITLE, "sections": [
                 {"heading": f"What chain {c['n']} found", "purpose": f"The finding of chain {c['n']}, and how sure it is." + follows,
-                 "chains": [c["n"]] + ([o["n"] for o in others] if k == 0 else []),
-                 "numbers": c["numbers"] + ([a for o in others for a in o["numbers"]] if k == 0 else []), "plots": c["key"]} for k, c in enumerate(keys)]})
+                 "chains": [c["n"]] + ([o["n"] for o in others] if k == 0 else []), "plots": c["key"]} for k, c in enumerate(keys)]})
         if system.startswith("You write one section"):
             mine = user.split("\n\nNUMBERS:\n", 1)[1].split("\nOther numbers chosen:", 1)[0].split("\n\nFIGURES:", 1)[0]
             first = re.search(r"^- (.*) \(chain (\d+)\)$", mine, re.M)

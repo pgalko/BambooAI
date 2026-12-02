@@ -86,8 +86,12 @@ check("the instructions: one file, five parts - the marks suggested, the outline
 check("... a section and the closing may write a number only as one of the numbers given, and cite the chain a statement comes from as [chain N]; the marks are key, supporting or out",
       all("Every number you write is one of NUMBERS, as written there." in S.PROMPTS[n] and "[chain 4]" in S.PROMPTS[n] for n in ("section", "closing"))
       and all("`" + m + "`" in S.PROMPTS["suggest"] for m in S.MARKS), None)
-check("... the outline places each key plot in the section it shows, and no supporting plot: the appendix holds those",
-      "each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section." in " ".join(S.PROMPTS["outline"].split()), None)
+check("... the outline places each key plot in the section it shows, and no supporting plot: the appendix holds those. It names no number (0394): a section is given the numbers of its "
+      "chains, and the reply has no place for one",
+      "4. Each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section. A section is given the numbers of its chains: name no number."
+      in " ".join(S.PROMPTS["outline"].split()) and '{"heading": "...", "purpose": "...", "chains": [4, 11], "plots": ["4.1"]}' in S.PROMPTS["outline"] and '"numbers"' not in S.PROMPTS["outline"]
+      and "its numbers chosen, and its plots chosen, each plot by its id." in " ".join(S.PROMPTS["outline"].split())
+      and "- NUMBERS: the numbers chosen for the document, those of this section's chains first." in S.PROMPTS["section"], None)
 _ask = " ".join(S.PROMPTS["ask"].split())
 check("the ask part (0387): a question about a passage of the document is answered and no more - a few plain sentences, in the question's language -; a number about the data is one the "
       "document or its chains hold, and none is computed; what takes a new result, the document written another way, or its words changed by hand (0389), is said in a sentence and not "
@@ -106,20 +110,20 @@ check("standing rule: nothing the model reads carries the tested tasks' vocabula
       not {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _said.items() if _DOMAIN.search(t)}, None)
 _asks = {n: " ".join(S.PROMPTS[n].split()) for n in names}
 check("the person's instructions for the document (0386): the outline, a section and the closing are each told what they are to it - wishes for the whole document, of which it follows those "
-      "that bear on its own part - and which of its rules they come before and which stand: they add no chain, number or plot to a plan and leave none out; in a text they change no number "
+      "that bear on its own part - and which of its rules they come before and which stand: they add no chain or plot to a plan and leave none out; in a text they change no number "
       "and add no fact, and the reply keeps its form. Each lists them among what it receives. The call that suggests the marks is told nothing of them: the box stands after it",
       "6. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on its plan: what it leads with, what gets a section of its own, what is kept short, how its "
-      "title and headings are put. There they come before rules 1 and 2. They add no chain, number or plot and leave none out: rules 3 to 5 stand." in _asks["outline"]
+      "title and headings are put. There they come before rules 1 and 2. They add no chain or plot and leave none out: rules 3 to 5 stand." in _asks["outline"]
       and "6. INSTRUCTIONS, where given, are the person's wishes for the whole document. Follow those that bear on this section: what to stress, what to keep short, what to give in detail, how to "
           "put it. In length and style they come before rules 1 and 5. They change no number and add no fact: rules 2 to 4 stand." in _asks["section"]
       and "5. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on the opening and the limitations: what the opening leads with, how both are put. In "
           "length and style they come before rules 1, 2 and 4. They change no number and add no fact: rule 3 stands, and your reply keeps its two parts." in _asks["closing"]
       and all("- INSTRUCTIONS: what the person asked of the document, where they asked anything." in _asks[n] for n in ("outline", "section", "closing"))
       and "INSTRUCTIONS" not in S.PROMPTS["suggest"], None)
-check("... and the rules those texts name are the ones meant. The outline's that the instructions come before: its title, its sections and their order; that stand: where a chain stands, where a number and a plot stand, the parts no outline plans. A section's that "
+check("... and the rules those texts name are the ones meant. The outline's that the instructions come before: its title, its sections and their order; that stand: where a chain stands, where a plot stands, the parts no outline plans. A section's that "
       "the instructions come before: its length, its plain words; that stand: its numbers, its citations, its figures. The closing's that they come before: the opening's and the "
       "limitations' length, the plain words; that stands: its numbers",
-      all(r in _asks["outline"] for r in ("1. A title that states what was found", "2. Two to six sections, each one finding or one theme, in the order a reader needs them", "3. Every key chain stands in at least one section", "4. Each number in the one section that discusses it", "5. Plan no opening, no table of numbers"))
+      all(r in _asks["outline"] for r in ("1. A title that states what was found", "2. Two to six sections, each one finding or one theme, in the order a reader needs them", "3. Every key chain stands in at least one section", "4. Each key plot in the one section it shows", "5. Plan no opening, no table of numbers"))
       and all(r in _asks["section"] for r in ("1. Write the section under THIS SECTION, as its purpose says, from its chains: what was found, how sure it is, and what it means. Two or three short paragraphs",
                                               "2. Every number you write is one of NUMBERS", "3. Cite the chain a statement comes from",
                                               "4. The figures under FIGURES stand after the section", "5. Plain words; a term a reader may not know"))
@@ -172,9 +176,13 @@ held = S.clean(dirty, MAT)
 check("the marks as the page sends them, held to the chains: a mark that is none of the three and an id that is no chain's, number's or plot's are dropped; what is named twice is named once",
       held == {"chains": {"r1": "key", "r2": "supporting"}, "numbers": ["r1:4", "r2:1"], "plots": {"r1:1": "key"}, "off": ["r2"]}
       and S.clean(None, MAT) == S.clean("x", MAT) == {"chains": {}, "numbers": [], "plots": {}, "off": []}, held)
-check("what goes in: the chains marked key or supporting that are not on a line taken out whole; the marks' print changes with them and with nothing else",
+check("what goes in: the chains marked key or supporting that are not on a line taken out whole; the marks' print - of what an outline is made from: the chains, the lines taken out, the "
+      "plots - changes with them and with nothing else: a number ticked or unticked leaves it as it is (0394), so the outline stands",
       S.kept(held, MAT) == {"r1": "key"} and S.kept(dict(held, off=[]), MAT) == {"r1": "key", "r2": "supporting"}
-      and S.fingerprint(held) == S.fingerprint(json.loads(json.dumps(held))) != S.fingerprint(dict(held, off=[])) and re.fullmatch(r"[0-9a-f]{12}", S.fingerprint(held)), S.kept(held, MAT))
+      and S.fingerprint(held) == S.fingerprint(json.loads(json.dumps(held))) != S.fingerprint(dict(held, off=[])) and re.fullmatch(r"[0-9a-f]{12}", S.fingerprint(held))
+      and S.fingerprint(dict(held, numbers=[])) == S.fingerprint(dict(held, numbers=["r1:3"])) == S.fingerprint(held)
+      and len({S.fingerprint(p) for p in (held, dict(held, plots={}), dict(held, plots={"r1:1": "supporting"}), dict(held, chains={"r1": "supporting", "r2": "supporting"}), dict(held, off=[]))}) == 5,
+      S.kept(held, MAT))
 
 
 # ------------------------------------------------------------------------------- the marks suggested
@@ -228,27 +236,32 @@ OUTLINED = {"title": "Regime B ahead of A; C level with A", "sections": [
 m4 = Model("```json\n" + json.dumps(OUTLINED) + "\n```")
 planned = S.plan(m4, MAT, PICKS, "Does regime B raise yield?")
 system4, user4, kw4 = m4.seen[0]
-check("plan: one call that reads the chains that go in, each with its mark, and of each only the numbers and plots chosen - a plot with its mark -, how it ended left out",
+check("plan: one call that reads the chains that go in, each with its mark, and of each only the numbers and plots chosen - a number as its line, with no id, as the call names none "
+      "(0394); a plot by its id, with its mark -, how it ended left out",
       len(m4.seen) == 1 and system4 == S.PROMPTS["outline"] and kw4.get("effort") == S.EFFORT and "=== chain 1 (key) ===" in user4 and "=== chain 2 (supporting) ===" in user4
       and "chain 3" not in user4 and "chain 5" not in user4 and "ENDED:" not in user4 and "- 1.2: Plots compared" not in user4
-      and "NUMBERS:\n- 1.4: B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha\n- 1.5: B - A on clay" in user4
+      and "NUMBERS:\n- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha\n- B - A on clay" in user4 and "Plots compared" not in user4 and not re.search(r"(?m)^- \d+\.\d+: [BC] - A", user4)
       and "PLOTS:\n- 1.1: Yield by regime and soil type [key]\n- 1.2: The gap resampled 2,000 times [supporting]" in user4 and "- 2.1: (no caption) [supporting]" in user4, user4[-900:])
 KEYED = dict(PICKS, plots=dict(PICKS["plots"], **{"r2:1": "key"}))
-check("... the outline held to the marks: a chain, number or plot that does not go in is dropped, and so is a supporting plot - the appendix's (0374) -; a number or a key plot stands "
-      "in the first section that names it; a section without a chain that goes in is dropped; a heading that is empty is Untitled; a number and a plot that have the same id are each "
-      "kept where they are named",
+check("... the outline held to the marks: a chain or plot that does not go in is dropped, and so is a supporting plot - the appendix's (0374) -; a key plot stands in the first section "
+      "that names it; a section without a chain that goes in is dropped; a heading that is empty is Untitled. It holds no numbers (0394): those a reply names are let go - a section's "
+      "are its chains' -; and the appendix is none of a model's plan: one its reply gives is not taken",
       planned["outline"] == {"title": "Regime B ahead of A; C level with A", "sections": [
-          {"heading": "B is ahead of A on the same soil", "purpose": "The main comparison.", "chains": ["r1"], "numbers": ["r1:4", "r2:1"], "plots": ["r1:1"]},
-          {"heading": "Where it is widest", "purpose": "By soil.", "chains": ["r1"], "numbers": ["r1:5"], "plots": []},
-          {"heading": "Untitled", "purpose": "", "chains": ["r2"], "numbers": [], "plots": []}]}
-      and S.plan(Model(json.dumps(OUTLINED)), MAT, KEYED, "q")["outline"]["sections"][1]["plots"] == ["r2:1"], planned)
+          {"heading": "B is ahead of A on the same soil", "purpose": "The main comparison.", "chains": ["r1"], "plots": ["r1:1"]},
+          {"heading": "Where it is widest", "purpose": "By soil.", "chains": ["r1"], "plots": []},
+          {"heading": "Untitled", "purpose": "", "chains": ["r2"], "plots": []}], "appendix": []}
+      and S.plan(Model(json.dumps(OUTLINED)), MAT, KEYED, "q")["outline"]["sections"][1]["plots"] == ["r2:1"]
+      and S.plan(Model(json.dumps(dict(OUTLINED, appendix=["1.2", "2.1"]))), MAT, PICKS, "q")["outline"] == planned["outline"], planned)
 check("... the page's outline, changed by the person, is held the same way, by ids - a supporting plot in no section -; a section of a chain taken out of the marks since goes, and "
-      "the outline has eight sections at most",
+      "the outline has eight sections at most. The numbers an outline made before 0394 names are let go. The appendix's plots keep the order the person gave them (0394): of the plots "
+      "kept, those that stand in no section, each once - one that stands in a section, one left out and what is no plot are not among them",
       S.held({"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2", "r3"], "numbers": ["r2:1", "r1:2"], "plots": ["r2:1", "r1:1"]},
-                                         {"heading": "g", "purpose": "", "chains": ["r5"], "numbers": [], "plots": []}]}, MAT, PICKS)
-      == {"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2"], "numbers": ["r2:1"], "plots": ["r1:1"]}]}
+                                         {"heading": "g", "purpose": "", "chains": ["r5"], "numbers": [], "plots": []}], "appendix": ["r2:1", "r1:1", "zz:9", "r2:1", "r1:2", 7]}, MAT, PICKS)
+      == {"title": "T", "sections": [{"heading": "h", "purpose": "p", "chains": ["r2"], "plots": ["r1:1"]}], "appendix": ["r2:1", "r1:2"]}
+      and S.held({"sections": [{"heading": "h", "chains": ["r1"]}], "appendix": ["r1:2", "r2:1"]}, MAT, dict(PICKS, plots={"r1:1": "key", "r1:2": "out", "r2:1": "supporting"}))["appendix"] == ["r2:1"]
+      and S.held({"sections": [{"heading": "h", "chains": ["r1"]}], "appendix": "r2:1"}, MAT, PICKS)["appendix"] == []
       and len(S.held({"sections": [{"heading": str(k), "chains": ["r1"]} for k in range(12)]}, MAT, PICKS)["sections"]) == S.SECTIONS
-      and S.held("x", MAT, PICKS) == {"title": "", "sections": []}, None)
+      and S.held("x", MAT, PICKS) == {"title": "", "sections": [], "appendix": []}, None)
 m5 = Model('{"title": "T", "sections": [{"heading": "h", "chains": [3]}]}', '{"sections": []}')
 check("... a reply with no section that names a chain chosen is asked for again, then ends on the reason; nothing marked key or supporting is nothing to plan, and no call is made",
       why_not(lambda: S.plan(m5, MAT, PICKS, "q")) == ("The outline could not be made: the model's reply could not be read (it has no section that names a chain chosen).", 2)
@@ -264,8 +277,8 @@ check("plan, under the person's instructions (0386): they are the last part of w
 
 # ------------------------------------------------------------------------------- the writing
 OUTLINE = {"title": "Regime B ahead of A; C level with A", "sections": [
-    {"heading": "B is ahead of A", "purpose": "The main comparison.", "chains": ["r1"], "numbers": ["r1:4"], "plots": ["r1:1", "r1:2"]},
-    {"heading": "C is level with A", "purpose": "The second regime.", "chains": ["r2", "r1"], "numbers": ["r2:1"], "plots": []}]}
+    {"heading": "B is ahead of A", "purpose": "The main comparison.", "chains": ["r1"], "numbers": ["r2:1"], "plots": ["r1:1", "r1:2"]},      # the number is of an outline made before 0394: let go
+    {"heading": "C is level with A", "purpose": "The second regime.", "chains": ["r2", "r1"], "plots": []}]}
 SEC1 = "## B is ahead of A\n\nOn the same soil B gives more: B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha [chain 1] (Figure 1). A gap of 0.61 would have been larger."
 SEC1B = "On the same soil B gives more: +0.55 t/ha, from +0.36 to +0.74 [chain 1] (Figure 1)."
 SEC2 = "C is level with A: +0.04 t/ha, with a range from -0.15 to +0.23 [chain 2]. The lead of 0.97 stands [chain 1]."
@@ -277,21 +290,29 @@ sec_users = [u for s, u, k in m6.seen if s == S.PROMPTS["section"]]
 check("write: a section at a time - each its own call on the section's instructions at a lowered effort - and then one for the opening and the limitations; the page is told after each",
       [s for s, u, k in m6.seen] == [S.PROMPTS["section"]] * 4 + [S.PROMPTS["closing"]] and all(k.get("effort") == S.EFFORT for s, u, k in m6.seen) and steps == [(1, 3), (2, 3), (3, 3)], steps)
 check("... a section reads the title and every heading, this one marked; its heading and purpose; its chains, each with its mark, what it found and its report's first part; the numbers "
-      "chosen, its own first, each with its chain; and the figures that stand after it, numbered",
+      "chosen, each with its chain - those kept of its own chains first, chain by chain (0394: until then the ones the outline had handed it), the others under a line of their own, "
+      "which a section of every chain does not have -; and the figures that stand after it, numbered",
       sec_users[0].startswith("TITLE: Regime B ahead of A; C level with A\n\nSECTIONS:\n1. B is ahead of A   <- this one\n2. C is level with A\n\nTHIS SECTION:\nB is ahead of A\nThe main comparison.\n\nCHAINS:\n\n=== chain 1 (key) ===\nQUESTION: Does regime B")
-      and "\n\nNUMBERS:\n- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\nOther numbers chosen:\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\n\nFIGURES:\n- Figure 1: Yield by regime and soil type (chain 1)" in sec_users[0]
+      and "\n\nNUMBERS:\n- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\nOther numbers chosen:\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n\nFIGURES:\n- Figure 1: Yield by regime and soil type (chain 1)" in sec_users[0]
       and "=== chain 2 (supporting) ===" in sec_users[2] and "=== chain 1 (key) ===" in sec_users[2] and sec_users[2].endswith("FIGURES:\n(none)")
+      and "\n\nNUMBERS:\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\n\nFIGURES:" in sec_users[2]
+      and "Other numbers chosen" not in sec_users[2]
       and "1. B is ahead of A\n2. C is level with A   <- this one" in sec_users[2], sec_users[0][:1500])
 check("... a number in a section's text that is none of those kept - a citation and a figure's number are no numbers - is sent back once, the numbers named; the second text is kept, and "
       "where it still has one, that number is marked for the page",
       sec_users[1].endswith("\n\n" + S.UNKEPT.format(numbers="0.61")) and doc["sections"][0]["text"] == SEC1B and doc["sections"][1]["text"] == SEC2
       and sec_users[3].endswith(S.UNKEPT.format(numbers="0.97")) and doc["flags"] == {"1": ["0.97"]}, (doc["flags"], sec_users[1][-200:]))
-check("... a key plot stands after the first section that names it, numbered in order; the other plots kept are the appendix, A1 on; the key numbers' table follows the sections, then the "
+# an outline of one section, of the second chain alone, with the appendix in an order of the person's
+doc2 = S.write(Model(SEC2, SEC2, CLOSING), MAT, PICKS, {"title": "T", "sections": [{"heading": "C is level with A", "purpose": "", "chains": ["r2"], "plots": []}], "appendix": ["r2:1", "r2:1", "r1:9"]})
+check("... a key plot stands after the first section that names it, numbered in order; the other plots kept are the appendix, A1 on - in the order the person gave them in the outline "
+      "(0394), then the rest by their chains: a key plot that stands in no section is among them -; the key numbers' table takes the numbers as the sections take their chains, then the "
       "rest kept",
       [s["figures"] for s in doc["sections"]] == [["r1:1"], []] and doc["appendix"] == ["r1:2", "r2:1"]
+      and doc2["numbers"] == ["r2:1", "r1:4", "r1:5"] and doc2["appendix"] == ["r2:1", "r1:1", "r1:2"] and [doc2["plots"][p]["label"] for p in doc2["appendix"]] == ["A1", "A2", "A3"]
+      and S.write(Model(SEC2, SEC2, CLOSING), MAT, PICKS, {"title": "T", "sections": [{"heading": "h", "purpose": "", "chains": ["r2"], "plots": []}]})["appendix"] == ["r1:1", "r1:2", "r2:1"]
       and doc["plots"] == {"r1:1": {"n": 1, "caption": "Yield by regime and soil type", "label": "1"}, "r1:2": {"n": 1, "caption": "The gap resampled 2,000 times", "label": "A1"},
                            "r2:1": {"n": 2, "caption": "", "label": "A2"}}
-      and doc["numbers"] == ["r1:4", "r2:1", "r1:5"] and doc["facts"]["r2:1"] == {"n": 2, "text": "C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha", "what": "C - A within soil", "value": "+0.04",
+      and doc["numbers"] == ["r1:4", "r1:5", "r2:1"] and doc["facts"]["r2:1"] == {"n": 2, "text": "C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha", "what": "C - A within soil", "value": "+0.04",
                                                                                    "low": "-0.15", "high": "+0.23", "interval": "95% CI", "unit": "t/ha"}, doc)
 closing_user = m6.seen[4][1]
 check("... the closing reads the title, every section's heading and text, the limits the chains' reports give, and the numbers kept; its reply is the opening and the points of its "
@@ -350,8 +371,8 @@ check("questioned (0387): what the page asks about a passage of the document, as
 RECORD = {"picks": PICKS, "document": doc}
 DOC_READ = ("# Regime B ahead of A; C level with A\n\nB is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2].\n\n## 1. B is ahead of A\n" + SEC1B + "\n\n## 2. C is level with A\n" + SEC2
             + "\n\n## Limitations and open questions\n- Six seasons on one site [chain 1].\n- The replay of chain 2 gave other numbers.\n- Not every soil was sampled alike.")
-NUMS_READ = ("- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n"
-             "- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)")
+NUMS_READ = ("- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\n"
+             "- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)")
 CHAINS_READ = ("=== chain 1 (key) ===\nQUESTION: Does regime B raise yield over regime A once soil type is taken into account?\nFOUND: Regime B gives more grain than A on the same soil\n"
                "IN SHORT: On the same soil, regime B gives 0.55 t/ha more grain than regime A, with a range from 0.36 to 0.74.\nLIMITS: Six seasons on one site. Repeat on a second site.\n\n"
                "=== chain 2 (supporting) ===\nQUESTION: And how does regime C compare with A on the same footing?\nFOUND: Regime C is level with regime A\n"

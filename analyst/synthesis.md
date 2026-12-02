@@ -38,25 +38,25 @@ its title and its sections. You do not analyse, compute or write the sections.
 2. Two to six sections, each one finding or one theme, in the order a reader needs them. A heading states the
    section's finding in at most ten words; a purpose says in one sentence what the section covers.
 3. Every key chain stands in at least one section; a supporting chain in the section it supports.
-4. Each number in the one section that discusses it, and each key plot in the one section it shows. Supporting
-   plots go to the appendix: name none of them in a section.
+4. Each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section.
+   A section is given the numbers of its chains: name no number.
 5. Plan no opening, no table of numbers, no limitations and no appendix: every synthesis has them.
 6. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on its plan: what it
    leads with, what gets a section of its own, what is kept short, how its title and headings are put. There they
-   come before rules 1 and 2. They add no chain, number or plot and leave none out: rules 3 to 5 stand.
+   come before rules 1 and 2. They add no chain or plot and leave none out: rules 3 to 5 stand.
 
 ## What you receive
 
 - QUESTION: what the person asked first.
-- CHAINS: the chains chosen, each key or supporting: its question, what it found, its report's first part, and its
-  numbers and plots chosen, each by its id.
+- CHAINS: the chains chosen, each key or supporting: its question, what it found, its report's first part, its
+  numbers chosen, and its plots chosen, each plot by its id.
 - INSTRUCTIONS: what the person asked of the document, where they asked anything.
 
 ## Your reply
 
 One JSON object and nothing else:
 
-{"title": "...", "sections": [{"heading": "...", "purpose": "...", "chains": [4, 11], "numbers": ["4.2"], "plots": ["4.1"]}]}
+{"title": "...", "sections": [{"heading": "...", "purpose": "...", "chains": [4, 11], "plots": ["4.1"]}]}
 
 === section ===
 You write one section of a synthesis: one document of what a data exploration found, written from the reports of
@@ -82,7 +82,7 @@ the chains that explored it. You write from what the chains found. You do not an
 - TITLE and SECTIONS: the document's title and its sections in order, this one marked.
 - THIS SECTION: its heading and its purpose.
 - CHAINS: the section's chains, each key or supporting: its question, what it found and its report's first part.
-- NUMBERS: the numbers chosen for the document, this section's first.
+- NUMBERS: the numbers chosen for the document, those of this section's chains first.
 - FIGURES: the figures that stand after this section.
 - INSTRUCTIONS: what the person asked of the document, where they asked anything.
 

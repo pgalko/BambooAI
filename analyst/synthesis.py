@@ -7,8 +7,9 @@ The synthesis is made in three steps, and nothing in it is computed or drawn aga
   Pick     every chain of the thread is Key, Supporting or Left out; of a chain, each of its numbers - the RESULT
            records its cells kept - is in or out, and each plot Key, Supporting or Left out. One model call suggests
            every mark and says why (suggest()); the person changes any.
-  Outline  one call proposes the document's title and sections, and what each section uses (plan()); the person
-           renames, reorders, moves and removes before anything is written.
+  Outline  one call proposes the document's title and sections, and the chains and plots each section uses
+           (plan()); the person renames, reorders, moves and removes before anything is written. An outline holds
+           no numbers (0394): a section's are those kept of its chains.
   Write    each section is written from its own material, then the opening and the limitations from the sections
            (write()). Every number in the text is one of the numbers kept: a text with another is written once more,
            told which; a number that stays is marked on the page (the document's `flags`).
@@ -232,8 +233,10 @@ def kept(picks: dict, chains: List[dict]) -> Dict[str, str]:
 
 
 def fingerprint(picks: dict) -> str:
-    """The marks in a few characters: an outline is made again only where they changed since it was made."""
-    return hashlib.sha1(json.dumps(picks, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    """The marks an outline is made from, in a few characters: the chains and the plots. An outline is made again
+    only where they changed since it was made. The numbers are none of its matter (0394): one ticked or unticked
+    leaves it as it stands."""
+    return hashlib.sha1(json.dumps({k: picks[k] for k in ("chains", "plots", "off")}, sort_keys=True).encode("utf-8")).hexdigest()[:12]
 
 
 # ------------------------------------------------------------------ what the model reads
@@ -250,12 +253,13 @@ def _head(c: dict, role: str = "") -> List[str]:
             f"IN SHORT: {c['short'] or '(no report)'}"]
 
 
-def _block(c: dict, role: str = "", nums: Optional[list] = None, plots: Optional[list] = None, ended: bool = True) -> str:
-    """A chain as the marks and the outline are made from: _head, how it ended, and its numbers and plots by id."""
+def _block(c: dict, role: str = "", nums: Optional[list] = None, plots: Optional[list] = None, ended: bool = True, number_ids: bool = True) -> str:
+    """A chain as the marks and the outline are made from: _head, how it ended, and its numbers and plots by id - the
+    numbers without one (`number_ids`) for the call that names none: the outline's (0394)."""
     nums = c["numbers"] if nums is None else nums
     plots = c["plots"] if plots is None else plots
     lines = _head(c, role) + ([f"ENDED: {_ended(c)}"] if ended else [])
-    lines += ["NUMBERS:"] + ([f"- {x['at']}: {x['text']}" for x in nums] or ["(none)"])
+    lines += ["NUMBERS:"] + ([f"- {x['at']}: {x['text']}" if number_ids else f"- {x['text']}" for x in nums] or ["(none)"])
     lines += ["PLOTS:"] + ([f"- {x['at']}: {x['caption'] or '(no caption)'}" for x in plots] or ["(none)"])
     return "\n".join(lines)
 
@@ -308,36 +312,35 @@ def suggest(llm: Callable, chains: List[dict], question: str) -> dict:
 
 
 def _outline(obj: dict, chains: List[dict], picks: dict, by_model: bool) -> dict:
-    """An outline held to the marks: its title and sections, each with a heading, a purpose, and the chains, numbers
-    and key plots it uses - only what goes in; a number and a plot in one section at most, and a supporting plot in none:
-    it is the appendix's -, a section without a chain dropped, SECTIONS at most. `by_model`: the items are named as the
-    model reads them (4, '4.2'), else by their ids."""
+    """An outline held to the marks: its title and sections, each with a heading, a purpose, and the chains and key
+    plots it uses - only what goes in; a plot in one section at most, and a supporting plot in none: it is the
+    appendix's -, a section without a chain dropped, SECTIONS at most; and `appendix`, the plots kept that stand in
+    no section in the order the person gave them - a model plans no appendix. It holds no numbers (0394): a
+    section's are those kept of its chains (write()), so one that an outline made before names is let go. `by_model`:
+    the items are named as the model reads them (4, '4.2'), else by their ids."""
     use = kept(picks, chains)
     if by_model:
         chain_of = {c["n"]: c["id"] for c in chains}
-        num_of = {x["at"]: x["id"] for c in chains for x in c["numbers"]}
         plot_of = {x["at"]: x["id"] for c in chains for x in c["plots"]}
-        chain_ref, num_ref, plot_ref = (lambda v: chain_of.get(_int(v))), (lambda v: num_of.get(str(v))), (lambda v: plot_of.get(str(v)))
+        chain_ref, plot_ref = (lambda v: chain_of.get(_int(v))), (lambda v: plot_of.get(str(v)))
     else:
-        chain_ref = num_ref = plot_ref = (lambda v: str(v))
-    owner = {x["id"]: c["id"] for c in chains for x in c["numbers"] + c["plots"]}
-    nums_in = {i for i in picks["numbers"] if owner.get(i) in use}
-    plots_in = {i for i, m in picks["plots"].items() if m == "key" and owner.get(i) in use}
-    seen, sections = {"numbers": set(), "plots": set()}, []
-    for s in obj.get("sections") if isinstance(obj.get("sections"), list) else []:
+        chain_ref = plot_ref = (lambda v: str(v))
+    owner = {x["id"]: c["id"] for c in chains for x in c["plots"]}
+    marks = {i: m for i, m in picks["plots"].items() if m in ("key", "supporting") and owner.get(i) in use}
+    items = lambda src, key: src.get(key) if isinstance(src.get(key), list) else []          # noqa: E731
+    seen, sections = set(), []
+    for s in items(obj, "sections"):
         if not isinstance(s, dict):
             continue
-        items = lambda key: s.get(key) if isinstance(s.get(key), list) else []              # noqa: E731
-        runs = list(dict.fromkeys(r for r in map(chain_ref, items("chains")) if r in use))
-        nums = [i for i in dict.fromkeys(map(num_ref, items("numbers"))) if i in nums_in and i not in seen["numbers"]]
-        plots = [i for i in dict.fromkeys(map(plot_ref, items("plots"))) if i in plots_in and i not in seen["plots"]]
+        runs = list(dict.fromkeys(r for r in map(chain_ref, items(s, "chains")) if r in use))
+        plots = [i for i in dict.fromkeys(map(plot_ref, items(s, "plots"))) if marks.get(i) == "key" and i not in seen]
         if not runs:
             continue
-        seen["numbers"] |= set(nums)
-        seen["plots"] |= set(plots)
+        seen |= set(plots)
         sections.append({"heading": _said(s.get("heading"), HEADING_CHARS) or "Untitled", "purpose": _said(s.get("purpose"), PURPOSE_CHARS),
-                         "chains": runs, "numbers": nums, "plots": plots})
-    return {"title": _said(obj.get("title"), TITLE_CHARS), "sections": sections[:SECTIONS]}
+                         "chains": runs, "plots": plots})
+    appendix = [] if by_model else [i for i in dict.fromkeys(map(plot_ref, items(obj, "appendix"))) if i in marks and i not in seen]
+    return {"title": _said(obj.get("title"), TITLE_CHARS), "sections": sections[:SECTIONS], "appendix": appendix}
 
 
 def held(outline, chains: List[dict], picks: dict) -> dict:
@@ -346,15 +349,15 @@ def held(outline, chains: List[dict], picks: dict) -> dict:
 
 
 def plan(llm: Callable, chains: List[dict], picks: dict, question: str, instructions: str = "") -> dict:
-    """The document's title and sections, and what each uses - one call (outline in synthesis.md), told the person's
-    instructions for the document where they gave any. Returns {"outline", "cost"}; raises architect.Failed with the
-    reason."""
+    """The document's title and sections, and the chains and plots each uses - one call (outline in synthesis.md),
+    told the person's instructions for the document where they gave any. It reads a chain's numbers and names none
+    (0394). Returns {"outline", "cost"}; raises architect.Failed with the reason."""
     use = kept(picks, chains)
     if not use:
         raise architect.Failed(NOTHING_KEPT)
     plots_in = {i for i, m in picks["plots"].items() if m in ("key", "supporting")}
     blocks = [_block(c, role=use[c["id"]], nums=[x for x in c["numbers"] if x["id"] in picks["numbers"]],
-                     plots=[dict(x, caption=f"{x['caption'] or '(no caption)'} [{picks['plots'][x['id']]}]") for x in c["plots"] if x["id"] in plots_in], ended=False)
+                     plots=[dict(x, caption=f"{x['caption'] or '(no caption)'} [{picks['plots'][x['id']]}]") for x in c["plots"] if x["id"] in plots_in], ended=False, number_ids=False)
               for c in chains if c["id"] in use]
     user = f"QUESTION:\n{question}\n\nCHAINS:\n\n" + "\n\n".join(blocks) + _instructions(instructions)
 
@@ -443,8 +446,10 @@ def flagged(doc: dict) -> dict:
 def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progress: Optional[Callable] = None, instructions: str = "") -> dict:
     """The document, written from the marks and the outline as the person left them: a section at a time, then the
     opening and the limitations (section and closing in synthesis.md). A key plot stands after the section that names
-    it, numbered in order; the other plots kept are the appendix. The numbers kept make the document's table, in the
-    order the sections take them. Every call is told the person's instructions for the document, where they gave any:
+    it, numbered in order; the other plots kept are the appendix - in the order the person gave them in the outline,
+    then the rest by their chains. A section's numbers are those kept of its chains (0394: until then the outline
+    handed each number to a section); the numbers kept make the document's table, in the order the sections take
+    their chains. Every call is told the person's instructions for the document, where they gave any:
     they shape the text, and the numbers written are held to the numbers kept all the same. `progress(done, of)` is
     told after each call. Returns the document - everything the page draws it from, without the plots themselves;
     raises architect.Failed with the reason."""
@@ -461,10 +466,12 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
         here = [p for p in s["plots"] if p in plots and picks["plots"][p] == "key" and p not in placed]
         placed |= set(here)
         figures.append(here)
-    appendix = [p for p in plots if p not in placed]
+    appendix = [p for p in dict.fromkeys(outline.get("appendix") or []) if p in plots and p not in placed]
+    appendix += [p for p in plots if p not in placed and p not in appendix]
     label = {p: str(k) for k, p in enumerate((p for here in figures for p in here), 1)}
     label.update({p: f"A{k}" for k, p in enumerate(appendix, 1)})
-    order = list(dict.fromkeys([i for s in outline["sections"] for i in s["numbers"] if i in nums] + list(nums)))
+    its = lambda s: [i for r in s["chains"] for i, (c, _) in nums.items() if c["id"] == r]          # noqa: E731  (a section's numbers: those kept of its chains, chain by chain)
+    order = list(dict.fromkeys([i for s in outline["sections"] for i in its(s)] + list(nums)))
     number_line = lambda i: f"- {nums[i][1]['text']} (chain {nums[i][0]['n']})"            # noqa: E731
     keeps = {"numbers": order,
              "facts": {i: {"n": c["n"], **{k: x[k] for k in ("text", "what", "value", "low", "high", "interval", "unit")}} for i, (c, x) in nums.items()},
@@ -472,7 +479,7 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
     allowed = _allowed(keeps)
     steps, cost, sections = len(outline["sections"]) + 1, 0.0, []
     for k, s in enumerate(outline["sections"]):
-        mine = [i for i in s["numbers"] if i in nums]
+        mine = its(s)
         heads = "\n".join(f"{j}. {x['heading']}" + ("   <- this one" if j == k + 1 else "") for j, x in enumerate(outline["sections"], 1))
         user = (f"TITLE: {outline['title']}\n\nSECTIONS:\n{heads}\n\nTHIS SECTION:\n{s['heading']}\n{s['purpose']}\n\nCHAINS:\n\n"
                 + "\n\n".join("\n".join(_head(by_id[r], use[r])) for r in s["chains"])

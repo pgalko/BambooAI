@@ -1398,16 +1398,24 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-sec .items, #synthesisModal .sy-tray .items { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 24px; margin-top: 9px; }
 #synthesisModal .sy-sec.fixed { padding: 8px 12px 8px 34px; border-style: dashed; background: none; }
 #synthesisModal .sy-sec.fixed .h { font-weight: 500; color: var(--text-secondary); }
-#synthesisModal .sy-ch, #synthesisModal .sy-n, #synthesisModal .sy-pt { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px solid var(--border-color); border-radius: 11px; font-size: var(--fs-small); color: var(--text-secondary); cursor: grab; }
-#synthesisModal .sy-ch { font-family: var(--font-mono); }
+#synthesisModal .sy-ch { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px solid var(--border-color); border-radius: 11px; font-family: var(--font-mono); font-size: var(--fs-small); color: var(--text-secondary); cursor: grab; }
 #synthesisModal .sy-ch.key { border-color: var(--chip-kernel-border); color: var(--c-kernel); }
 #synthesisModal .sy-ch.sup { border-style: dashed; color: var(--text-tertiary); }
-#synthesisModal .sy-n { border-color: var(--chip-model-border); }
-#synthesisModal .sy-n b { font-family: var(--font-mono); font-weight: 600; color: var(--text-primary); }
-#synthesisModal .sy-pt { max-width: 480px; height: auto; gap: 10px; padding: 4px 10px 4px 4px; border-radius: var(--r-2); background: var(--bg-primary); }
-#synthesisModal .pt-th { display: block; flex-shrink: 0; width: 160px; height: 72px; border-radius: 4px; overflow: hidden; cursor: zoom-in; }
-#synthesisModal .sy-pt .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
-#synthesisModal .sy-ch i, #synthesisModal .sy-n i, #synthesisModal .sy-pt i { font-family: var(--font-ui); font-style: normal; color: var(--text-quaternary); cursor: pointer; }
+#synthesisModal .sy-ch i, #synthesisModal .sy-pt i { font-family: var(--font-ui); font-style: normal; color: var(--text-quaternary); cursor: pointer; }
+/* a plot of the outline is a row (0394): its grip, its picture, what the document will call it over its caption, its ×; the rows of a card stand one under the other, in the document's order */
+#synthesisModal .sy-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; }
+#synthesisModal .sy-pt { position: relative; display: flex; align-items: center; gap: 10px; padding: 5px 10px 5px 6px; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-primary); font-size: var(--fs-meta); color: var(--text-secondary); cursor: grab; }
+#synthesisModal .sy-pt .grip { flex-shrink: 0; width: 12px; padding: 0; text-align: center; }
+#synthesisModal .pt-th { display: block; flex-shrink: 0; width: 142px; height: 58px; border-radius: 4px; overflow: hidden; cursor: zoom-in; }
+#synthesisModal .sy-pt .t { flex: 1; min-width: 0; line-height: 1.45; }
+#synthesisModal .sy-pt .t b { display: block; font-size: var(--fs-small); font-weight: 500; color: var(--text-quaternary); }
+#synthesisModal .sy-pt .t .c { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#synthesisModal .sy-pt i { align-self: flex-start; padding: 2px 0 0 6px; }
+/* ... while one is dragged: the row it was taken from dimmed, and a line on the side of the row under the pointer where it will stand */
+#synthesisModal .sy-pt.lifted { opacity: .35; }
+#synthesisModal .sy-pt.before::before, #synthesisModal .sy-pt.after::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--accent-color); }
+#synthesisModal .sy-pt.before::before { top: -5px; }
+#synthesisModal .sy-pt.after::after { bottom: -5px; }
 #synthesisModal .sy-hint { font-size: var(--fs-small); color: var(--text-quaternary); }
 #synthesisModal .sy-add { align-self: flex-start; }
 #synthesisModal .sy-tray { padding: 8px 12px; border: 1px dashed var(--border-color); border-radius: var(--r-3); }

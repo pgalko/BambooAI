@@ -207,9 +207,19 @@ def walk_simplify(page, wa, edition, user):
           again == [200, True, "Rewriter"] and len(usage_rows(wa, edition, user)) == len(rows0) + 1, again)
 
 
+def drag_row(page, plot, onto, lower):
+    """A plot's row of the outline dragged with the mouse, by its grip, onto another row: over its upper half, or - `lower` - its lower (0394). Both rows are brought
+    into sight first: a list that is scrolled under a pressed mouse gives the browser another row to drag."""
+    row = lambda p: f"#synthesisModal .sy-outline .sy-pt[data-id='{p}']"      # noqa: E731
+    page.evaluate("(rows) => rows.forEach(r => document.querySelector(r).scrollIntoView({ block: 'nearest' }))", [row(onto), row(plot)])
+    box = page.locator(row(onto)).bounding_box()
+    page.drag_and_drop(row(plot) + " .grip", row(onto), target_position={"x": box["width"] / 2, "y": box["height"] - 6 if lower else 6})
+
+
 def synthesis_on_screen(page):
     """The synthesis dialog as the person sees it (0373): the step on screen and what the head says; in Pick the lines and the chains - each its number, its question, its mark and why -, the
-    tallies; in the outline the title and the sections - each its name and what it uses -, its parts in order - a section, or the heading of a part every synthesis has (0393) -, the
+    tallies; in the outline the title and the sections - each its name and the chains it uses -, its parts in order - a section, or the heading of a part every synthesis has (0393) -, the
+    kinds of thing that can be dragged there and its plots - a row each: where it stands, which plot, and what the document will call it (0394) -, the
     plots its appendix holds, the side, and the box for the person's instructions - what it holds, and whether it is held (0386) -; the document's title, what it says of itself, its
     headings, its contents (0393), the chains it cites, its figures - each its caption and whether its picture has loaded (0374) -, the rows of its numbers' table; what is being done,
     or what went wrong. None while it is shut."""
@@ -222,6 +232,8 @@ def synthesis_on_screen(page):
                  sections: all('.sy-sec:not(.fixed)').map(s => [t(s.querySelector('[data-edit="heading"]')), [...s.querySelectorAll('.items > [data-drag]')].map(i => i.dataset.drag)]),
                  appendix: all('.sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.dataset.id),
                  parts: all('.sy-outline .sy-sec').map(s => (s.classList.contains('fixed') ? t(s.querySelector('.h')) : 'a section')),
+                 kinds: [...new Set(all('.sy-outline [data-drag]').map(i => i.dataset.drag))].sort(),
+                 plots: all('.sy-outline .sy-pt').map(r => [r.closest('[data-drop]').dataset.drop, r.dataset.id, t(r.querySelector('.t b'))]),
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
                                                      toc: all('.sy-toc a').map(t), above: (n => (n ? n.getBoundingClientRect().top : null))(m.querySelector('.sy-doc .sy-numbers')),
                                                      under: (n => (n ? n.getBoundingClientRect().bottom : null))(m.querySelector('.sy-doc #sy-limits + ul')),
@@ -301,14 +313,27 @@ def walk_synthesis(page, mod, wa, edition, user):
     page.keyboard.type("What the trial found")
     page.keyboard.press("Enter")
     renamed = page.evaluate("() => SynthesisUI.state.outline.sections[0].heading")
+    # a card holds its chains and its plots, and no number (0394); a row is dragged with the mouse to where it is to stand
+    cards = synthesis_on_screen(page)
+    was = cards["appendix"]
+    drag_row(page, was[0], was[-1], lower=True)
+    page.wait_for_function("() => (SynthesisUI.state.outline.appendix || []).length > 0", timeout=15000)      # the row was let go: the appendix has an order of the person's
+    moved = synthesis_on_screen(page)
+    check("... a section's card holds its chains and its plots, and no number (0394): what can be dragged in the outline is a section, a chain or a plot. The plots are rows, each named as "
+          "the document will name it - the section's key plot Figure 1, the appendix's A1 on. A row dragged with the mouse onto the lower half of the appendix's last row stands after "
+          "it, and the rows are named again in the order they now stand",
+          cards["kinds"] == ["ch", "pt", "sec"] and len(was) >= 2 and cards["plots"][0][0] == "0" and cards["plots"][0][2] == "Figure 1"
+          and cards["plots"][1:] == [["app", p, f"A{k + 1}"] for k, p in enumerate(was)]
+          and moved["appendix"] == was[1:] + was[:1] and moved["plots"][1:] == [["app", p, f"A{k + 1}"] for k, p in enumerate(was[1:] + was[:1])]
+          and page.evaluate("() => SynthesisUI.state.outline.appendix") == was[1:] + was[:1], (cards["kinds"], cards["plots"], moved["plots"]))
     left = outline["appendix"][-1:]
     for p in left:                                         # a plot of the appendix left out by its ×: the synthesis goes on without it (0374)
         page.click(f"#synthesisModal [data-drop='app'] [data-act='drop-item'][data-id='{p}']")
     after = synthesis_on_screen(page)["appendix"]
     left_mark = page.evaluate("(p) => p ? SynthesisUI.state.picks.plots[p] : null", left[0] if left else None)
     check("... the outline's appendix lists the plots kept that stand in no section - the supporting ones; × on one leaves it out of the synthesis: it is gone from the appendix and marked "
-          "Leave out (0374)",
-          len(outline["appendix"]) >= 2 and after == outline["appendix"][:-1] and left_mark == "out", (outline["appendix"], after, left_mark))
+          "Leave out (0374); the others keep the order they were given",
+          len(outline["appendix"]) >= 2 and was == outline["appendix"] and after == [p for p in moved["appendix"] if p not in left] and left_mark == "out", (outline["appendix"], after, left_mark))
     check("Next: the outline the call proposed - its title, one section for the key chain with the supporting chains in it, its chips -; a section renamed in place, and kept; the side says "
           "what the writing takes" + (" - one query, on the hosted edition" if edition == "hosted" else " - and, on the self-hosted edition, no word of a query"),
           outline["title"] == mod.SYNTHESIS_TITLE and len(outline["sections"]) == 1 and outline["sections"][0][0] == "What chain 1 found"
@@ -332,14 +357,16 @@ def walk_synthesis(page, mod, wa, edition, user):
     shown = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".figures.json")))
     new = usage_rows(wa, edition, user)[rows0:]
     check("Write: the document - its title, what it is made of, the opening citing its chains, the section as renamed with its figure drawn, the limitations, and the appendix: the key "
-          "numbers' table - under the limitations on the page, where until 0393 it stood under the opening - and the supporting plot that went there; the contents name the parts as they "
-          "stand -, kept with the thread, and the plots it shows with it. The writing saves nothing (0382): no chain of the thread is in Saved workflows "
+          "numbers' table - under the limitations on the page, where until 0393 it stood under the opening - and the supporting plots that went there, in the order the outline gave "
+          "them (0394), which holds no numbers; the contents name the parts as they stand -, kept with the thread, and the plots it shows with it. The writing saves nothing (0382): "
+          "no chain of the thread is in Saved workflows "
           "and the page marks none; the document's bar offers Save after Change and PDF, the map's box carries its bookmark empty, and the top bar's pill reads Save",
           doc["h1"] == mod.SYNTHESIS_TITLE and doc["by"].startswith(f"Synthesis of {4 - marks.count('out')} of the thread's 4 chains: 1 key, {marks.count('supporting')} supporting")
           and doc["h2"] == ["1. What the trial found", "Limitations and open questions", "Appendix: key numbers", "Appendix: supporting plots"] and doc["toc"] == ["Opening"] + doc["h2"]
           and doc["under"] is not None and doc["above"] is not None and doc["under"] <= doc["above"] and "1" in doc["cites"] and doc["numbers"] >= 1
           and doc["figures"] and all(f[1] for f in doc["figures"]) and doc["figures"][0][0].startswith("Figure 1.") and doc["ways"] == ["Change", "PDF", "Save"]
           and kept["document"]["title"] == mod.SYNTHESIS_TITLE and kept["document"]["sections"][0]["heading"] == "What the trial found" and set(shown) == set(kept["document"]["plots"])
+          and kept["document"]["appendix"] == after and kept["outline"]["appendix"] == after and all("numbers" not in s for s in kept["outline"]["sections"])
           and not set(left) & set(kept["document"]["plots"])
           and not stored and unsaved["marks"] == [None] * 4 and unsaved["box"] is False and unsaved["pill"] == ["Save", False, "Save this chain"]
           and len(unsaved["tall"]) == 3 and len(set(unsaved["tall"])) == 1, (doc, sorted(shown), stored, unsaved))

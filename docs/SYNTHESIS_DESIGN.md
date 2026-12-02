@@ -23,7 +23,7 @@ instructions), `analyst/explain.py` (what a question takes of the page, its conv
 | Step | The person | The model |
 |---|---|---|
 | **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers and marks its plots; takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
-| **Outline** | renames, reorders, adds and removes sections; drags chains, numbers and plots between them - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out, × under Not in a section a chain or a number; may say, in the box over Write, what the document is to lead with, stress or play down | one call proposes the title and the sections, and what each uses: key plots only |
+| **Outline** | renames, reorders, adds and removes sections; drags chains and plots between them, and a plot to its place among the others - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out, × under Not in a section a chain; may say, in the box over Write, what the document is to lead with, stress or play down | one call proposes the title and the sections, and the chains and plots each uses: key plots only, and no numbers |
 | **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations, each under the person's instructions |
 
 Then the document is shown, and **Save** - in its bar, after Change and PDF - saves the thread with it
@@ -33,9 +33,20 @@ Pick shows the thread as lines. A line follows each chain's first follow-up; any
 its own, named for the chain it goes on from ("From chain 4"). The lines stand in the order their first chains were
 asked. A chain is listed by its number on the Workflow map, as the map's box says it ("chain 4").
 
-The outline is kept while the marks stay as they were: back to Pick and on again, the person's changes are still
-there. Marks changed since the outline was made bring a new one - but not those the outline changes itself (0374): a
-plot moved into a section or out of the sections, an item left out.
+The outline is kept while the marks it is made from stay as they were - the chains, the lines taken out, the
+plots: back to Pick and on again, the person's changes are still there. One of those changed since the outline was
+made brings a new one - but not those the outline changes itself (0374): a plot moved into a section or out of the
+sections, an item left out. A number is none of an outline's matter (0394): one ticked or unticked at Pick leaves
+the outline as the person left it, where until then it brought a new one.
+
+**An outline holds no numbers** (0394). The product owner: a section's card listed every number of the section as a
+chip; it looked messy, and few would go through them one by one. He thought of dropping them and leaving the plots,
+stacked, so that their order can be changed. Of three mockups - A, the plots alone, as rows; B, the numbers behind
+one line of the card; C, the plots as pictures side by side - he chose A. The numbers are chosen at Pick, chain by
+chain, as before, and every number kept is in the table. What sorting them by section did is done without it: a
+section's numbers are those kept of its chains (`write()`). Its writer is given those first, and the table lists the
+numbers as the sections take their chains. The call that plans the outline had to hand every number kept to a
+section, by id - the longest part of its reply, for a small model the likeliest to go wrong; it names none now.
 
 Every synthesis has an opening, the sections, the limitations and open questions, and an appendix: the table of the
 key numbers, then the plots kept that stand in no section. The outline shows these as fixed parts, in the document's
@@ -69,12 +80,14 @@ Five, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, 
 - **suggest** reads the first question and every chain - its numbers and plots by id, how it ended - and replies with
   a JSON object: every chain's mark and why (a line at most), the numbers kept, the plots' marks. A chain it does not
   mark is left out.
-- **outline** reads the chains that go in, each with its mark, and only the numbers and plots chosen. It replies with
-  the title and two to six sections. The reply is held to the marks: a section without a chain that goes in is
-  dropped, a number or a key plot stands in the first section that names it - a supporting plot in none -, eight
-  sections at most.
-- **section** reads the title and every heading (this one marked), its chains, the numbers chosen (its own first) and
-  the figures that will stand after it, numbered. It writes two or three paragraphs and cites chains as `[chain 4]`.
+- **outline** reads the chains that go in, each with its mark, and only the numbers and plots chosen - a number as
+  its line, with no id: the call names none (0394). It replies with the title and two to six sections, each with its
+  chains and its key plots. The reply is held to the marks: a section without a chain that goes in is dropped, a key
+  plot stands in the first section that names it - a supporting plot in none -, eight sections at most. A number a
+  reply names all the same, or an outline kept from before 0394, is let go.
+- **section** reads the title and every heading (this one marked), its chains, the numbers chosen - those kept of
+  its own chains first, chain by chain - and the figures that will stand after it, numbered. It writes two or three
+  paragraphs and cites chains as `[chain 4]`.
 - **closing** reads the sections, the chains' own limitations and the numbers, and writes the opening (three to five
   sentences, the answer first) and three to six points of limitations.
 - **ask** (0387) answers a question about a passage of the written document, in a few plain sentences (*Asking about
@@ -90,8 +103,9 @@ numbers. A text with another is written once more, told which; a number that sta
 document's `flags`), with a hover that says it is not among the numbers kept. It is not printed in the PDF.
 
 Key plots stand after the first section that names them, numbered 1, 2, ... in order; the other plots kept are the
-appendix, A1, A2, ... The key numbers' table lists the numbers in the order the sections take them, then the rest
-kept; it opens the appendix, and the plots follow it (0393).
+appendix, A1, A2, ... - in the order the person gave them in the outline (its `appendix`, 0394), then the rest by
+their chains. The key numbers' table lists the numbers as the sections take their chains, then the rest kept; it
+opens the appendix, and the plots follow it (0393).
 
 ## Custom instructions
 
@@ -110,7 +124,7 @@ is made; C made it the first card of the outline.)
 - **What a call is told of them** (`analyst/synthesis.md`). They are the person's wishes for the whole document, and
   the call follows those that bear on its own part: the plan; this section; the opening and the limitations. There
   they come before the call's own rules on length and style - in the outline, on the title, the sections and their
-  order. They add nothing: an outline uses the chains, numbers and plots chosen and leaves none out; a text changes
+  order. They add nothing: an outline uses the chains and plots chosen and leaves none out; a text changes
   no number and adds no fact, cites its chains, and its reply keeps its form. A number that is not among those kept
   is sent back and, where it stays, marked, as before.
 - **What they cannot reach.** The parts no call writes: the table of the key numbers, the figures, and where each
@@ -288,6 +302,16 @@ share the instance's stream.
   in the document as wide as the document, wider than its text, and the appendix one a row. A click on one opens the
   plot full size, in the page's own view of one (`showPlotFullscreen`, content-rendering.js): the figure live, to pan
   and zoom. Escape shuts that view before the dialog.
+- **The outline's cards** (0394). A section's card holds its name and purpose, its chains in a line - chips, as
+  before - and under them its plots as rows: a grip, the picture, what the document will call it (Figure 1; A1 in
+  the appendix) over its caption, its ×. The rows stand in the order the document will show them, and the figures
+  are numbered through the sections. A row dragged over another stands where it is let go: before that row where the
+  pointer is over its upper half, after it over its lower; on the list and no row, at its end. While it is dragged,
+  the row under the pointer carries a line on that side, and the row it was taken from is dimmed. Until then a plot
+  dropped into a section went to its end, and its place there could not be changed. The appendix keeps the order its
+  plots are given (the outline's `appendix`, which goes to the writing); a plot taken out of a section by its ×
+  stands at the appendix's end. Under *Not in a section* stand the chains that go in and stand in none; with none,
+  it is not there.
 - **The dialog** covers the page past the rail and the top bar, as the code trace does. In the document a chain
   cited is a chip; a click shuts the dialog and the drawer and brings that chain on screen. Change goes back to Pick.
   A bar says how many chains were added since it was written; at its end stand Change, PDF and Save (0382).
