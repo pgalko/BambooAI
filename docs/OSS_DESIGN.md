@@ -316,7 +316,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-02: after 2.9.5, not yet released (patches 0370-0396, of which 0378 takes 0376 and 0377 back
+- **Status 2026-12-03: 2.9.6 (patches 0370-0397, of which 0378 takes 0376 and 0377 back
   and 0383 and 0384 are the clean-up of 0379-0381; executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
   Dictation seat's speech model - OpenAI's GPT Transcribe on OpenRouter as shipped, and where a configuration has no
@@ -369,7 +369,8 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   way it was drawn; a reply that gives more figures than a brief holds is told so at once. No rule was added. A
   figure that stays as it is keeps its draft, and a change starts from the draft in view (0396; §2.28): a draft on
   made-up numbers is kept under its figure alone, a round starts from the cells behind the drafts of the brief the
-  change was made to, and figures a reply gives under `brief` are taken. No image change, no migration.
+  change was made to, and figures a reply gives under `brief` are taken. No image change: the hosted editions pull
+  and restart the web app; no migration.
 - **Status 2026-11-28: 2.9.5 (patches 0361-0369; executor image v79 stands).** Asking about a
   selection: text selected in the content pane gets a small bar - Ask, Copy - that takes no focus, so the selection
   stays and copies as on any page. Ask puts it on the query box as a quote, and the question typed there is answered
