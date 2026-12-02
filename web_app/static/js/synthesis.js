@@ -6,9 +6,10 @@
 // document's title and its sections, and what each uses, changed as the person likes before anything is written -
 // and, in a box over Write, the person's instructions for the document (0386): what to lead with, what to stress or
 // play down. They go with the writing, and with an outline made again, and are kept with the synthesis.
-// Write: the document, a section at a time; then it is shown. Saving is a step of its own (0382): Save, in the
-// document's bar, saves the thread whole with it, and reads Saved from then; a synthesis not saved stays with its
-// thread, and goes with it.
+// Write: the document, a section at a time; then it is shown: the opening, the sections, the limitations, and an
+// appendix - the table of the numbers kept, then the plots that stand in no section (0393: the table stood under the
+// opening until then). Saving is a step of its own (0382): Save, in the document's bar, saves the thread whole with
+// it, and reads Saved from then; a synthesis not saved stays with its thread, and goes with it.
 //
 // The document can be asked about (0387): text selected in it gets the page's bar (selection.js), and Ask opens a line
 // under the paragraph - the question is typed where its answer will stand. One call answers; the passage stays
@@ -51,10 +52,11 @@
         inIt: 'In the synthesis', tallies: ['key chains', 'supporting', 'left out', 'numbers', 'key plots', 'supporting plots'],
         next: 'Next: outline', again: 'Suggest again', pickHelp: 'Suggest marks every chain with one model call, and says why. Change any mark.',
         noFigure: 'This plot is not on the page.', plotOf: (n, k) => 'chain ' + n + ' · plot ' + k,
-        opening: ['Opening', 'The answer, in a few sentences. Written last, from the sections.'],
-        table: n => ['Key numbers', 'A table of the ' + n + ' numbers you kept, each with its chain.'],
-        limits: ['Limitations and open questions', 'From the chains\' own limitations and next steps.'],
-        appendixPart: ['Appendix', 'The plots kept that stand in no section. × leaves one out of the synthesis.'], appendixNone: 'No plot goes to the appendix.',
+        // what the outline says of the parts every synthesis has, each under the heading the document gives it (openingHead, limitsHead, keyNumbers, appendix)
+        opening: 'The answer, in a few sentences. Written last, from the sections.',
+        table: n => 'A table of the ' + WORDS.count(n, 'number') + ' you kept, each with its chain.',
+        limits: 'From the chains\' own limitations and next steps.',
+        appendixPart: 'The plots kept that stand in no section. × leaves one out of the synthesis.', appendixNone: 'No plot goes to the appendix.',
         addSection: '+ Section', newSection: 'New section', notPlaced: 'Not in a section', dropHere: 'Drag a chain here: a section without one is not written.',
         unwritten: 'Nothing is written yet', outlineHelp: 'Click a name to change it. Drag sections, or the chains, numbers and plots between them. In a section × takes an item out of it; elsewhere × leaves it out of the synthesis.',
         write: 'Write', minute: 'About a minute.', query: ' Counts as one query.', outlineAgain: 'Outline again', back: 'Back to pick',
@@ -66,8 +68,8 @@
         ask: { hint: 'Ask about the words you selected', send: 'Ask', wait: 'An answer is being written. Wait for it.' },
         edit: { cited: n => '[chain ' + n + '] stays a link to chain ' + n },
         working: { pick: 'Marking the chains…', outline: 'Making the outline…', write: (d, of) => 'Writing ' + (d < of - 1 ? 'section ' + (d + 1) + ' of ' + (of - 1) : 'the opening') + '…' },
-        keyNumbers: 'Key numbers', what: 'What', chainCol: 'Chain', numberCol: 'Number', limitsHead: 'Limitations and open questions',
-        appendix: 'Appendix: supporting plots', contents: 'Contents', openingToc: 'Opening',
+        keyNumbers: 'Appendix: key numbers', what: 'What', chainCol: 'Chain', numberCol: 'Number', limitsHead: 'Limitations and open questions',
+        appendix: 'Appendix: supporting plots', contents: 'Contents', openingHead: 'Opening',
         by: (k, s, n, when, edited) => 'Synthesis of ' + (k + s) + ' of the thread\'s ' + n + ' chains: ' + k + ' key, ' + s + ' supporting · written ' + when + (edited ? ' · edited ' + edited : ''),
         since: n => n + (n === 1 ? ' chain was' : ' chains were') + ' added since this was written.', change: 'Change', pdf: 'PDF',
         flag: 'Not among the numbers you kept.', figure: k => 'Figure ' + k + '.',
@@ -237,7 +239,7 @@
         },
         outline() {
             const o = st.outline, nKept = st.picks.numbers.filter(i => inUse({ id: i.split(':')[0] })).length;
-            // a part every synthesis has; the appendix's holds its plots, to drag into a section and out again
+            // a part every synthesis has, under the heading the document gives it; the appendix's holds its plots, to drag into a section and out again
             const fixed = (h, p, items) => '<div class="sy-sec fixed"><div class="b"><div class="h">' + esc(h) + '</div><div class="p">' + esc(p) + '</div>' +
                 (items === undefined ? '' : '<div class="items" data-drop="app">' + (items || '<span class="sy-hint">' + WORDS.appendixNone + '</span>') + '</div>') + '</div></div>';
             const cards = o.sections.map((s, k) => '<div class="sy-sec" draggable="true" data-drag="sec" data-sec="' + k + '"><span class="grip">⋮⋮</span><div class="b">' +
@@ -247,9 +249,10 @@
                 (s.chains.length ? '' : '<span class="sy-hint">' + WORDS.dropHere + '</span>') + '</div></div><span class="x" data-act="drop-sec" data-sec="' + k + '">×</span></div>').join('');
             const loose = unplaced();
             const tray = loose.length ? '<div class="sy-tray"><div class="sy-lbl">' + WORDS.notPlaced + '</div><div class="items" data-drop="-1">' + loose.map(x => build.item(x[0], x[1])).join('') + '</div></div>' : '';
-            const body = '<div class="sy-outline"><input class="ui-input sy-title" data-edit="title" value="' + esc(o.title) + '">' + fixed(...WORDS.opening) + fixed(...WORDS.table(nKept)) + cards +
-                '<button class="ui-btn ghost sm sy-add" data-act="add-sec">' + WORDS.addSection + '</button>' + tray + fixed(...WORDS.limits) +
-                fixed(...WORDS.appendixPart, appendixPlots().map(id => build.item('pt', id)).join('')) + '</div>';
+            // in the document's order (parts()): the appendix is the table of the numbers kept - where any is kept: the document has no table of none - and then the plots
+            const body = '<div class="sy-outline"><input class="ui-input sy-title" data-edit="title" value="' + esc(o.title) + '">' + fixed(WORDS.openingHead, WORDS.opening) + cards +
+                '<button class="ui-btn ghost sm sy-add" data-act="add-sec">' + WORDS.addSection + '</button>' + tray + fixed(WORDS.limitsHead, WORDS.limits) +
+                (nKept ? fixed(WORDS.keyNumbers, WORDS.table(nKept)) : '') + fixed(WORDS.appendix, WORDS.appendixPart, appendixPlots().map(id => build.item('pt', id)).join('')) + '</div>';
             const when = st.record && st.record.document ? day(st.record.document.when) : '';
             const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when, !!st.record.document.edited, (st.record.asked || []).length > 0)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
                 '<button class="ui-btn sm" data-act="keep">' + WORDS.replaceNo + '</button></span></div>' : '';
@@ -298,31 +301,41 @@
                 (inText ? WORDS.figure(p.label) : p.label + '.') + '</b> ' +
                 esc(p.caption || WORDS.noCaption(id.split(':')[1])) + ' ' + build.cite(p.n, print) + '</figcaption></figure>';
         },
-        article(doc, print) {
+        // The document's parts, in order: each with what the contents call it, where the contents find it, and its
+        // markup. The opening, the sections, the limitations - the text -, then the appendix (0393): the table of the
+        // numbers kept, and the plots that stand in no section. Until then the table stood right under the opening:
+        // where many numbers were kept, they stood between the reader and the text. A document with no number kept
+        // has no table, and one with no such plot no plots at its end
+        parts(doc, print) {
             const flags = doc.flags || {};
-            const table = doc.numbers.length ? '<h2 id="sy-numbers">' + WORDS.keyNumbers + '</h2><table class="ui-table sy-numbers"><tr><th>' + WORDS.numberCol + '</th><th>' + WORDS.what + '</th><th>' + WORDS.chainCol + '</th></tr>' +
-                doc.numbers.map(i => { const x = doc.facts[i]; return '<tr><td>' + build.value(x) + '</td><td>' + esc(x.what) + '</td><td>' + build.cite(x.n, print) + '</td></tr>'; }).join('') + '</table>' : '';
-            const sections = doc.sections.map((s, k) => build.own('<h2 id="sy-s' + k + '"', '>' + (k + 1) + '. ' + esc(s.heading) + '</h2>', print, 'heading', k) +
-                build.part(s.text, flags[String(k)], print, 'section', k) + s.figures.map(f => build.figure(f, doc, true, print)).join('')).join('');
+            const section = (s, k) => build.own('<h2 id="sy-s' + k + '"', '>' + (k + 1) + '. ' + esc(s.heading) + '</h2>', print, 'heading', k) +
+                build.part(s.text, flags[String(k)], print, 'section', k) + s.figures.map(f => build.figure(f, doc, true, print)).join('');
             const limits = '<h2 id="sy-limits">' + WORDS.limitsHead + '</h2><ul>' +
                 doc.limitations.map((p, k) => build.own('<li', '>' + build.text(p, flags.closing, print).replace(/^<p>|<\/p>\s*$/g, '') + '</li>', print, 'limitations', null, k)).join('') + '</ul>';
-            const appendix = doc.appendix.length ? '<h2 id="sy-appendix">' + WORDS.appendix + '</h2>' + doc.appendix.map(f => build.figure(f, doc, false, print)).join('') : '';
-            return build.part(doc.opening, flags.closing, print, 'opening') + table + sections + limits + appendix;
+            const table = () => '<h2 id="sy-numbers">' + WORDS.keyNumbers + '</h2><table class="ui-table sy-numbers"><tr><th>' + WORDS.numberCol + '</th><th>' + WORDS.what + '</th><th>' + WORDS.chainCol + '</th></tr>' +
+                doc.numbers.map(i => { const x = doc.facts[i]; return '<tr><td>' + build.value(x) + '</td><td>' + esc(x.what) + '</td><td>' + build.cite(x.n, print) + '</td></tr>'; }).join('') + '</table>';
+            const plots = () => '<h2 id="sy-appendix">' + WORDS.appendix + '</h2>' + doc.appendix.map(f => build.figure(f, doc, false, print)).join('');
+            return [{ to: 'sy-top', name: WORDS.openingHead, html: build.part(doc.opening, flags.closing, print, 'opening') }]
+                .concat(doc.sections.map((s, k) => ({ to: 'sy-s' + k, name: (k + 1) + '. ' + s.heading, html: section(s, k) })),
+                        [{ to: 'sy-limits', name: WORDS.limitsHead, html: limits }],
+                        doc.numbers.length ? [{ to: 'sy-numbers', name: WORDS.keyNumbers, html: table() }] : [],
+                        doc.appendix.length ? [{ to: 'sy-appendix', name: WORDS.appendix, html: plots() }] : []);
         },
+        // the document under its title: on the page, and - `print` - as the PDF prints it
+        article(doc, print) { return build.parts(doc, print).map(p => p.html).join(''); },
         // what the document says of itself under its title: how many chains, which kind, when it was written - and when it was edited, where it was
         by(doc) { return WORDS.by(doc.kept.key.length, doc.kept.supporting.length, doc.chains, day(doc.when), doc.edited ? day(doc.edited) : ''); },
         doc() {
-            const doc = st.record.document, more = Math.max(0, listing().length - doc.chains);
-            const toc = '<div class="sy-toc"><div class="ui-side-label">' + WORDS.contents + '</div><a data-act="toc" data-to="sy-top">' + WORDS.openingToc + '</a>' +
-                (doc.numbers.length ? '<a data-act="toc" data-to="sy-numbers">' + WORDS.keyNumbers + '</a>' : '') + doc.sections.map((s, k) => '<a data-act="toc" data-to="sy-s' + k + '">' + (k + 1) + '. ' + esc(s.heading) + '</a>').join('') +
-                '<a data-act="toc" data-to="sy-limits">' + WORDS.limitsHead + '</a>' + (doc.appendix.length ? '<a data-act="toc" data-to="sy-appendix">' + WORDS.appendix + '</a>' : '') + '</div>';
+            const doc = st.record.document, more = Math.max(0, listing().length - doc.chains), parts = build.parts(doc, false);
+            // the contents: the document's parts by name, in the document's order - they are the same list
+            const toc = '<div class="sy-toc"><div class="ui-side-label">' + WORDS.contents + '</div>' + parts.map(p => '<a data-act="toc" data-to="' + p.to + '">' + esc(p.name) + '</a>').join('') + '</div>';
             // Save, after Change and PDF (0382): a bookmark that reads Save - the thread, with its synthesis -, Saving… while it is stored, and Saved, which is no button, once it is
             const keep = kept(doc) ? '<span class="ui-btn sm sy-keep saved" title="' + esc(WORDS.keep.kept) + '">' + BOOKMARK + WORDS.keep.saved + '</span>'
                 : '<button class="ui-btn sm sy-keep" data-act="save" title="' + esc(WORDS.keep.tip) + '"' + (st.saving ? ' disabled' : '') + '>' + BOOKMARK + (st.saving ? WORDS.keep.saving : WORDS.keep.save) + '</button>';
             const bar = '<div class="sy-docbar">' + (more ? '<span class="new"><i></i>' + esc(WORDS.since(more)) + '</span>' : '') + '<span class="sp"></span>' +
                 '<button class="ui-btn sm" data-act="change"' + (st.busy ? ' disabled' : '') + '>' + WORDS.change + '</button><button class="ui-btn sm" data-act="pdf">' + WORDS.pdf + '</button>' + keep + '</div>';
             return '<div class="sy-body doc">' + toc + '<div class="sy-docwrap" id="sy-top">' + bar + '<article class="sy-doc">' + build.own('<h1', '>' + esc(doc.title) + '</h1>', false, 'title') + '<p class="sy-by">' +
-                esc(build.by(doc)) + '</p>' + build.article(doc, false) + '</article></div></div>';
+                esc(build.by(doc)) + '</p>' + parts.map(p => p.html).join('') + '</article></div></div>';
         }
     };
     function numberOf(id) { const c = st.chains.find(x => x.id === id.split(':')[0]); return c ? c.numbers.find(x => x.id === id) : null; }

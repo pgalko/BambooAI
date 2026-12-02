@@ -209,10 +209,10 @@ def walk_simplify(page, wa, edition, user):
 
 def synthesis_on_screen(page):
     """The synthesis dialog as the person sees it (0373): the step on screen and what the head says; in Pick the lines and the chains - each its number, its question, its mark and why -, the
-    tallies; in the outline the title and the sections - each its name and what it uses -, the plots its appendix holds, the side, and the box for the person's instructions - what it
-    holds, and whether it is held (0386) -; the document's title, what it says of itself, its
-    headings, the chains it cites, its figures - each its caption and whether its picture has loaded (0374) -, the rows of its numbers' table; what is being done, or what went wrong. None
-    while it is shut."""
+    tallies; in the outline the title and the sections - each its name and what it uses -, its parts in order - a section, or the heading of a part every synthesis has (0393) -, the
+    plots its appendix holds, the side, and the box for the person's instructions - what it holds, and whether it is held (0386) -; the document's title, what it says of itself, its
+    headings, its contents (0393), the chains it cites, its figures - each its caption and whether its picture has loaded (0374) -, the rows of its numbers' table; what is being done,
+    or what went wrong. None while it is shut."""
     return page.evaluate("""() => { const m = document.getElementById('synthesisModal'); if (!m || getComputedStyle(m).display === 'none') return null;
         const t = e => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : ''), all = s => [...m.querySelectorAll(s)];
         return { step: m.querySelector('.sy-dlg').dataset.step, sub: t(m.querySelector('.sy-head .sub')), lines: all('.sy-bh b').map(t),
@@ -221,7 +221,10 @@ def synthesis_on_screen(page):
                  instructions: (b => (b ? [b.value, b.disabled] : null))(m.querySelector('#sy-instructions')),
                  sections: all('.sy-sec:not(.fixed)').map(s => [t(s.querySelector('[data-edit="heading"]')), [...s.querySelectorAll('.items > [data-drag]')].map(i => i.dataset.drag)]),
                  appendix: all('.sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.dataset.id),
+                 parts: all('.sy-outline .sy-sec').map(s => (s.classList.contains('fixed') ? t(s.querySelector('.h')) : 'a section')),
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
+                                                     toc: all('.sy-toc a').map(t), above: (n => (n ? n.getBoundingClientRect().top : null))(m.querySelector('.sy-doc .sy-numbers')),
+                                                     under: (n => (n ? n.getBoundingClientRect().bottom : null))(m.querySelector('.sy-doc #sy-limits + ul')),
                                                      figures: all('.sy-doc figure').map(f => [t(f.querySelector('figcaption')), (i => !!(i && i.complete && i.naturalWidth > 0))(f.querySelector('.pl img'))]),
                                                      numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-docbar .ui-btn').map(t) } : null,
                  working: t(m.querySelector('.sy-working')), error: t(m.querySelector('.sy-error')), steps: !!m.querySelector('.sy-steps') }; }""")
@@ -311,6 +314,9 @@ def walk_synthesis(page, mod, wa, edition, user):
           outline["title"] == mod.SYNTHESIS_TITLE and len(outline["sections"]) == 1 and outline["sections"][0][0] == "What chain 1 found"
           and outline["sections"][0][1].count("ch") == marks.count("key") + marks.count("supporting") and renamed == "What the trial found"
           and ("About a minute. Counts as one query." in outline["side"]) == (edition == "hosted") and "About a minute." in outline["side"], (outline, renamed))
+    check("... the outline's parts stand in the document's order (0393): the opening, the section, the limitations, then the appendix - the table of the key numbers, and the supporting "
+          "plots. Until then the table came second, right under the opening",
+          outline["parts"] == ["Opening", "a section", "Limitations and open questions", "Appendix: key numbers", "Appendix: supporting plots"], outline["parts"])
     page.click("#synthesisModal [data-act='write']")
     page.wait_for_function("() => document.querySelector('#synthesisModal .sy-dlg').dataset.step === 'doc'", timeout=120000)
     page.wait_for_function("() => [...document.querySelectorAll('#synthesisModal .sy-doc figure')].every(f => { const i = f.querySelector('.pl img'); return i && i.complete && i.naturalWidth > 0; })", timeout=30000)
@@ -325,11 +331,13 @@ def walk_synthesis(page, mod, wa, edition, user):
     kept = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".json")))
     shown = json.load(open(os.path.join(wa, "storage", user, "syntheses", tid + ".figures.json")))
     new = usage_rows(wa, edition, user)[rows0:]
-    check("Write: the document - its title, what it is made of, the opening citing its chains, the key numbers' table, the section as renamed with its figure drawn, the limitations, the "
-          "appendix where a supporting plot went -, kept with the thread, and the plots it shows with it. The writing saves nothing (0382): no chain of the thread is in Saved workflows "
+    check("Write: the document - its title, what it is made of, the opening citing its chains, the section as renamed with its figure drawn, the limitations, and the appendix: the key "
+          "numbers' table - under the limitations on the page, where until 0393 it stood under the opening - and the supporting plot that went there; the contents name the parts as they "
+          "stand -, kept with the thread, and the plots it shows with it. The writing saves nothing (0382): no chain of the thread is in Saved workflows "
           "and the page marks none; the document's bar offers Save after Change and PDF, the map's box carries its bookmark empty, and the top bar's pill reads Save",
           doc["h1"] == mod.SYNTHESIS_TITLE and doc["by"].startswith(f"Synthesis of {4 - marks.count('out')} of the thread's 4 chains: 1 key, {marks.count('supporting')} supporting")
-          and doc["h2"][:2] == ["Key numbers", "1. What the trial found"] and "Limitations and open questions" in doc["h2"] and "1" in doc["cites"] and doc["numbers"] >= 1
+          and doc["h2"] == ["1. What the trial found", "Limitations and open questions", "Appendix: key numbers", "Appendix: supporting plots"] and doc["toc"] == ["Opening"] + doc["h2"]
+          and doc["under"] is not None and doc["above"] is not None and doc["under"] <= doc["above"] and "1" in doc["cites"] and doc["numbers"] >= 1
           and doc["figures"] and all(f[1] for f in doc["figures"]) and doc["figures"][0][0].startswith("Figure 1.") and doc["ways"] == ["Change", "PDF", "Save"]
           and kept["document"]["title"] == mod.SYNTHESIS_TITLE and kept["document"]["sections"][0]["heading"] == "What the trial found" and set(shown) == set(kept["document"]["plots"])
           and not set(left) & set(kept["document"]["plots"])

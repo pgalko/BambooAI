@@ -169,9 +169,20 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('Next: the marks as the person left them go to the server, which makes the outline; the outline shows the title to change, the parts every synthesis has - dashed -, the sections - a '
     + 'name and a purpose to change in place, what each uses as chips -, and what goes in and stands in no section',
     calls.length === 1 && calls[0][0] === '/synthesis/outline' && same(sent.picks, S.state.picks) && sent.again === false && $('#synthesisModal .sy-title').getAttribute('value') === 'B ahead of A; C level'
-    && same(cards(), ['(Opening)', '(Key numbers)', '1 B is ahead of A | chain 1 × chain 2 × +0.57 B - A within soil × Yield by regime ×', '2 C is level with A | chain 2 × +0.04 C - A within soil ×',
-                      '(Limitations and open questions)', '(Appendix)']) && text($('#synthesisModal .sy-tray')) === 'Not in a section chain 4 × +120 Plots compared ×',
+    && same(cards(), ['(Opening)', '1 B is ahead of A | chain 1 × chain 2 × +0.57 B - A within soil × Yield by regime ×', '2 C is level with A | chain 2 × +0.04 C - A within soil ×',
+                      '(Limitations and open questions)', '(Appendix: key numbers)', '(Appendix: supporting plots)']) && text($('#synthesisModal .sy-tray')) === 'Not in a section chain 4 × +120 Plots compared ×',
     [cards(), text($('#synthesisModal .sy-tray'))]);
+  // 0393: the fixed parts as the document heads them, in the document's order; the table is the appendix's first part
+  const fixedParts = () => $$('#synthesisModal .sy-sec.fixed').map(s => [text(s.querySelector('.h')), text(s.querySelector('.p'))]);
+  const numbersKept = S.state.picks.numbers.slice(), outlineWith = kept => { S.state.picks.numbers = kept; const html = S.build.outline(); S.state.picks.numbers = numbersKept; return html; };
+  check('the parts every synthesis has stand in the outline in the document\'s order, each under the heading the document gives it (0393): the opening, the sections, the limitations, then '
+    + 'the appendix - the table of the numbers kept, which says how many, and the plots. Until then the table came second, as it did in the document. One number is "1 number"; where no '
+    + 'number is kept the outline promises no table, as the document then has none',
+    same(fixedParts(), [['Opening', 'The answer, in a few sentences. Written last, from the sections.'], ['Limitations and open questions', 'From the chains\' own limitations and next steps.'],
+                        ['Appendix: key numbers', 'A table of the 3 numbers you kept, each with its chain.'], ['Appendix: supporting plots', 'The plots kept that stand in no section. × leaves one out of the synthesis.']])
+    && numbersKept.length === 3 && outlineWith(numbersKept.slice(0, 1)).includes('<div class="h">Appendix: key numbers</div><div class="p">A table of the 1 number you kept, each with its chain.</div>')
+    && !outlineWith([]).includes('key numbers') && outlineWith([]).includes('<div class="h">Appendix: supporting plots</div>') && same(S.state.picks.numbers, numbersKept),
+    [fixedParts(), numbersKept]);
   const appendix = () => $$('#synthesisModal .sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.getAttribute('data-id'));
   check('... the appendix lists the plots it will hold - those kept that stand in no section, in the order of their chains - each a chip with its picture and its caption (0374)',
     same(appendix(), ['102:1', '104:1']) && text($('#synthesisModal .sy-sec.fixed [data-drop="app"]')) === 'Regime C × The gap by soil ×'
@@ -283,16 +294,41 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('a synthesis is saved where every chain it is written from is in Saved workflows: one written from a chain that is not - added since the thread was saved - is not saved, until the '
     + 'thread is saved again', partly === false && S.head(CHAINS).saved === true, partly);
   const art = $('#synthesisModal .sy-doc');
-  check('the document: its title and what it is made of, the opening - each chain cited a chip -, the key numbers\' table, the sections numbered with their figures, a number not among those '
-    + 'kept marked, the limitations, the appendix; its contents on the left',
+  check('the document: its title and what it is made of, the opening - each chain cited a chip -, the sections numbered with their figures, a number not among those kept marked, the '
+    + 'limitations, and the appendix - the key numbers\' table, then the supporting plots (0393) -; its contents on the left',
     text(art.querySelector('h1')) === 'B ahead of A; C level' && /^Synthesis of 3 of the thread's 4 chains: 1 key, 2 supporting · written /.test(text(art.querySelector('.sy-by')))
-    && same(art.querySelectorAll('.sy-cite').map(c => c.getAttribute('data-n')), ['1', '2', '1', '2', '1', '1', '2', '4', '1', '1', '2'])
-    && same(art.querySelectorAll('h2').map(text), ['Key numbers', '1. B is ahead of A', '2. C is level with A', 'Limitations and open questions', 'Appendix: supporting plots'])
+    && same(art.querySelectorAll('.sy-cite').map(c => c.getAttribute('data-n')), ['1', '2', '1', '1', '2', '4', '1', '1', '2', '1', '2'])
+    && same(art.querySelectorAll('h2').map(text), ['1. B is ahead of A', '2. C is level with A', 'Limitations and open questions', 'Appendix: key numbers', 'Appendix: supporting plots'])
     && same(art.querySelectorAll('.sy-numbers td').map(text), ['+0.57 (+0.38 to +0.76) t/ha', 'B - A within soil', 'chain 1', '+0.04 (-0.15 to +0.23) t/ha', 'C - A within soil', 'chain 2'])
     && same(art.querySelectorAll('.sy-flag').map(text), ['0.61']) && art.querySelector('.sy-flag').getAttribute('title') === 'Not among the numbers you kept.'
     && same(art.querySelectorAll('figcaption').map(text), ['Figure 1. Yield by regime chain 1', 'A1. Plot 2 chain 1', 'A2. Regime C chain 2'])
-    && same($$('#synthesisModal .sy-toc a').map(text), ['Opening', 'Key numbers', '1. B is ahead of A', '2. C is level with A', 'Limitations and open questions', 'Appendix: supporting plots']),
+    && same($$('#synthesisModal .sy-toc a').map(text), ['Opening', '1. B is ahead of A', '2. C is level with A', 'Limitations and open questions', 'Appendix: key numbers', 'Appendix: supporting plots']),
     [text(art.querySelector('.sy-by')), art.querySelectorAll('.sy-cite').map(c => c.getAttribute('data-n')), art.querySelectorAll('figcaption').map(text)]);
+  // 0393: the parts of the document, listed once
+  const written393 = S.state.record.document, named = doc => S.build.parts(doc, false).map(p => p.to + ' ' + p.name), without = keys => Object.assign({}, written393, keys);
+  const printed393 = S.build.article(written393, true), found393 = ['>1. B is ahead of A</h2>', '>2. C is level with A</h2>', 'id="sy-limits"', 'id="sy-numbers"', '<table class="ui-table sy-numbers">', 'id="sy-appendix"']
+    .map(x => printed393.indexOf(x));
+  const led = $$('#synthesisModal .sy-toc a').map(a => { const to = $('#synthesisModal #' + a.getAttribute('data-to')); return [a.getAttribute('data-to'), to ? to.tag : null]; });
+  // a heading as a person may type it: the contents carry it as text
+  const drawnWith = doc => { S.state.record.document = doc; const html = S.build.doc(); S.state.record.document = written393; return html; };
+  const odd = drawnWith(without({ sections: [Object.assign({}, written393.sections[0], { heading: 'A <b>bold</b> & "B"' })].concat(written393.sections.slice(1)) }));
+  check('the table of the key numbers stands in the appendix (0393; the product owner: many numbers clutter the beginning of the document): after the limitations and before the supporting '
+    + 'plots, however many numbers there are - until then right under the opening. The document\'s parts are listed once, in order, and the document, its contents and its PDF are made '
+    + 'from that list: the contents name every part in the document\'s order and each entry leads to its part, and the PDF prints the same order. A document with no number kept has no '
+    + 'table, one with no plot left over no plots at its end. A heading is text in the contents, whatever a person typed into it; in print every part is as the PDF has it - a chain '
+    + 'cited a quiet chip, in the table too, a figure on the print layout, nothing to click',
+    same(named(written393), ['sy-top Opening', 'sy-s0 1. B is ahead of A', 'sy-s1 2. C is level with A', 'sy-limits Limitations and open questions', 'sy-numbers Appendix: key numbers', 'sy-appendix Appendix: supporting plots'])
+    && same(named(without({ numbers: [] })).slice(3), ['sy-limits Limitations and open questions', 'sy-appendix Appendix: supporting plots'])
+    && same(named(without({ appendix: [] })).slice(3), ['sy-limits Limitations and open questions', 'sy-numbers Appendix: key numbers'])
+    && same(named(without({ numbers: [], appendix: [] })).slice(3), ['sy-limits Limitations and open questions'])
+    && S.build.parts(written393, false).map(p => p.html).join('') === S.build.article(written393, false) && !/sy-numbers|sy-appendix/.test(S.build.article(without({ numbers: [], appendix: [] }), true))
+    && found393.every((at, k) => at > (k ? found393[k - 1] : -1))
+    && !/sy-cite|sy-fig|data-act|data-part/.test(printed393) && printed393.includes('<figure class="pdf-chart">') && printed393.includes('<td><span class="cite fig">chain 1</span></td>')
+    && same(led, [['sy-top', 'div'], ['sy-s0', 'h2'], ['sy-s1', 'h2'], ['sy-limits', 'h2'], ['sy-numbers', 'h2'], ['sy-appendix', 'h2']])
+    && art.querySelector('#sy-numbers').previousElementSibling.tag === 'ul' && art.querySelector('.sy-numbers').nextElementSibling.id === 'sy-appendix'
+    && art.querySelector('.sy-block[data-part="opening"]').nextElementSibling.id === 'sy-s0'
+    && odd.includes('<a data-act="toc" data-to="sy-s0">1. A &lt;b&gt;bold&lt;/b&gt; &amp; &quot;B&quot;</a>') && !odd.includes('<b>bold</b>') && S.state.record.document === written393,
+    [named(written393), found393, led]);
 
   await tick();
   const figs = art.querySelectorAll('.sy-fig').map(f => [f.className, f.querySelector('.pl').getAttribute('data-act'), pic(f.querySelector('.pl')) || text(f.querySelector('.pl'))]);
@@ -397,7 +433,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   // the words of a selection, read with the open note where it is (0388)
   const readWith = [], plainWords = sel.selection.toString;
   sel.selection.toString = () => { readWith.push(notesIn().map(n => [n.hidden === true, n.style.visibility || ''])); return plainWords(); };
-  const across = S.asks.place(sel.pick(article(), 'sentence.' + notesIn()[0].textContent + 'Key numbers'));
+  const across = S.asks.place(sel.pick(article(), 'sentence.' + notesIn()[0].textContent + '1. B is'));
   const acrossRead = readWith.splice(0), shownAgain = notesIn().map(n => [n.hidden === true, n.style.visibility || '']);
   const below = S.asks.place(sel.pick(article(), 'B leads by')), belowRead = readWith.splice(0);
   S.asks.place(sel.pick(notesIn()[0], 'every soil'));
@@ -406,7 +442,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   check('the words of a selection are read with nothing moved (0388): a selection that runs across the open note holds none of its words - the note is veiled in its place meanwhile, never '
     + 'taken out of the layout, and shown as before -; one under the note, and one in it, leave it as it is. Until then the note was taken out for a moment: the document scrolled under a '
     + 'selection below it, and the bar went as it came',
-    across && across.quote === 'sentence.Key numbers' && across.passage === 'sentence.Key numbers' && same(acrossRead, [[[false, 'hidden']]]) && same(shownAgain, [[false, '']])
+    across && across.quote === 'sentence.1. B is' && across.passage === 'sentence.1. B is' && same(acrossRead, [[[false, 'hidden']]]) && same(shownAgain, [[false, '']])
     && below && below.quote === 'B leads by' && same(belowRead, [[[false, '']]]) && same(withinRead, [[[false, '']]]), [across, acrossRead, shownAgain, below, belowRead, withinRead]);
   // a second passage, in a list: the line and the note stand at the end of its item; a question being typed stays when the dialog is drawn again
   const P3 = 'Six seasons only';
@@ -550,15 +586,16 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   S.records.t1.record.asked = [X1, X2, X3, Object.assign(X('A third sentence', 'A third sentence', 'Which?', 'The third.'), { at: 1 })];
   await reopen();
   const drawn388 = article().querySelectorAll('[data-part]').map(e => [e.tag + (e.className ? '.' + e.className : ''), e.getAttribute('data-part'), e.getAttribute('data-sec'), e.getAttribute('data-block')]);
-  const places = [partOf(article().querySelector('h1'), 'ahead of A'), partOf(article(), 'gives more'), partOf(article().querySelectorAll('h2')[2], 'is level'), partOf(article(), 'B leads by'),
+  const places = [partOf(article().querySelector('h1'), 'ahead of A'), partOf(article(), 'gives more'), partOf(article().querySelector('#sy-s1'), 'is level'), partOf(article(), 'B leads by'),
                   partOf(blockAt('section', '0', '1'), 'every soil'), partOf(article(), 'One site')];
   const noPlace = [partOf(article().querySelector('.sy-numbers'), 'within soil'), partOf(article().querySelector('figcaption'), 'Yield by'), partOf(article().querySelector('.sy-by'), 'Synthesis of'),
                    partOf(article().querySelector('#sy-limits'), 'Limitations'), partOf(article().querySelector('.xp-lost'), 'A third')];
   const twoBlocks = partOf(article(), '0.61.\nIt holds'), raw = n => (n.nodeType === 3 ? n.data : n.children.map(raw).join(''));
-  // a paragraph selected from its end to the line above: the selection begins at the heading's last letter, or takes the heading whole; and one that ends in the numbers' table
-  const h0 = article().querySelectorAll('h2')[1], b0 = blockAt('section', '0', '0'), shownAs = raw(b0).replace(/\s+/g, ' ').trim();      // as the page shows the block: a chain cited is a chip
+  // a paragraph selected from its end to the line above: the selection begins at the heading's last letter, or takes the heading whole; and one that ends in the numbers' table,
+  // which follows the limitations (0393)
+  const h0 = article().querySelector('#sy-s0'), b0 = blockAt('section', '0', '0'), shownAs = raw(b0).replace(/\s+/g, ' ').trim();      // as the page shows the block: a chain cited is a chip
   const fromHeading = [partOf(article(), raw(h0).slice(-1) + raw(b0)), partOf(article(), raw(h0) + raw(b0)), partOf(article(), raw(h0) + 'B leads')];
-  const tableToo = partOf(article(), 'sentence.' + raw(article().querySelector('.sy-numbers').previousElementSibling) + raw(article().querySelector('.sy-numbers')).slice(0, 30));
+  const tableToo = partOf(article(), 'One site.' + raw(article().querySelector('.sy-numbers').previousElementSibling) + raw(article().querySelector('.sy-numbers')).slice(0, 30));
   sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="1"]')); await wait();
   const inNote = [notesIn()[0].parent.getAttribute('data-part'), partOf(notesIn()[0], 'ran six')];
   check('the document\'s texts as Edit finds them (0389): the title, each section\'s heading, each block of the opening and of a section\'s text - what stands between blank lines, in a box of '
@@ -575,7 +612,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same(twoBlocks, { part: 'section', sec: 0, block: 1, quote: 'It holds' }) && same(noPlace, [null, null, null, null, null]) && same(inNote, ['limitations', null])
     && same(fromHeading, [{ part: 'section', sec: 0, block: 0, quote: shownAs }, { part: 'section', sec: 0, block: 0, quote: shownAs }, { part: 'heading', sec: 0, block: null, quote: raw(h0) }])
     && shownAs === 'B leads by +0.57 t/ha chain 1 (Figure 1), not 0.61.'
-    && same(tableToo, { part: 'opening', sec: null, block: 0, quote: 'sentence.' }),
+    && raw(article().querySelector('.sy-numbers').previousElementSibling) === 'Appendix: key numbers' && same(tableToo, { part: 'limitations', sec: null, block: 1, quote: 'One site.' }),
     [drawn388, places, twoBlocks, noPlace, inNote, fromHeading, tableToo]);
   // Edit: the box in the text's place
   const openingBlock = () => blockAt('opening', null, '0'), asDrawn = text(openingBlock());
@@ -669,7 +706,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const points = await sendsOf(article(), 'One site', 'One site only.\n\n- A second farm would tell more.');
   const pointGone = await sendsOf(article(), 'Six seasons', ' ');
   const titleSent = await sendsOf(article().querySelector('h1'), 'ahead of A', 'B leads; C does not', 'Enter');
-  const headingSent = await sendsOf(article().querySelectorAll('h2')[2], 'is level', 'C matches A', 'Enter');
+  const headingSent = await sendsOf(article().querySelector('#sy-s1'), 'is level', 'C matches A', 'Enter');
   const after388 = { toc: $$('#synthesisModal .sy-toc a').map(text), h1: text(article().querySelector('h1')), sec: article().querySelectorAll('[data-part="section"]').map(text), points: article().querySelectorAll('li').map(text),
                      marks: passageMarks(), entered, box: !!editBox() };
   S.edits.start(partOf(article().querySelector('h1'), 'B leads')); retype(' ');
@@ -687,7 +724,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same(points, [['limitations', null, 'Six seasons only [chain 1].\nOne site only.\n- A second farm would tell more.', 1796040002]])
     && same(pointGone, [['limitations', null, 'One site only.\nA second farm would tell more.', 1796040003]])
     && same(titleSent, [['title', null, 'B leads; C does not', 1796040004]]) && same(headingSent, [['heading', 1, 'C matches A', 1796040005]])
-    && same(after388, { toc: ['Opening', 'Key numbers', '1. B is ahead of A', '2. C matches A', 'Limitations and open questions', 'Appendix: supporting plots'], h1: 'B leads; C does not',
+    && same(after388, { toc: ['Opening', '1. B is ahead of A', '2. C matches A', 'Limitations and open questions', 'Appendix: key numbers', 'Appendix: supporting plots'], h1: 'B leads; C does not',
                         sec: ['One. Still one.', 'Two.', 'C is level chain 2 chain 4 .'], points: ['One site only.', 'A second farm would tell more.'],
                         marks: ['0:' + P1, '1:' + P3 + ' (lost)', '2:A third sentence (lost)'], entered: 2, box: false })
     && same(noTitle, [true, 6, 'xp-edit title', 3]) && same(newLine, [6, 3, true]) && same(inItem388, ['li', 'sy-editing', 'limitations', true]),

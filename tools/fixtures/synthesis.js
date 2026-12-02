@@ -1,6 +1,7 @@
 // The gallery's synthesis states (tools/render_gallery.py; docs/SYNTHESIS_DESIGN.md): a thread of six chains on the page -
 // a line of five and a branch from the first -, each with its plots as its Plots tab holds them; the synthesis's answers
-// are tools/fixtures/synthesis.json. Pick, a chain opened; the Outline; the document - and saved (0382), and asked about, with
+// are tools/fixtures/synthesis.json. Pick, a chain opened; the Outline; the document - and saved (0382), and its end, where
+// the appendix opens with the table of the key numbers (0393), and asked about, with
 // a question being typed (0387), and a text of it being changed by hand, and changed (0389); the Workflow map before a
 // synthesis is written, with the bar that starts one, and after, with the thread's box, the pointer on it. An invented
 // field trial, as the stack's has it.
@@ -53,6 +54,12 @@ window.gallerySynthesis = (function () {
     },
     async doc(saved) {       // the document written: the map's box opens it; its bar offers Save - or reads Saved, the thread saved with it
       thread(saved); SynthesisUI.records[PAGE.thread] = { record: await record() }; SynthesisUI.open();
+    },
+    async appendix() {       // the document's end (0393): the limitations, then the appendix - the table of the key numbers, the supporting plots. Scrolled there once every figure has its picture: one that came later would move what stands under it
+      thread(); SynthesisUI.records[PAGE.thread] = { record: await record() }; SynthesisUI.open();
+      const drawn = () => Array.from(document.querySelectorAll('#synthesisModal .sy-doc figure .pl')).every(p => (i => !!i && i.complete)(p.querySelector('img')));
+      for (let k = 0; k < 40 && !drawn(); k++) await new Promise(r => setTimeout(r, 50));
+      document.querySelector('#synthesisModal #sy-limits').scrollIntoView();
     },
     async asked() {          // the document asked about (0387): its passages marked, the note of one open under its paragraph - two questions, the newest open
       thread(); SynthesisUI.records[PAGE.thread] = { record: Object.assign(await record(), { asked: ASKED }) }; SynthesisUI.open();

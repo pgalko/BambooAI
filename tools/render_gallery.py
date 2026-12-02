@@ -91,8 +91,9 @@ STATES = {
     'next_shown': ARCHITECT + "galleryArchitect.next(true);",          # the questions of one way in the list's place, one of them run (§2.24)
     'synthesis_pick': PLOTLY + SYNTHESIS + "gallerySynthesis.pick();",          # a thread's synthesis: Pick, the marks suggested, a chain opened - its numbers, its plots
     'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses
-    'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the key numbers, the figures; its bar offers Save
+    'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the figures; its bar offers Save
     'synthesis_saved': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc(true);",      # ... and of a thread saved with it: the bar reads Saved (0382)
+    'synthesis_appendix': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.appendix();", # ... and its end (0393): the limitations, then the appendix - the key numbers' table, the supporting plots
     'synthesis_asked': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.asked();",       # the document asked about (0387): its passages marked, a note open under its paragraph
     'synthesis_asking': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.asking();",     # ... and a question being typed in the line under a paragraph
     'synthesis_editing': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.editing();",   # a text of the document being changed by hand (0389): its box where the paragraph stood

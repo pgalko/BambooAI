@@ -37,9 +37,12 @@ The outline is kept while the marks stay as they were: back to Pick and on again
 there. Marks changed since the outline was made bring a new one - but not those the outline changes itself (0374): a
 plot moved into a section or out of the sections, an item left out.
 
-Every synthesis has an opening, a table of the key numbers, the sections, the limitations and open questions, and an
-appendix of the plots kept that stand in no section. The outline shows these as fixed parts - the appendix with its
-plots -; the model plans none of them.
+Every synthesis has an opening, the sections, the limitations and open questions, and an appendix: the table of the
+key numbers, then the plots kept that stand in no section. The outline shows these as fixed parts, in the document's
+order and under the document's headings - the appendix with its plots -; the model plans none of them, and the page
+places them. The table stood right under the opening until 0393. The product owner: for many analyses there are many
+key numbers, and they clutter the beginning of the document. It stands in the appendix however many there are: one
+place, to be found there every time. A synthesis with no number kept has no table, and its outline promises none.
 
 ## A chain, as the synthesis reads it
 
@@ -88,7 +91,7 @@ document's `flags`), with a hover that says it is not among the numbers kept. It
 
 Key plots stand after the first section that names them, numbered 1, 2, ... in order; the other plots kept are the
 appendix, A1, A2, ... The key numbers' table lists the numbers in the order the sections take them, then the rest
-kept.
+kept; it opens the appendix, and the plots follow it (0393).
 
 ## Custom instructions
 
@@ -110,6 +113,10 @@ is made; C made it the first card of the outline.)
   order. They add nothing: an outline uses the chains, numbers and plots chosen and leaves none out; a text changes
   no number and adds no fact, cites its chains, and its reply keeps its form. A number that is not among those kept
   is sent back and, where it stays, marked, as before.
+- **What they cannot reach.** The parts no call writes: the table of the key numbers, the figures, and where each
+  part of the document stands. The page makes those, the same way for every synthesis, so a wish about them changes
+  nothing. The product owner's first live use of the box asked for the table to go: the run's log shows the wish in
+  every call of the writing, and no call could act on it. 0393 then moved the table for every synthesis.
 - **Kept** on the record (`instructions`), as the page last sent them - with an outline or with the writing; a step
   that fails keeps nothing. They come back with the marks (`/synthesis/pick`), so the dialog opens with what it was
   left with: Change on a synthesis written, on to the Outline, and the box holds what it was written under. Typed
@@ -297,6 +304,13 @@ share the instance's stream.
 - **PDF**: the export's own head, styles and print (`renderPdfHead`, `dressForPrint`, `printNode`), the figures as
   the same pictures on the print layout, one a row, the citations as quiet chips; the texts as they are kept, a
   document edited by hand saying so.
+- **The document's parts** are listed once, in order (0393, `build.parts`): the opening, each section, the
+  limitations, then the appendix's table and its plots - each with its name, the place the contents lead to, and its
+  markup. The document, its contents and its PDF are made from that list, so the three cannot disagree; until then
+  each stated the order for itself. The outline's fixed parts take their headings from the same words. A passage
+  asked about is found by where its words stand in the document: on a synthesis written before 0393, a question
+  about words that also stand in the table may show its note at the other place. What was asked goes when the
+  synthesis is written again.
 
 ## Not done
 
@@ -312,5 +326,5 @@ mini DOM), `test_app_path.py` (the routes, the seat, the chain and the charge), 
 cleanup); `test_explain.js` and `test_selection.js` (the tools lent, the bar's second place, its Edit); the stack
 walk writes a synthesis of a thread of four chains in a real browser, under instructions typed into the box, asks
 about it and changes a paragraph of it by hand; the gallery has its states (`synthesis_pick`, `synthesis_outline`,
-`synthesis_doc`, `synthesis_saved`, `synthesis_asked`, `synthesis_asking`, `synthesis_editing`, `synthesis_edited`,
-`synthesis_bar`, `synthesis_map`).
+`synthesis_doc`, `synthesis_saved`, `synthesis_appendix`, `synthesis_asked`, `synthesis_asking`, `synthesis_editing`,
+`synthesis_edited`, `synthesis_bar`, `synthesis_map`).
