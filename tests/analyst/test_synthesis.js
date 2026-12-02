@@ -554,12 +554,17 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
                   partOf(blockAt('section', '0', '1'), 'every soil'), partOf(article(), 'One site')];
   const noPlace = [partOf(article().querySelector('.sy-numbers'), 'within soil'), partOf(article().querySelector('figcaption'), 'Yield by'), partOf(article().querySelector('.sy-by'), 'Synthesis of'),
                    partOf(article().querySelector('#sy-limits'), 'Limitations'), partOf(article().querySelector('.xp-lost'), 'A third')];
-  const twoBlocks = partOf(article(), '0.61.\nIt holds');
+  const twoBlocks = partOf(article(), '0.61.\nIt holds'), raw = n => (n.nodeType === 3 ? n.data : n.children.map(raw).join(''));
+  // a paragraph selected from its end to the line above: the selection begins at the heading's last letter, or takes the heading whole; and one that ends in the numbers' table
+  const h0 = article().querySelectorAll('h2')[1], b0 = blockAt('section', '0', '0'), shownAs = raw(b0).replace(/\s+/g, ' ').trim();      // as the page shows the block: a chain cited is a chip
+  const fromHeading = [partOf(article(), raw(h0).slice(-1) + raw(b0)), partOf(article(), raw(h0) + raw(b0)), partOf(article(), raw(h0) + 'B leads')];
+  const tableToo = partOf(article(), 'sentence.' + raw(article().querySelector('.sy-numbers').previousElementSibling) + raw(article().querySelector('.sy-numbers')).slice(0, 30));
   sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="1"]')); await wait();
   const inNote = [notesIn()[0].parent.getAttribute('data-part'), partOf(notesIn()[0], 'ran six')];
   check('the document\'s texts as Edit finds them (0389): the title, each section\'s heading, each block of the opening and of a section\'s text - what stands between blank lines, in a box of '
-    + 'its own -, each point of the limitations. A selection in one has a place: which text, of which section, which block, and the words selected - one that runs from a block into the '
-    + 'next, the block it starts in. None in the numbers\' table, under a '
+    + 'its own -, each point of the limitations. A selection in one has a place: which text, of which section, which block, and the words selected. One that runs through several texts '
+    + 'is the text\'s that holds most of it (0391), with the words it holds of that text: a paragraph selected from its end to the line above - which begins at the heading\'s last '
+    + 'letter, or takes the heading whole - is the paragraph\'s, where until then it was the heading\'s; what it holds of the numbers\' table counts for no text. None in the numbers\' table, under a '
     + 'figure, in the line under the title, in a heading every synthesis has, in the line of a passage the document lost - nor in what was asked, though its note stands in the item of '
     + 'its passage',
     same(drawn388, [['h1', 'title', null, null], ['div.sy-block', 'opening', null, '0'], ['h2', 'heading', '0', null], ['div.sy-block', 'section', '0', '0'], ['div.sy-block', 'section', '0', '1'],
@@ -567,8 +572,11 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && !article().querySelector('[hidden]') && !article().querySelector('.xp-edit')
     && same(places, [{ part: 'title', sec: null, block: null, quote: 'ahead of A' }, { part: 'opening', sec: null, block: 0, quote: 'gives more' }, { part: 'heading', sec: 1, block: null, quote: 'is level' },
                      { part: 'section', sec: 0, block: 0, quote: 'B leads by' }, { part: 'section', sec: 0, block: 1, quote: 'every soil' }, { part: 'limitations', sec: null, block: 1, quote: 'One site' }])
-    && same(twoBlocks, { part: 'section', sec: 0, block: 0, quote: '0.61.\nIt holds' }) && same(noPlace, [null, null, null, null, null]) && same(inNote, ['limitations', null]),
-    [drawn388, places, twoBlocks, noPlace, inNote]);
+    && same(twoBlocks, { part: 'section', sec: 0, block: 1, quote: 'It holds' }) && same(noPlace, [null, null, null, null, null]) && same(inNote, ['limitations', null])
+    && same(fromHeading, [{ part: 'section', sec: 0, block: 0, quote: shownAs }, { part: 'section', sec: 0, block: 0, quote: shownAs }, { part: 'heading', sec: 0, block: null, quote: raw(h0) }])
+    && shownAs === 'B leads by +0.57 t/ha chain 1 (Figure 1), not 0.61.'
+    && same(tableToo, { part: 'opening', sec: null, block: 0, quote: 'sentence.' }),
+    [drawn388, places, twoBlocks, noPlace, inNote, fromHeading, tableToo]);
   // Edit: the box in the text's place
   const openingBlock = () => blockAt('opening', null, '0'), asDrawn = text(openingBlock());
   sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="0"]')); await wait();
@@ -726,6 +734,73 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && / · written .+ · edited .+$/.test(S.build.by(edited388)) && !/edited/.test(S.build.by(whole)), [left388, confirm388, printed388.slice(0, 300)]);
   S.records.t1.record.document = whole; S.records.t1.record.asked = [X1, X2, X3];
   await reopen();
+
+  // ---- the dialog under a press (0391): it is not drawn again there; a press begun in it does not shut it; its pictures stay
+  const down = el => modalEl.dispatch('mousedown', el), up = async (how = 'mouseup') => { doc.dispatch(how, doc.body); await wait(); };
+  const openingP = () => blockAt('opening', null, '0').querySelector('p'), third = () => S.asks.place(sel.pick(article(), 'A third sentence'));
+  const lineFor = () => { sel.clear(); S.asks.start(third()); return askLine(); };            // Ask on words nobody asked about: the line, nothing typed
+  let line391 = lineFor();
+  down(openingP()); modalEl.dispatch('focusout', askBox()); askBox().blur();                    // a press on the text: the field loses the cursor
+  const underPress = [askLine() === line391, S.state.line !== null];
+  sel.pick(article(), 'B gives more'); await up();                                              // ... and ends as a selection
+  const selected391 = [askLine() === line391, !!S.edits.part(sel.selection.getRangeAt(0))];
+  const ownPassage = [S.asks.place(sel.pick(article(), 'third')), S.asks.place(sel.pick(article(), 'grain than')).passage];      // words of the passage the line is for; words of one asked about
+  sel.clear(); down(openingP()); await up();                                                    // a click on the text that selects nothing
+  const clicked391 = [!!askLine(), S.state.line];
+  line391 = lineFor(); askBox().blur();
+  const toc = $('#synthesisModal [data-act="toc"]'); let scrolledTo = null; $('#synthesisModal #sy-top').scrollIntoView = how => { scrolledTo = how; };
+  down(toc); modalEl.dispatch('focusout', askBox()); click(toc); await up();                    // a press on a button: the button's own
+  const onButton = [askLine() === line391, modalEl.contains(toc), scrolledTo];
+  const plotBox = $('#synthesisModal .sy-fig .pl');
+  down(plotBox); click(plotBox); await up();                                                    // ... and on a plot, which opens full size: no button, and still its own
+  onButton.push(askLine() === line391, modalEl.contains(plotBox));
+  down(askBox()); askBox().focus(); await up();                                                 // a press in the line's own field
+  askBox().blur(); down(askLine()); await up();                                                 // ... and on the line beside its field
+  const inField = askLine() === line391;
+  askBox().blur(); down(openingP()); await up('dragend');                                       // a press that ended as a text dragged: no mouse-up comes
+  const dragged = !!askLine();
+  line391 = lineFor(); type('Which?'); askBox().blur(); down(openingP()); await up();           // a question typed stays, whatever the press
+  const typed391 = [!!askLine(), S.state.line.question];
+  modalEl.dispatch('focusout', askBox());
+  doc.dispatch('keydown', doc.body, { key: 'Escape' });
+  check('the dialog is not drawn again under a press (0391): the text pressed on would be taken from under the pointer and nothing could be selected, a button pressed would be lost. So '
+    + 'the line of a question with nothing typed stays while a press that began in the dialog lasts - though its field loses the cursor - and, where the press selected something, '
+    + 'after it: the same line, not one drawn anew, and the bar\'s Edit has its text. It goes when the press is over where that was a click on the text that selected nothing, or a text '
+    + 'dragged. A press on a button is the button\'s - the button pressed is still the one in the dialog, and does what it does; so a plot\'s -, and one in the line itself leaves the line; a '
+    + 'question typed stays. Words selected in the passage such a line is for are a passage of their own: nothing was asked there yet - at a passage asked about, they are a follow-up',
+    same(underPress, [true, true]) && same(selected391, [true, true]) && same(ownPassage, [{ passage: 'third', at: 0, quote: 'third', tab: 'synthesis', view: '' }, P1])
+    && same(clicked391, [false, null]) && same(onButton, [true, true, { behavior: 'smooth', block: 'start' }, true, true]) && inField && dragged === false && same(typed391, [true, 'Which?']),
+    [underPress, selected391, ownPassage, clicked391, onButton, inField, dragged, typed391]);
+  // the page behind the dialog
+  down(openingP()); doc.dispatch('mouseup', modalEl); click(modalEl); const letGoOutside = modalEl.style.display; await wait();      // text selected to the dialog's edge, the pointer let go on the page behind: the mouse-up, then the click
+  click(modalEl); const noPress = modalEl.style.display;                                       // a click on the page behind, as a script makes one
+  S.head(CHAINS).open(); await tick();
+  down(modalEl); doc.dispatch('mouseup', modalEl); click(modalEl); const onPageBehind = modalEl.style.display; await wait();      // pressed and let go on the page behind
+  S.head(CHAINS).open(); await tick();
+  check('a click on the page behind shuts the dialog - not the click that ends a press begun in the dialog (0391): text selected to the dialog\'s edge is let go out there, and the dialog '
+    + 'went with it', same([letGoOutside, noPress, onPageBehind], ['flex', 'none', 'none']) && S.state.step === 'doc', [letGoOutside, noPress, onPageBehind]);
+  // the pictures: the document's figure as the server keeps it, a picture
+  answers['/synthesis/t1/figures'] = { json: { figures: { '101:1': { png: 'data:image/png;base64,ONE' } } } };
+  click($('#synthesisModal [data-act="close"]')); S.head(CHAINS).open(); await tick();
+  const figure = () => article().querySelector('.sy-fig .pl'), picture391 = figure().querySelector('img');
+  const topSet = [];                                                                           // each time the document was scrolled to a place: where to, and what stood in it then
+  Object.defineProperty(Element.prototype, 'scrollTop', { configurable: true, get() { return this.at || 0; },
+    set(v) { this.at = v; if (this.classList.contains('sy-docwrap')) topSet.push([v, !!figure().querySelector('img'), notesIn().length]); } });
+  $('#synthesisModal .sy-docwrap').scrollTop = 420; topSet.length = 0;
+  sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="0"]')); await wait();         // a note opened: the dialog is drawn again
+  const kept391 = [!!picture391 && picture391.getAttribute('src'), figure().querySelector('img') === picture391, figure().children.length, topSet];
+  delete Element.prototype.scrollTop;
+  S.state.record.document = Object.assign({}, S.state.record.document, { sections: [Object.assign({}, S.state.record.document.sections[0], { figures: ['101:2'] }), S.state.record.document.sections[1]] });
+  click($('#synthesisModal .sy-doc .xp-mark[data-k="0"]')); await wait();                      // drawn again with another plot where the figure stood - one the server gave no picture of
+  const otherPlot = [figure().getAttribute('data-figure'), !!figure().querySelector('img')];
+  click($('#synthesisModal [data-act="change"]')); await tick();                               // Pick: other boxes, of the chains' plots
+  const inPick = $$('#synthesisModal [data-plot] img'), otherBoxes = [inPick.length > 0, inPick.includes(picture391)];
+  answers['/synthesis/t1/figures'] = { json: { figures: {} } };
+  click($('#synthesisModal [data-act="close"]')); S.head(CHAINS).open(); await tick();
+  check('a plot\'s picture on screen is kept when the dialog is drawn again (0391): the box that stands where a box of the same plot stood takes the picture as it is - made anew it '
+    + 'comes a moment later, and the text under it jumps meanwhile, so that Edit or Ask under a figure moved the document. A list is scrolled to where it stood once the pictures and '
+    + 'the notes are in their place - once, not before. A box of another plot takes none of them',
+    same(kept391, ['data:image/png;base64,ONE', true, 1, [[420, true, 1]]]) && same(otherPlot, ['101:2', false]) && same(otherBoxes, [true, false]), [kept391, otherPlot, otherBoxes]);
   delete S.records.t1.record.asked;
   S.head(CHAINS).open(); await tick();
   went.length = 0;

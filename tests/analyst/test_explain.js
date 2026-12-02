@@ -545,8 +545,23 @@ async function asked(where, question, answer) {
   check('the tools for a passage in a text are lent to the synthesis\'s document (0387), which is no tab: a text read, a passage found and marked in it, its note put under its paragraph - in '
     + 'a list at the end of its item - within the text given, and filled; the note\'s words are none of the text; and the words of a selection, read (0388). A mark outside the content '
     + 'pane is none of this module\'s: a click on it opens and shuts nothing in the pane',
-    same(lent, ['count,fill,find,held,key,lose,ours,put,read,sign,unmark,words,wrap', ['0:holds on clay', '1:cannot be told'], ['p', 'div.xp-note', 'ul'], 'Why there?', '1', 'li', false, 'synthesis\n\n0\nholds on clay'])
+    same(lent, ['count,fill,find,held,key,lose,most,ours,put,read,sign,unmark,words,wrap', ['0:holds on clay', '1:cannot be told'], ['p', 'div.xp-note', 'ul'], 'Why there?', '1', 'li', false, 'synthesis\n\n0\nholds on clay'])
     && openBefore === openAfter && E.build.note(lentNote).startsWith('<details open><summary>Why there?</summary>'), [lent, openBefore, openAfter]);
+  // ---- which of the texts a selection runs through holds most of it (0391): a heading, two paragraphs, a table that is no text to change, a note
+  const parted = doc.createElement('article'); doc.body.appendChild(parted);
+  parted.innerHTML = '<h2 data-part="heading">By soil type</h2><p data-part="one">The lead is <b>widest</b> on clay.</p><p data-part="two">On sand it is small.</p>'
+    + '<table><tr><td>+0.57 t/ha</td></tr></table><div class="xp-note">a note under it</div>';
+  const mostly = words => { const map = T.read(parted), at = T.most(map, pick(parted, words), node => node.parentElement.closest('[data-part]'));
+    return at && [at.part.getAttribute('data-part'), map.text.slice(at.from, at.to + 1)]; };
+  const mostOf = { within: mostly('widest on'), headingsEnd: mostly('eThe lead is widest on clay.'), headingWhole: mostly('By soil typeThe lead is widest on clay.'), intoNext: mostly('clay.On sand it is'),
+                   even: mostly('clay.On san'), mostlyHeading: mostly('By soil typeThe lead'), tableToo: mostly('small.+0.57 t/ha'), tableOnly: mostly('+0.57'), noteOnly: mostly('a note'), blanks: mostly(' ') };
+  parted.remove();
+  check('the text a selection is mostly in (0391): of the texts it runs through - each named by what the caller says a node stands in -, the one that holds most of its characters, blanks '
+    + 'not counted, with the words it holds of that one. A paragraph selected from its end to the line above begins at the heading\'s last letter, or takes the heading whole: it is the '
+    + 'paragraph\'s all the same - until then it was the heading\'s, where it began. A selection that runs on into the next text is the text\'s that holds more of it; of two that hold as '
+    + 'much, the first\'s. What it holds of a text that is none to name - a table, here - counts for nothing; one that holds only that, a note\'s words or blanks is no text\'s',
+    same(mostOf, { within: ['one', 'widest on'], headingsEnd: ['one', 'The lead is widest on clay.'], headingWhole: ['one', 'The lead is widest on clay.'], intoNext: ['two', 'On sand it is'],
+                   even: ['one', 'clay.'], mostlyHeading: ['heading', 'By soil type'], tableToo: ['two', 'small.'], tableOnly: null, noteOnly: null, blanks: null }), mostOf);
   // ---- what the module says for the report changed by hand (edit.js, 0390)
   const shown = [E.finished() === responses[currentResponseIndex], E.view('answer'), E.view('code')];
   responses[currentResponseIndex].status = 'framing'; const unfinished = E.finished(); delete responses[currentResponseIndex].status;

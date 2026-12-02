@@ -21,6 +21,11 @@
 // written again it is another, and the question before replacing says that the edits go. The box is the one the
 // Answer tab's report is changed in (edit.js, EditUI.box).
 //
+// The dialog is drawn whole whenever what it shows changes. Three things keep that from being felt (0391). It is not
+// drawn under a press: the text pressed on would be taken from under the pointer, and a button pressed would be
+// lost. A plot's picture on screen is kept, and every list is scrolled to where it stood once all is in its place: the
+// document stays where it was. And a press that began in the dialog does not shut it, wherever it ends.
+//
 // The dialog is opened from the Workflow map (workflowGraph.js, head()): until a synthesis is written, from the bar at
 // the top of the map - Create Synthesis -; then from its box over the chains, which lights the chains it is written
 // from under the pointer (0375: one box, dashed until written, did both). In Saved workflows, the card of a thread
@@ -89,6 +94,7 @@
                  edit: null };                              // the text of the document being changed by hand: which it is, as it was, as the box holds it
     const records = {};            // of each thread the page has asked about: {record} as the server keeps it, or {asking: true}
     let modal = null, opener = null;
+    let press = null;              // where a press under way began in the dialog: its element (ensureModal)
 
     const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const say = text => { if (text && typeof showSystemMessage === 'function') showSystemMessage(text); };
@@ -353,8 +359,17 @@
             else if (st.edit && form && form.classList.contains('xp-edit')) { st.edit.text = box.value; boxes().fit(box); form.querySelector('button[type="submit"]').disabled = !savable(st.edit); }
         });
         modal.addEventListener('submit', e => { e.preventDefault(); if (e.target.closest && e.target.closest('.xp-edit')) amend(); else send(); });
-        // the line of a question left with nothing typed goes
-        modal.addEventListener('focusout', e => { if (st.line && !st.line.question.trim() && e.target.closest && e.target.closest('.xp-ask')) { st.line = null; draw(); } });
+        // A press in the dialog, from where it began until it is over - wherever the pointer is let go; a text dragged
+        // ends without a mouse-up. The click that ends it comes before it is over, so the click knows where it began
+        modal.addEventListener('mousedown', e => { press = e.target; });
+        const over = () => { const on = press; if (on) setTimeout(() => { if (press === on) press = null; pressed(on); }, 0); };
+        document.addEventListener('mouseup', over);
+        document.addEventListener('dragend', over);
+        // The line of a question left with nothing typed goes: at once where the keyboard leaves it. The dialog is not
+        // drawn again under a press - the text pressed on would be taken from under the pointer and nothing could be
+        // selected, a button pressed would be lost (0391) -, so where a press leaves the line it goes when the press is
+        // over (pressed())
+        modal.addEventListener('focusout', e => { if (!press && e.target.closest && e.target.closest('.xp-ask')) unasked(); });
         // Enter ends a name of the outline, and saves a title or a heading of the document: each is one line
         modal.addEventListener('keydown', e => {
             if (e.key !== 'Enter' || !e.target.getAttribute) return;
@@ -374,6 +389,9 @@
         }, true);
         return modal;
     }
+    // The dialog drawn, whole. What stood in it stays where it stood: a plot's picture on screen is kept - made anew
+    // it comes a moment later, and the text under it jumps meanwhile (0391) -, and each list is scrolled to where it
+    // was once everything that has a height is in its place: the pictures, the notes, the box of a text
     function draw() {
         const m = ensureModal();
         if (!st.open) return;
@@ -381,16 +399,25 @@
         const body = st.step === 'doc' ? build.doc() : (st.step === 'outline' ? build.outline() : build.pick());
         const scrolled = Array.from(m.querySelectorAll('.sy-list, .sy-outline, .sy-docwrap, .sy-side')).map(el => [el.className, el.scrollTop]);
         const active = document.activeElement || document.body, cursor = FIELD.test(active.tagName) && m.contains(active) && active.closest('.xp-ask, .xp-edit') ? [active.selectionStart, active.selectionEnd] : null;
+        const shown = frames(m).map(el => ({ plot: plotIn(el), picture: el.querySelector('img') }));
         m.innerHTML = '<div class="sy-dlg" data-step="' + st.step + '">' + build.head(sub) + body + '</div>';
-        scrolled.forEach(([cls, top]) => { const el = m.querySelector('.' + cls.split(' ')[0]); if (el && top) el.scrollTop = top; });
-        drawPlots(m);
+        drawPlots(m, shown);
         dress();
         // the field typed in - a question's line, a text's box - is made anew with the dialog: it stays the one typed in, the cursor where it was
         const field = m.querySelector('.xp-ask input, .xp-edit textarea');
         if (field && field.closest('.xp-edit')) boxes().fit(field);
+        scrolled.forEach(([cls, top]) => { const el = m.querySelector('.' + cls.split(' ')[0]); if (el && top) el.scrollTop = top; });
         if (field && cursor) { field.focus(); field.setSelectionRange(cursor[0], cursor[1]); }
     }
     const FIELD = /^(INPUT|TEXTAREA)$/;
+    // The end of a press that began in the dialog, on `on`, once the browser has settled what it selected: the line of
+    // a question with nothing typed goes where the press was a click on the document that selected nothing. A press
+    // on what acts on one - a button, a link, a field, a plot, the line itself - is that thing's: what it does is not
+    // drawn over. And what a press selected stays selected: the line then goes with what is done next - Ask or Edit
+    // on the selection, a click, Escape
+    const ACTS = '[data-act], a, button, input, textarea, select, summary, label, .xp-ask';
+    function pressed(on) { if (!on.closest(ACTS) && !String(window.getSelection()).trim()) unasked(); }
+    function unasked() { if (st.line && !st.line.question.trim()) { st.line = null; draw(); } }
     // The plots - of the chains in Pick and in the outline, as the page holds them; of the document, as kept -, each a
     // picture of the plot drawn at the size it was made for, shrunk where it stands: its words shrink with it, so nothing
     // overlaps. A click opens the plot itself, full size (zoom())
@@ -399,8 +426,15 @@
         const id = el.getAttribute('data-plot');
         return plotsOf(entryOf(id.split(':')[0]))[Number(id.split(':')[1]) - 1];
     }
-    function drawPlots(m) {
-        Array.from(m.querySelectorAll('[data-plot], [data-figure]')).forEach(el => {
+    // the boxes of the plots in the dialog, in order; and which plot a box is of: a chain's, or the same one as the document keeps it
+    const frames = m => Array.from(m.querySelectorAll('[data-plot], [data-figure]'));
+    const plotIn = el => el.getAttribute('data-figure') || el.getAttribute('data-plot');
+    // `shown`: the plots that stood in the dialog before it was drawn again, in order, each with its picture: a box
+    // that stands where a box of the same plot stood takes that picture as it is
+    function drawPlots(m, shown) {
+        frames(m).forEach((el, k) => {
+            const was = shown[k];
+            if (was && was.picture && was.plot === plotIn(el)) { el.appendChild(was.picture); return; }
             const fig = figureOf(el), none = '<div class="sy-nofig">' + WORDS.noFigure + '</div>';
             if (!fig) { el.innerHTML = none; return; }
             if (fig.json && typeof Plotly === 'undefined') return;                   // nothing to draw with: the box stays empty
@@ -595,15 +629,18 @@
         }
     }
     // Where a selection in the document can be asked about: its passage - the document's text it holds, and which of
-    // its occurrences there - and the words selected. A selection in a note, or one that touches a marked passage, is
-    // at that note's passage: the question is a follow-up. Nothing while a step is being made or a text is being
-    // changed, or where the selection lies outside the document
+    // its occurrences there - and the words selected. A selection in a note, or one that touches a passage asked
+    // about, is at that note's passage: the question is a follow-up. A passage marked for a question still being
+    // typed is none asked about: a selection that touches it is its own (0391: the line of a question with nothing
+    // typed stays while text is selected). Nothing while a step is being made or a text is being changed, or where
+    // the selection lies outside the document
     function passageAt(range) {
         const text = article(), node = range.commonAncestorContainer, el = node.nodeType === 1 ? node : node.parentElement;
         if (!text || st.busy || st.edit || !text.contains(el)) return null;
-        const T = tools(), note = el.closest('.xp-note'), mark = note || Array.from(text.querySelectorAll('.xp-mark')).find(m => range.intersectsNode(m));
+        const T = tools(), all = notes(), asked = m => all[m.dataset.k] && all[m.dataset.k].asked.length;
+        const note = el.closest('.xp-note'), mark = note || Array.from(text.querySelectorAll('.xp-mark')).find(m => asked(m) && range.intersectsNode(m));
         const quote = T.words(range, Array.from(text.querySelectorAll('.xp-note')));      // a selection that runs across a note holds none of its words
-        if (mark) { const n = notes()[mark.dataset.k]; return n ? Object.assign({ passage: n.passage, at: n.at, quote }, ASK) : null; }
+        if (mark) { const n = all[mark.dataset.k]; return n ? Object.assign({ passage: n.passage, at: n.at, quote }, ASK) : null; }
         const map = T.read(text), span = T.held(map, range);
         if (!span) return null;
         const passage = map.text.slice(span[0], span[1] + 1);
@@ -662,14 +699,16 @@
         const doc = st.record.document, n = e.part === 'limitations' ? doc.limitations.length : (e.part === 'opening' || e.part === 'section' ? blocks(whole(doc, e)).length : 1);
         return n > 1 || !!e.text.trim();
     }
-    // The text a selection stands in, where it can be changed by hand: the one its first word lies in, with the words
-    // selected. Nothing in a note, in the numbers' table or under a figure; while a step is being made; or while a
-    // text is being changed already
+    // The text a selection can be changed in by hand: of the texts it runs through, the one that holds most of it
+    // (explain.js most(); until 0391 the one it began in - the heading, where a paragraph was selected from its end
+    // to the line above), with the words it holds of that text. What it holds of a note, of the numbers' table or of
+    // a figure's caption counts for no text. Nothing while a step is being made, or while a text is being changed
+    // already
     function partAt(range) {
-        const text = article(), node = range.startContainer, el = node.nodeType === 1 ? node : node.parentElement;
-        if (!text || st.busy || st.edit || !text.contains(el) || el.closest('.xp-note, .xp-lost')) return null;
-        const own = el.closest('[data-part]'), n = v => (v == null ? null : Number(v));
-        return own ? { part: own.dataset.part, sec: n(own.dataset.sec), block: n(own.dataset.block), quote: tools().words(range, Array.from(text.querySelectorAll('.xp-note'))) } : null;
+        const text = article();
+        if (!text || st.busy || st.edit) return null;
+        const T = tools(), map = T.read(text), at = T.most(map, range, node => node.parentElement.closest('[data-part]')), n = v => (v == null ? null : Number(v));
+        return at ? { part: at.part.dataset.part, sec: n(at.part.dataset.sec), block: n(at.part.dataset.block), quote: map.text.slice(at.from, at.to + 1) } : null;
     }
     // Edit on a selection: the text's box in its place, the cursor in it - the words selected are selected in the box
     // where the text has them once, so that typing replaces them. A question being typed, and the open note, go
@@ -703,9 +742,11 @@
     function unedit() { st.edit = null; draw(); }
 
     // ------------------------------------------------------------ what the person does
+    // A click on the page behind shuts the dialog - not one that ends a press begun in the dialog: text selected to
+    // the dialog's edge is let go out there (0391)
     function onClick(e) {
         const t = e.target;
-        if (t === modal) { close(); return; }
+        if (t === modal) { if (!press || press === modal) close(); return; }
         const b = t.closest ? t.closest('[data-act]') : null, mark = !b && t.closest ? t.closest('.xp-mark') : null;
         if (mark) setTimeout(() => toggle(mark.dataset.k), 0);      // what is selected is known once the browser has settled it
         if (!b || b.hasAttribute('disabled')) return;

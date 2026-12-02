@@ -2,8 +2,10 @@
 // the Answer tab, as in the synthesis; an edit changes the report itself, and no copy of the text before is kept).
 //
 // Text selected in the Answer tab of a finished analysis gets Edit on the bar (selection.js). Edit opens the part of
-// the report the selection begins in - a paragraph, a heading, a list, a table - where it stands, as the text it was
-// written as: plain, with its marks; a heading without them. Save keeps it; Cancel, or Escape, leaves it as it was.
+// the report the selection is mostly in (0391: until then the part it began in - the heading above, where a paragraph
+// was selected from its end to the line over it) - a paragraph, a heading, a list, a table - where it stands, as the
+// text it was written as: plain, with its marks; a heading without them. Save keeps it; Cancel, or Escape, leaves it
+// as it was.
 // In a heading Enter saves. A box emptied takes its part out of the report; a blank line in it makes two parts. One
 // text at a time, in the version on screen: the technical report, or its plain version.
 //
@@ -157,20 +159,27 @@
     }
 
     // ------------------------------------------------------------ Edit
-    // The part of the Answer tab a selection begins in, where it can be changed by hand, with the words selected:
-    // {chain, thread, part, quote}. Nothing outside the report's text, in what is drawn into it or in its list of
-    // sources; where no finished analysis is on screen or one is running; while a text is being changed already; and,
-    // once the chain's report was read, in a part that is none of the version's own text
+    // The part of the Answer tab a selection can be changed in by hand - of the parts it runs through, the one that
+    // holds most of it (explain.js most()) - with the words it holds of that part: {chain, thread, part, quote}.
+    // Nothing outside the report's text, in what is drawn into it or in its list of sources; where no finished
+    // analysis is on screen or one is running; while a text is being changed already. Once the chain's report was
+    // read, a part that is none of the version's own text is no part to change: what the selection holds of it counts
+    // for nothing
     function part(range) {
-        const entry = window.ExplainUI.finished(), body = answer(), node = range.startContainer, el = node.nodeType === 1 ? node : node.parentElement;
-        if (!entry || running() || changing() || !body || el === body || !body.contains(el) || el.closest(tools().ours + ', .answer-sources')) return null;
-        let top = el;
-        while (top.parentNode !== body) top = top.parentNode;
-        const report = kept[entry.chain_id];
-        if (report && blockOf(report, version(), top) == null) return null;
-        return { chain: entry.chain_id, thread: entry.thread_id, part: top, quote: tools().words(range, Array.from(body.querySelectorAll('.xp-note'))) };
+        const entry = window.ExplainUI.finished(), body = answer();
+        if (!entry || running() || changing() || !body) return null;
+        const T = tools(), report = kept[entry.chain_id], v = version(), own = new Map(), map = T.read(body);
+        const of = node => {
+            let top = node.parentElement;
+            if (top === body || top.closest('.answer-sources')) return null;
+            while (top.parentNode !== body) top = top.parentNode;
+            if (!own.has(top)) own.set(top, !report || blockOf(report, v, top) != null);
+            return own.get(top) ? top : null;
+        };
+        const at = T.most(map, range, of);
+        return at ? { chain: entry.chain_id, thread: entry.thread_id, part: at.part, quote: map.text.slice(at.from, at.to + 1) } : null;
     }
-    // Edit on a selection (selection.js): the box of the part it begins in, in the part's place, the cursor in it. The
+    // Edit on a selection (selection.js): the box of the part it is mostly in, in the part's place, the cursor in it. The
     // chain's report is read first where the page has not read it; one changed elsewhere since the chain's copy was
     // taken is shown as it stands, and nothing is opened
     function start(at) {

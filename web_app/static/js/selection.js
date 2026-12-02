@@ -17,6 +17,12 @@
 // Edit is on the bar where the text selected can be changed by hand: in the synthesis's document (0389) and in the
 // Answer tab of a finished analysis (0390, edit.js), where it opens the text the selection stands in.
 //
+// The bar stays with its selection (0391). Where the text is scrolled or the window resized it is put beside the
+// selection again, and it goes only when the selection is scrolled out of sight: until then it went at the first
+// scroll, also one of a few pixels that nobody meant, as a trackpad or a mouse makes when its button is let go. And
+// a press where text can be selected lets go of what is selected: the browser takes a press on selected text for the
+// start of dragging that text away, so the same passage selected a second time gave no selection, and no bar.
+//
 // window.SelectionUI = { initialize, send, unquote, plot }
 
 (function () {
@@ -30,12 +36,14 @@
     const WORDS = { ask: 'Ask', copy: 'Copy', copied: 'Copied', edit: 'Edit' };
     const GAP = 8;                              // from the bar to the selection, and to the window's edge
     const COPIED_MS = 900;                      // how long Copy says it has copied before the bar goes
+    const LINE = 16;                            // a line of text, in pixels: where the wheel counts in lines
 
     let bar = null;        // the bar, one for the page
     let pressed = false;   // the press under way began in the content pane, with the main button
     let later = 0;         // the timer that takes the bar away after a copy
     let place = null;      // where the passage quoted on the query box stands, with its words (explain.js place())
     let host = null;       // where the selection the bar stands beside lies (hosts())
+    let spot = null;       // how the bar stands by its selection: {dx: the pointer from the selection's left edge, over: it left the selection at its first line, view: what the text scrolls in}
 
     const byId = id => document.getElementById(id);
     const selected = () => { const s = window.getSelection(); return s && s.rangeCount ? s.toString().trim() : ''; };
@@ -64,9 +72,15 @@
         if (place && !window.ExplainUI.stands(place)) setQuote(null);
     }
 
-    // The bar outside the end of the selection the pointer left it at - over its first line or under its last, not on
-    // the selection. Where the window has no room there, at the other end; and where it has none at either - a
-    // selection taller than the window - at the window's edge on the pointer's side. With Ask only where the selection
+    // what a node's text scrolls in, up and down - the nearest element that does; none where only the page does
+    function scrolling(node) {
+        for (let el = node.nodeType === 1 ? node : node.parentElement; el && el !== document.body; el = el.parentElement) {
+            if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+        }
+        return null;
+    }
+
+    // The bar for a selection the pointer has just made (x, y: where it was let go), with Ask only where the selection
     // can be asked about, and Edit only where its text can be changed, where it lies (`from`)
     function show(range, x, y, from) {
         const box = range.getBoundingClientRect(), line = [...range.getClientRects()].find(r => r.height) || box;
@@ -76,10 +90,22 @@
         bar.classList.toggle('copies', !host.place(range));
         bar.classList.toggle('edits', !!(host.part && host.part(range)));
         bar.classList.add('on');
+        spot = { dx: x - box.left, over: y <= line.bottom, view: scrolling(range.commonAncestorContainer) };
+        stand(range);
+    }
+    // The bar put beside its selection as the selection stands now: outside the end the pointer left it at - over its
+    // first line or under its last, not on the selection. Where the window has no room there, at the other end; and
+    // where it has none at either - a selection taller than the window - at the window's edge on the pointer's side.
+    // Of a selection scrolled partly out of sight, the part in sight is what the bar stands beside; one wholly out of
+    // sight has no bar
+    function stand(range) {
+        const box = range.getBoundingClientRect(), view = spot.view ? spot.view.getBoundingClientRect() : box;
+        const top = Math.max(box.top, view.top, 0), bottom = Math.min(box.bottom, view.bottom, window.innerHeight);
+        if (bottom <= top) { hide(); return; }
         const w = bar.offsetWidth, h = bar.offsetHeight, low = window.innerHeight - h - GAP;
-        const over = box.top - h - GAP, under = box.bottom + GAP, [near, far] = y <= line.bottom ? [over, under] : [under, over];
-        const fits = top => top >= GAP && top <= low;
-        bar.style.left = Math.max(GAP, Math.min(x - w / 2, window.innerWidth - w - GAP)) + 'px';
+        const over = top - h - GAP, under = bottom + GAP, [near, far] = spot.over ? [over, under] : [under, over];
+        const fits = at => at >= GAP && at <= low;
+        bar.style.left = Math.max(GAP, Math.min(box.left + spot.dx - w / 2, window.innerWidth - w - GAP)) + 'px';
         bar.style.top = (fits(near) ? near : fits(far) ? far : Math.max(GAP, Math.min(near, low))) + 'px';
     }
 
@@ -142,15 +168,34 @@
         bar.querySelector('.ask').addEventListener('click', act('place', 'ask'));
         bar.querySelector('.edit').addEventListener('click', act('part', 'edit'));
         bar.querySelector('.copy').addEventListener('click', copy);
-        // a press anywhere but on the bar takes the bar away; one with the main button that begins where text can be
-        // selected may end as a selection there (the other buttons are the browser's: its own menu, its scrolling)
-        document.addEventListener('mousedown', e => { if (!bar.contains(e.target)) { hide(); pressed = e.button === 0 && !!hostOf(e.target); } });
+        // A press anywhere but on the bar takes the bar away; one with the main button that begins where text can be
+        // selected may end as a selection there (the other buttons are the browser's: its own menu, its scrolling).
+        // Such a press lets go of what is selected, as a press on the page does - but at once, not when it ends: left
+        // selected, a press on it would drag the text away and select nothing. Not a press that adds to the selection
+        // (Shift) or opens the browser's menu on it (Ctrl, on a Mac), the second of a double click, or one in a field
+        document.addEventListener('mousedown', e => {
+            if (bar.contains(e.target)) return;
+            hide();
+            pressed = e.button === 0 && !!hostOf(e.target);
+            if (pressed && selected() && !(e.detail > 1) && !e.shiftKey && !e.ctrlKey && !e.target.closest('input, textarea, [contenteditable]')) window.getSelection().removeAllRanges();
+        });
         document.addEventListener('mouseup', e => { if (pressed) { pressed = false; setTimeout(() => offer(e), 0); } });
-        // the bar goes, too, with what it stood beside: Esc, the window resized, the selection scrolled or gone - also
-        // gone from under it when its tab is drawn again, as a running analysis draws it, which the browser does not announce
+        // The bar stays with its selection where the text is scrolled or the window resized: put beside it again. It
+        // goes with it: Esc, the selection out of sight (stand()) or gone - also gone from under it when its tab is
+        // drawn again, as a running analysis draws it, which the browser does not announce
+        const follow = () => { if (bar.classList.contains('on') && selected()) stand(window.getSelection().getRangeAt(0)); };
         document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
-        document.addEventListener('scroll', e => { if (e.target.contains(window.getSelection().anchorNode)) hide(); }, true);
-        window.addEventListener('resize', hide);
+        document.addEventListener('scroll', e => { if (e.target.contains(window.getSelection().anchorNode)) follow(); }, true);
+        window.addEventListener('resize', follow);
+        // The wheel turned over the bar scrolls the text the bar stands by, as it does beside the bar: the bar lies over
+        // that text and is no part of it. The turn is taken from the browser, which by itself scrolls that text here
+        // and nothing there - except a turn it is in the middle of, begun beside the bar: that one it goes on with
+        bar.addEventListener('wheel', e => {
+            if (!e.cancelable) return;
+            const text = spot.view || document.scrollingElement, unit = e.deltaMode === 1 ? LINE : e.deltaMode === 2 ? text.clientHeight : 1;
+            e.preventDefault();
+            text.scrollBy(e.deltaX * unit, e.deltaY * unit);
+        }, { passive: false });
         document.addEventListener('selectionchange', settle);
         new MutationObserver(settle).observe(byId('contentOutput'), { childList: true, subtree: true });
         byId('queryQuote').querySelector('button').addEventListener('click', () => { setQuote(null); byId('queryInput').focus(); });

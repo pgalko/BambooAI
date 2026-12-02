@@ -125,9 +125,17 @@ const sent = () => calls[calls.length - 1];
   const A = chain(5, view(OWN, REPLAY));
   check('the Answer tab as the page draws it: the report\'s parts top to bottom, the session\'s line under them', same(parts(), ['H1', 'P', 'H2', 'OL', 'P', 'BLOCKQUOTE']), parts());
   const at = E.part(select('holds in five'));
-  check('part(): the part of the Answer tab a selection begins in - here the opening paragraph -, with the words selected and the chain it is of',
+  check('part(): the part of the Answer tab a selection lies in - here the opening paragraph -, with the words selected and the chain it is of',
     at && at.chain === 5 && at.thread === 't1' && at.part === body().elements[1] && at.quote === 'holds in five', at && [at.chain, at.quote]);
   const across = E.part(select('The lead holds in five of the six seasons.By soil'));
+  // a paragraph selected from its end to the line above: the selection begins at the title's last letter - or takes in the heading whole
+  const fromTitle = E.part(select('AOn the same soil, regime B gives ')), headingToo = E.part(select('By soil typeLoam: regime B leads by +0.49 t/ha.')), mostlyHeading = E.part(select('seasons.By soil type'));
+  check('... a selection that runs through several parts is the part\'s that holds most of it (0391), with the words it holds of that part: a paragraph selected from its end to the line '
+    + 'above - which begins at the last letter of the title over it, or takes the heading whole - is the paragraph\'s, and Edit opens it. Until then it was the part\'s it began in: the '
+    + 'heading. A selection that is mostly a heading\'s is the heading\'s',
+    fromTitle && fromTitle.part === body().elements[1] && fromTitle.quote === 'On the same soil, regime B gives' && headingToo && headingToo.part === body().elements[3]
+    && headingToo.quote === 'Loam: regime B leads by +0.49 t/ha.' && mostlyHeading && mostlyHeading.part === body().elements[2] && mostlyHeading.quote === 'By soil type',
+    [fromTitle && [fromTitle.part.tagName, fromTitle.quote], headingToo && [headingToo.part.tagName, headingToo.quote], mostlyHeading && [mostlyHeading.part.tagName, mostlyHeading.quote]]);
   const inCode = E.part(select('print', $('content-code')));
   body().elements[1].insertAdjacentHTML('beforeend', '<div class="xp-note">a note: what was asked</div>');
   const inNote = E.part(select('what was asked')), beside = E.part(select('holds in five'));
@@ -137,9 +145,9 @@ const sent = () => calls[calls.length - 1];
   body().insertAdjacentHTML('beforeend', '<section class="answer-sources"><h2>Sources</h2><ol><li>a page the report cites</li></ol></section>');
   const inSources = E.part(select('a page the report'));
   body().querySelector('.answer-sources').remove();
-  check('... a selection that runs on into the next part is its first part\'s; none in another tab, in a note drawn into the text, in the list of sources under the report, while an '
+  check('... a selection that runs on a word into the next part is its first part\'s; none in another tab, in a note drawn into the text, in the list of sources under the report, while an '
     + 'analysis runs, or of a chain that is no finished analysis - and a note in a part leaves the part\'s own words',
-    across && across.part === body().elements[1] && inCode === null && inNote === null && inSources === null && beside && beside.quote === 'holds in five' && whileRunning === null && unfinished === null,
+    across && across.part === body().elements[1] && across.quote === 'The lead holds in five of the six seasons.' && inCode === null && inNote === null && inSources === null && beside && beside.quote === 'holds in five' && whileRunning === null && unfinished === null,
     [!!across, inCode, inNote, inSources, whileRunning, unfinished]);
   const provisional = E.part(select('Replay reproduced'));
   check('... before the chain\'s report was read, a line the session put under the report is offered too: the page cannot yet tell it from the report\'s own', !!provisional && provisional.part.tagName === 'BLOCKQUOTE', provisional);
@@ -187,10 +195,11 @@ const sent = () => calls[calls.length - 1];
   const list = [parts()[3] + '|' + parts()[4], field().value];
   doc.dispatch('keydown', field(), { key: 'Escape' });
   check('a list is one part: its box holds every item, as written', same(list, ['OL.xp-held|FORM.xp-edit', LIST]), list);
-  const line = E.part(select('Replay reproduced'));
+  const line = E.part(select('Replay reproduced')), beside5 = E.part(select('.Replay reproduced the cited results'));
   E.start(provisional);
-  check('a line the session put under the report is none of the report\'s own text: once the report was read it is not offered, and Edit on it - offered before - opens nothing and says so',
-    line === null && !form() && same(said.splice(0), [W.fixed]), [line, said]);
+  check('a line the session put under the report is none of the report\'s own text: once the report was read it is not offered, and Edit on it - offered before - opens nothing and says so. '
+    + 'What a selection holds of it counts for nothing (0391): one that runs from the report\'s last paragraph far into the line is the paragraph\'s',
+    line === null && !form() && same(said.splice(0), [W.fixed]) && beside5 && beside5.part === body().elements[4] && beside5.quote === '.', [line, said, beside5 && [beside5.part.tagName, beside5.quote]]);
   // typing: the box grows
   E.start(E.part(select('holds in five')));
   Object.assign(field(), { scrollHeight: 90, offsetHeight: 24, clientHeight: 20 });

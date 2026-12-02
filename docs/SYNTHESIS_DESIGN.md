@@ -129,7 +129,9 @@ C moved the dialog aside to show the page's own query box.)
   content pane and the document are its two places). Copy copies as anywhere.
 - **Ask** opens a line under the passage's paragraph - in a list, at the end of the item -, the cursor in it: the
   question is typed where its answer will stand. Enter, or the button, sends it. Escape takes the line away and
-  leaves the dialog; so does leaving the line with nothing typed.
+  leaves the dialog; so does leaving the line with nothing typed - by the keyboard at once, by a press once the
+  press is over and was a click on the document that selected nothing (0391: the dialog is not drawn again under a
+  press, so the text pressed on can be selected and a button pressed is not lost).
 - **The answer** is one call (`answer()`, the `ask` part of `synthesis.md`) on the document, the numbers it keeps,
   the chains it is written from and what was asked before: a few plain sentences, no number the document or its
   chains do not hold, nothing computed. It shows as it is written. What takes a new result, or the document written
@@ -160,8 +162,13 @@ his mockup drew it, the paragraph opens where it stands, as plain text, with Sav
   the limitations. Not the key numbers' table, a figure or its caption, a heading every synthesis has, or what was
   asked.
 - **A text is drawn block by block.** What stands between blank lines - a paragraph, a list - is a block, drawn of
-  its own in a box that says which text it is a block of (`build.part`, `data-part`). Edit opens the block the
-  selection starts in.
+  its own in a box that says which text it is a block of (`build.part`, `data-part`). Edit opens the text that
+  holds most of the selection (0391, `ExplainUI.text.most`; until then the one it started in - the heading, where a
+  paragraph was selected from its end to the line above).
+- **The dialog is drawn whole** whenever what it shows changes, and stays where it was (0391): a plot's picture on
+  screen is kept - made anew it came a moment later, and the document under a figure jumped by the figure's height
+  when Ask or Edit was pressed -, and each list is scrolled to where it stood once the pictures, the notes and the
+  box are in their place. A press that began in the dialog does not shut it, wherever it ends.
 - **The box** stands where the block stood: the text as it was written - a chain cited as `[chain 2]`, which the box
   says stays a link -, in the text's own letters and as tall as its text. The cursor is in it, and the words
   selected are selected there where the text has them once, so typing replaces them. Save, or Cancel; Escape cancels

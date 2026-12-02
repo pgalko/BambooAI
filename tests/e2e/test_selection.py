@@ -9,6 +9,10 @@ goes with the question, and what was asked stands under the plot.
 Before, a query popup opened at every mouse-up and took the cursor, which dropped the selection: nothing could be
 copied out of a tab, and the popup lay on the text.
 
+The wrinkles of a selection made by hand (0391) are tried with the mouse as a person moves it: a paragraph selected
+from its end to the line above, the same words selected twice, the wheel turned, the pointer let go outside - in the
+Answer tab, and in the dialog of a thread's synthesis, opened here on a document of the suite's own.
+
     python3 tests/e2e/test_selection.py        # about two minutes; skips (exit 0) when playwright is not installed
     SHOTS=/tmp/shots python3 tests/e2e/test_selection.py      # and the bar, the quote and the notes as pictures
 
@@ -53,6 +57,16 @@ CODE = ('import pandas as pd\n\ndf = DS.load()\nmeans = df.groupby("regime")["yi
         'gap = means["B"] - means["A"]\nprint(means, gap)\n')
 OUTPUT = "regime B +0.42 t/ha over A  CI [0.18, 0.66]  n=96\nregime C -0.09 t/ha over A  CI [-0.33, 0.15]  n=96\n"
 THREAD, CHAIN = 3, 7
+# the document of a thread's synthesis (0391): five sections of two paragraphs, a figure under the first - enough to scroll
+SYNTHESIS = {"title": "Regime B is ahead of regime A on loam and on clay", "limitations": ["One site and six seasons [chain 1]."],
+             "opening": "Across the six seasons regime B gives more grain than regime A on loam and on clay [chain 1]. On sand the two cannot be told apart [chain 1].",
+             "sections": [{"heading": ("Loam", "Clay", "Sand", "The flooded plots", "What was left out")[k], "figures": ["7:1"] if k == 0 else [],
+                           "text": f"In part {k + 1} of the trial regime B gave more grain than regime A plot for plot, and the lead held in the dry seasons as in the wet ones. "
+                                   f"The plots of part {k + 1} were watered every third day through the season.\n\n"
+                                   f"Leaving the flooded plots of part {k + 1} out changes nothing about the order of the regimes, and nothing about the size of the lead. "
+                                   "They were kept and flagged."} for k in range(5)],
+             "numbers": [], "appendix": [], "flags": {}, "facts": {}, "plots": {"7:1": {"n": 1, "caption": "Yield by regime", "label": "1"}}, "cites": {"1": str(CHAIN)},
+             "kept": {"key": [str(CHAIN)], "supporting": []}, "chains": 1, "when": 1795950000, "cost": 0.01}
 FIGURE = '{"data": [{"type": "bar", "name": "yield, t/ha", "x": ["regime A", "regime B", "regime C"], "y": [6.1, 6.5, 6.0]}], "layout": {"title": {"text": "Mean yield by regime"}}}'
 # a picture drawn in the page, as a PNG's base64: three bars of the given height
 DRAW = """(tall) => { const c = document.createElement('canvas'); c.width = 600; c.height = 220; const g = c.getContext('2d'); g.fillStyle = '#161616'; g.fillRect(0, 0, 600, 220);
@@ -135,6 +149,19 @@ window.T = {
     const q = document.getElementById('queryQuote'), shot = q.querySelector('img'), b = shot.getBoundingClientRect();
     return { on: getComputedStyle(q).display !== 'none', words: q.querySelector('.t').textContent, picture: getComputedStyle(shot).display !== 'none' ? shot.getAttribute('src') : '', size: [b.width, b.height],
              mark: getComputedStyle(q.querySelector('svg')).display !== 'none', focus: document.activeElement.id || document.activeElement.nodeName }; },
+  ends(sel, nth) {     // an element's own text (0391): where its first and its last letter stand, its box, and what it says
+    const el = document.querySelectorAll(sel)[nth || 0], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = []; let n;
+    while ((n = walker.nextNode())) if (n.data.trim() && !n.parentElement.closest('.xp-note, .xp-lost, .xp-edit')) nodes.push(n);
+    const a = nodes[0], z = nodes[nodes.length - 1], r = document.createRange(), box = b => ({ x: b.x, y: b.y, w: b.width, h: b.height });
+    const lead = a.data.length - a.data.trimStart().length, tail = z.data.trimEnd().length;
+    r.setStart(a, lead); r.setEnd(a, lead + 1); const first = box(r.getBoundingClientRect());
+    r.setStart(z, tail - 1); r.setEnd(z, tail); const last = box(r.getBoundingClientRect());
+    return { first, last, box: box(el.getBoundingClientRect()), text: el.textContent.replace(/\\s+/g, ' ').trim() }; },
+  dialog() {           // the synthesis's dialog (0391): whether it is open, where its document is scrolled to, the box of a text being changed, the line of a question
+    const m = document.getElementById('synthesisModal'), open = !!m && getComputedStyle(m).display !== 'none', wrap = open && m.querySelector('.sy-docwrap');
+    const field = open && m.querySelector('.xp-edit textarea'), line = open && m.querySelector('.xp-ask'), says = e => e.textContent.replace(/\\s+/g, ' ').trim();
+    return { open, top: wrap ? Math.round(wrap.scrollTop) : null, box: field ? { text: field.value, y: Math.round(field.closest('form').getBoundingClientRect().y) } : null,
+             line: line ? { under: says(line.previousElementSibling), focus: document.activeElement === line.querySelector('input'), lines: m.querySelectorAll('.xp-ask').length } : null }; },
   scroller() {         // what scrolls the tab on screen
     let e = document.querySelector('#contentOutput .tab-content.active') || document.getElementById('contentOutput');
     while (e && !(e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement;
@@ -149,7 +176,8 @@ Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { windo
 # it - the answer in pieces, then everything asked about the analysis so far - or as the suite says (window.__explain);
 # what was asked about a chain is given when the page asks for it. The report of the analysis is given as the server
 # keeps it (0390), and one changed by hand is kept as sent, the guards' line under it as the suite says
-# (window.__checked). No other call is answered, so nothing arrives later to draw the page again under the test (the
+# (window.__checked). The plots of a synthesis's document are given as the suite says (window.__figures, 0391). No
+# other call is answered, so nothing arrives later to draw the page again under the test (the
 # executor's status check, answered, clears the tabs and opens the Data tab)
 def trim(value):
     """A value as a check's detail shows it: a picture's base64 cut short."""
@@ -167,6 +195,7 @@ window.authService = Object.assign(window.authService || {}, { fetch: (url, opts
   if (url.startsWith('/explain/')) return Promise.resolve({ ok: true, json: async () => ({ asked: window.__kept[url.split('/').pop()] || [] }) });
   if (url === '/report/edit') window.__report = Object.assign({}, window.__report, { [body.version]: { text: body.text, under: '\\n\\n> ' + window.__checked }, edited: 1796036700 });
   if (url.startsWith('/report/')) return Promise.resolve({ ok: true, json: async () => ({ report: window.__report }) });
+  if (/^\\/synthesis\\/[^/]+\\/figures$/.test(url)) return Promise.resolve({ ok: true, json: async () => ({ figures: window.__figures || {} }) });
   return new Promise(() => {}); } });
 window.__stream = body => { const key = String(body.chain_id), enc = new TextEncoder(), text = window.__reply, ms = window.__ms, pieces = text.match(/\\S+\\s*/g) || [];
   return Promise.resolve(new Response(new ReadableStream({ start(c) { let i = 0; const step = () => {
@@ -246,6 +275,19 @@ class Page:
         self.page.mouse.click(*point)
         self.page.wait_for_timeout(150)
         return self.state()
+
+    def press(self, button, opens=None):
+        """A button of the bar pressed, and what it opens waited for. Where no bar is up, or nothing opens, the check that follows says so: nothing is waited out."""
+        if not self.state()["on"]:
+            return False
+        self.page.click(f".selection-bar .{button}")
+        try:
+            if opens:
+                self.page.wait_for_selector(opens, timeout=5000)
+        except Exception:                                      # noqa: BLE001
+            return False
+        self.page.wait_for_timeout(300)
+        return True
 
     def elsewhere(self):
         """A press on the empty part of the tab strip, which clears the selection as any press on the page does."""
@@ -371,7 +413,13 @@ with sync_playwright() as pw:
     p.page.evaluate("T.scroller().scrollTop += 60")
     p.page.wait_for_timeout(150)
     after = p.state()
-    check("the tab scrolled: the bar goes (it would be left behind), the selection stays", s["on"] and not after["on"] and after["selected"] == PHRASE, (s, after))
+    p.page.evaluate("T.scroller().scrollTop += 900")
+    p.page.wait_for_timeout(150)
+    far = p.state()
+    check("the tab scrolled: the bar stays with its selection (0391) - moved up with it by as much, as far from it as it was - and the selection stays; scrolled out of sight, the bar "
+          "goes. Until then it went at the first scroll, also one of a few pixels that nobody meant",
+          s["on"] and after["on"] and after["selected"] == PHRASE and round(s["box"]["y"] - after["box"]["y"]) == 60 and round(s["bar"]["y"] - after["bar"]["y"]) == 60
+          and round(after["bar"]["x"]) == round(s["bar"]["x"]) and not far["on"] and far["selected"] == PHRASE, (s, after, far))
     p.page.evaluate("T.scroller().scrollTop = 0")
     p.page.wait_for_timeout(150)
     p.elsewhere()
@@ -401,7 +449,9 @@ with sync_playwright() as pw:
     after = p.state()
     p.page.set_viewport_size({"width": 1440, "height": 900})
     p.page.wait_for_timeout(200)
-    check("the window resized: the bar goes", s["on"] and not after["on"], (s, after))
+    check("the window resized: the text moved, and the bar is put beside the selection again (0391) - as far from it as it was",
+          s["on"] and after["on"] and after["selected"] == PHRASE and round(after["box"]["x"]) != round(s["box"]["x"])
+          and abs((after["bar"]["x"] - after["box"]["x"]) - (s["bar"]["x"] - s["box"]["x"])) < 1 and abs((after["bar"]["y"] - after["box"]["y"]) - (s["bar"]["y"] - s["box"]["y"])) < 1, (s, after))
     p.elsewhere()
 
     # ---- where no bar is offered, and where it only copies
@@ -928,6 +978,117 @@ with sync_playwright() as pw:
           quoted == [True, False] and again is not None and again["text"] == PARAGRAPH.replace(PHRASE, BY_HAND) and again["selected"] == "gave the highest" and left["box"] is None
           and "typed and left" not in left["text"] and left["first"] == ["H1", "P", "P", "OL"] and in_code == [True, False]
           and len([1 for url, _ in p.page.evaluate("window.__sent") if url.startswith("/report")]) == 2, (quoted, again, left["first"], in_code))
+    check("nothing went wrong on this page either", p.errors[p.offline:] == [], p.errors[p.offline:])
+    p.close()
+
+    # ---- the wrinkles of a selection made by hand (0391), in the Answer tab
+    p = Page(browser)
+    mid = lambda b: b["y"] + b["h"] / 2                        # noqa: E731
+    title, para = p.page.evaluate("T.ends('#content-answer .markdown-content > h1')"), p.page.evaluate("T.ends('#content-answer .markdown-content > p')")
+    end = (para["last"]["x"] + para["last"]["w"] - 1, mid(para["last"]))
+    opened = []                                                # the paragraph under the title selected from its last letter to its first, the pointer let go one line too high
+    for where, to in (("beside the title's words", (title["last"]["x"] + title["last"]["w"] + 120, mid(title["last"]))), ("on the title's first letter", (title["first"]["x"] + 1, mid(title["first"])))):
+        s = p.drag(end, to)
+        p.press("edit", "#content-answer .xp-edit textarea")
+        e = p.page.evaluate("T.edit()")
+        opened.append((where, s["on"], s["edits"], " ".join(s["selected"].split()), e["box"] and e["box"]["text"], e["first"]))
+        p.page.keyboard.press("Escape")
+        p.page.wait_for_timeout(200)
+    check("a paragraph selected from its last letter to its first, the pointer let go on the line above (0391): the selection then begins at the end of the title - or takes the title "
+          "whole - and Edit opened the title, which is where the selection began. Edit opens the text the selection is mostly in: the paragraph",
+          [o[1:3] for o in opened] == [(True, True)] * 2 and opened[0][3] == PARAGRAPH and opened[1][3] == title["text"] + " " + PARAGRAPH
+          and [o[4] for o in opened] == [PARAGRAPH] * 2 and [o[5] for o in opened] == [["H1", "P aside", "FORM", "P"]] * 2, opened)
+    first = p.select()
+    again = p.select()                                         # the same words a second time: the press lands on what is selected
+    words = p.lines(PHRASE)
+    part = p.drag((words[0]["x"] + 60, mid(words[0])), (words[-1]["x"] + words[-1]["w"] - 1, mid(words[-1])))      # ... and from the middle of what is selected to its end
+    check("the same words selected a second time (0391): the press lands on what is selected, which the browser takes for the start of dragging the text away - nothing was selected, "
+          "and no bar came. A press where text is selected lets go of what is selected: the words are selected anew, and so is a part of them, with the bar each time",
+          first["on"] and again["on"] and again["selected"] == PHRASE and part["on"] and 0 < len(part["selected"]) < len(PHRASE) and PHRASE.endswith(part["selected"]), (first["on"], again, part))
+    p.page.mouse.click(1300, 60)                               # a click on the tab strip: nothing selected
+    s = p.select()
+    p.page.mouse.move(1300, 500)                               # the pointer over the tab's text, away from the bar
+    p.page.mouse.wheel(0, 40)
+    p.page.wait_for_timeout(250)
+    a = p.state()
+    p.page.mouse.move(a["bar"]["x"] + a["bar"]["w"] / 2, a["bar"]["y"] + a["bar"]["h"] / 2)      # ... and over the bar
+    p.page.mouse.wheel(0, 30)
+    p.page.wait_for_timeout(250)
+    b = p.state()
+    moved = [round(s["box"]["y"] - a["box"]["y"]), round(s["bar"]["y"] - a["bar"]["y"]), round(a["box"]["y"] - b["box"]["y"]), round(a["bar"]["y"] - b["bar"]["y"]), p.page.evaluate("T.scroller().scrollTop")]
+    check("the wheel turned with a selection made (0391): the text scrolls and the bar stays beside the selection. Turned over the bar itself - which lies over the text and is no part "
+          "of it - it scrolls the text all the same", a["on"] and b["on"] and b["selected"] == PHRASE and moved == [40, 40, 30, 30, 70], (moved, a["on"], b["on"]))
+    check("nothing went wrong on this page either", p.errors[p.offline:] == [], p.errors[p.offline:])
+    p.close()
+
+    # ---- ... and in the dialog of a thread's synthesis: a document of five sections, a figure under the first
+    p = Page(browser)
+    p.page.evaluate("([doc, picture]) => { window.__figures = { '7:1': { png: 'data:image/png;base64,' + picture } }; SynthesisUI.records[String(currentData.thread_id)] = { record: { document: doc } }; SynthesisUI.open(); }",
+                    [SYNTHESIS, p.page.evaluate(DRAW, 200)])
+    p.page.wait_for_function("() => { const i = document.querySelector('#synthesisModal .sy-doc .sy-fig .pl img'); return i && i.complete && i.naturalWidth > 0; }", timeout=10000)
+    HEADING, BLOCK = "#synthesisModal .sy-doc h2[data-part='heading'][data-sec='1']", "#synthesisModal .sy-doc [data-part='section'][data-sec='1'][data-block='0'] p"
+    NEXT = "#synthesisModal .sy-doc [data-part='section'][data-sec='1'][data-block='1'] p"
+    dialog = lambda: p.page.evaluate("T.dialog()")             # noqa: E731
+    at = lambda sel: p.page.evaluate("s => T.ends(s)", sel)    # noqa: E731
+    p.page.evaluate("s => document.querySelector(s).scrollIntoView({ block: 'center' })", BLOCK)      # the second section's first paragraph, under the figure, in the middle of the dialog
+    p.page.wait_for_timeout(300)
+    head, block, start = at(HEADING), at(BLOCK), dialog()
+    same_picture = lambda: p.page.evaluate("() => (document.querySelector('#synthesisModal .sy-doc .sy-fig .pl img') || {}).mine === true")      # noqa: E731
+    p.page.evaluate("() => { document.querySelector('#synthesisModal .sy-doc .sy-fig .pl img').mine = true; }")      # the figure's picture as it stands on screen, told by a mark of the suite's own
+    s = p.drag((block["last"]["x"] + block["last"]["w"] - 1, mid(block["last"])), (head["last"]["x"] + head["last"]["w"] + 120, mid(head["last"])))
+    p.press("edit", "#synthesisModal .xp-edit textarea")
+    d, pictures = dialog(), [same_picture()]
+    p.page.keyboard.press("Escape")
+    p.page.wait_for_timeout(400)
+    back = at(BLOCK)
+    pictures.append(same_picture())
+    check("in the synthesis's document (0391): a paragraph selected from its last letter to its first, the pointer let go beside the heading above - Edit opens the paragraph, not the "
+          "heading",
+          start["open"] and start["top"] > 100 and s["on"] and s["edits"] and " ".join(s["selected"].split()) == block["text"] and d["box"] is not None and d["box"]["text"] == SYNTHESIS["sections"][1]["text"].split("\n\n")[0],
+          (start, s["on"], s["edits"], s["selected"][:60], d))
+    check("... and the document stays where it is (0391): the box stands where the paragraph stood, the document is scrolled as it was, and after Escape the paragraph stands where "
+          "it did. The figure above it keeps its picture, the one that stood there: made anew it came a moment later, and the document jumped by the figure's height",
+          d["box"] is not None and abs(d["box"]["y"] - round(block["box"]["y"])) <= 2 and d["top"] == start["top"] and abs(back["box"]["y"] - block["box"]["y"]) <= 2 and dialog()["top"] == start["top"]
+          and pictures == [True, True], (round(block["box"]["y"]), d, round(back["box"]["y"]), dialog()["top"], pictures))
+    forward = lambda b: p.drag((b["first"]["x"] + 1, mid(b["first"])), (b["last"]["x"] + b["last"]["w"] - 1, mid(b["last"])))      # noqa: E731
+    one, two = forward(at(BLOCK)), forward(at(BLOCK))          # the paragraph selected from its first letter to its last; and again, the press on what is selected
+    check("... the same paragraph selected twice: selected each time, with the bar", one["on"] and two["on"] and " ".join(two["selected"].split()) == block["text"], (one["on"], two["on"], two["selected"][:60]))
+    if not two["on"]:                                          # (said above: the paragraph selected afresh, so that the rest is tried)
+        p.page.mouse.click(*p.page.evaluate("T.at('#synthesisModal .sy-head', 40)"))
+        forward(at(BLOCK))
+    p.press("ask", "#synthesisModal .xp-ask input")            # Ask: the line under the paragraph, the cursor in it - and nothing is typed
+    asked, below = dialog(), at(NEXT)
+    s = forward(below)                                         # the next paragraph selected: the press takes the cursor out of the line
+    after, still = dialog(), at(NEXT)
+    p.press("ask", "#synthesisModal .xp-ask input")
+    moved = dialog()
+    check("Ask pressed and nothing typed, then the paragraph below selected (0391): the press took the cursor from the line, the line went, and the dialog was drawn again under the "
+          "press - nothing was selected. The dialog is not drawn under a press: the paragraph stays where it is and is selected, with the bar, and the line stays until something is done "
+          "- Ask on the new selection moves it there",
+          asked["line"] is not None and asked["line"]["focus"] and asked["line"]["under"] == block["text"] and s["on"] and s["edits"] and " ".join(s["selected"].split()) == below["text"]
+          and abs(still["box"]["y"] - below["box"]["y"]) <= 1 and after["line"] is not None and after["line"]["under"] == block["text"]
+          and moved["line"] is not None and moved["line"]["under"] == below["text"] and moved["line"]["lines"] == 1 and moved["line"]["focus"], (asked, s["on"], s["selected"][:60], after, moved))
+    entry = p.page.evaluate("() => { const b = [...document.querySelectorAll('#synthesisModal [data-act=\"toc\"]')].pop().getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }")
+    if moved["line"] is None:                                  # (said above: a line opened afresh, so that the rest is tried)
+        p.page.mouse.click(*p.page.evaluate("T.at('#synthesisModal .sy-head', 40)"))
+        forward(at(NEXT))
+        p.press("ask", "#synthesisModal .xp-ask input")
+    was = dialog()["top"]
+    p.page.mouse.click(*entry)                                 # the line still open with nothing typed: an entry of the contents clicked
+    p.page.wait_for_timeout(1200)
+    gone = dialog()
+    check("... and a button pressed while such a line is open does what it does at the first press (0391): an entry of the contents brings its part into view. Until then the press was "
+          "lost - the dialog was drawn again under it", gone["open"] and gone["top"] != was, (was, gone))
+    p.page.evaluate("s => document.querySelector(s).scrollIntoView({ block: 'center' })", BLOCK)
+    p.page.wait_for_timeout(300)
+    block = at(BLOCK)
+    panel = p.page.evaluate("() => { const b = document.querySelector('#synthesisModal > *').getBoundingClientRect(); return [b.x, b.y, b.right, b.bottom]; }")
+    s = p.drag((block["first"]["x"] + 1, mid(block["first"])), (panel[2] + 14, mid(block["last"])))      # the pointer let go on the page behind the dialog
+    out = dialog()
+    p.page.mouse.click(panel[2] + 14, 450)                     # a click on the page behind
+    p.page.wait_for_timeout(300)
+    check("text selected to the dialog's edge, the pointer let go on the page behind (0391): the dialog stays - it was shut -, and the paragraph is selected, with the bar. A click on "
+          "the page behind shuts it as before", panel[2] + 14 < 1440 and out["open"] and s["on"] and " ".join(s["selected"].split()) == block["text"] and not dialog()["open"], (panel, out, s["on"], s["selected"][:60], dialog()))
     check("nothing went wrong on this page either", p.errors[p.offline:] == [], p.errors[p.offline:])
     p.close()
     browser.close()

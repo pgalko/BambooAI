@@ -4,7 +4,8 @@
 // tests/analyst/test_explain.js). A plot is quoted whole, by its chat button, its picture beside its name. The
 // document of a thread's synthesis is a second place where text is selected (0387): Ask there is the synthesis's own.
 // Edit is on the bar where the place a selection lies in says its text can be changed by hand (0389): the synthesis's
-// document, and in the content pane the report of a finished analysis (edit.js, 0390).
+// document, and in the content pane the report of a finished analysis (edit.js, 0390). The bar stays with its
+// selection where the text is scrolled, and a press where text can be selected lets go of what is selected (0391).
 // The module is driven here on the mini DOM, with stand-ins for what the mini DOM has not - the browser's selection and
 // the boxes of its lines - and the page's hooks are read from the source. The real thing, in a real browser on the real
 // page, is tests/e2e/test_selection.py.
@@ -21,14 +22,17 @@ const doc = makeDocument(); global.document = doc;
 const $ = id => doc.getElementById(id);
 
 // the browser's selection, as far as the module asks: what is selected, the element it lies in, the boxes of its lines
-let picked = null;
+let picked = null, letGoOf = 0, measured = 0;       // what is selected; how often the page let go of it; how often it asked where the selection stands
 const selection = { get rangeCount() { return picked ? 1 : 0; }, toString: () => (picked ? picked.text : ''), get anchorNode() { return picked ? picked.within : null; },
-  getRangeAt: () => ({ commonAncestorContainer: picked.within, getBoundingClientRect: () => picked.box, getClientRects: () => picked.lines }) };
-const LINE = 19;
-const pick = (text, within, top = 165, lines = 1) => { picked = { text, within, box: { top, bottom: top + LINE * lines },
+  getRangeAt: () => ({ commonAncestorContainer: picked.within, getBoundingClientRect: () => { measured += 1; return picked.box; }, getClientRects: () => picked.lines }),
+  removeAllRanges: () => { letGoOf += 1; picked = null; } };
+const LINE = 19, LEFT = 700;          // a line's height; where the selected text begins, from the window's left edge
+const pick = (text, within, top = 165, lines = 1, left = LEFT) => { picked = { text, within, box: { top, bottom: top + LINE * lines, left },
   lines: Array.from({ length: lines }, (_, i) => ({ top: top + LINE * i, bottom: top + LINE * (i + 1), height: LINE })) }; };
 const onWindow = {};
 global.window = { innerWidth: 1440, innerHeight: 900, getSelection: () => selection, addEventListener: (type, fn) => { onWindow[type] = fn; } };
+// how an element scrolls its text, as the browser says it: here as the suite sets it on the element (`scrolls`)
+global.getComputedStyle = el => ({ overflowY: el.scrolls ? 'auto' : 'visible' });
 let copies = 0, canCopy = true; doc.execCommand = what => (what === 'copy' && canCopy ? (copies += 1, true) : false);
 // the page's watch on an element's contents: what is watched, and the callback, for the suite to call as the browser would
 const watched = []; global.MutationObserver = class { constructor(fn) { this.fn = fn; } observe(el, how) { watched.push([el, how, this.fn]); } };
@@ -93,17 +97,67 @@ const quoteOn = () => quote.classList.contains('on');
   await select(); press($('passage')); picked = null;
   check('nothing selected at the end of the press - a click, also one inside a selection: none', !(await letGo($('passage'), 800, 175)).on, at());
 
+  // ---- a press where text can be selected lets go of what is selected (0391)
+  const lets = (el, how) => { pick(PASSAGE, $('passage')); const was = letGoOf; doc.dispatch('mousedown', el, Object.assign({ button: 0 }, how)); return letGoOf - was; };
+  const lettingGo = { inPane: lets($('passage')), elsewhere: lets($('turn')), shift: lets($('passage'), { shiftKey: true }), ctrl: lets($('passage'), { ctrlKey: true }),
+                      second: lets($('passage'), { detail: 2 }), field: lets($('note')), other: lets($('passage'), { button: 2 }), bar: lets(bar.querySelector('.copy')) };
+  picked = null; const nothing = letGoOf; press($('passage'));
+  check('a press where text can be selected lets go of what is selected there (0391): the browser takes a press on selected text for the start of dragging the text away, and a passage '
+    + 'selected a second time gave no selection, and no bar. Not a press outside such a place, one that adds to the selection (Shift) or opens the browser\'s menu on it (Ctrl), the '
+    + 'second of a double click, one in a field, one with another button, or one on the bar - and with nothing selected there is nothing to let go',
+    same(lettingGo, { inPane: 1, elsewhere: 0, shift: 0, ctrl: 0, second: 0, field: 0, other: 0, bar: 0 }) && letGoOf === nothing, [lettingGo, letGoOf - nothing]);
+
   // ---- what takes it away
   const shown = async () => (await select()).on;
   const gone = [];
   if (await shown()) { doc.dispatch('keydown', null, { key: 'Escape' }); gone.push(['Esc', !at().on]); }
   if (await shown()) { press($('turn')); gone.push(['a press elsewhere', !at().on]); }
-  if (await shown()) { doc.dispatch('scroll', $('contentOutput')); gone.push(['the selection scrolled', !at().on]); }
-  if (await shown()) { onWindow.resize(); gone.push(['the window resized', !at().on]); }
   if (await shown()) { picked = null; doc.dispatch('selectionchange'); gone.push(['the selection gone', !at().on]); }
   if (await shown()) { picked = null; watched[0][2](); gone.push(['the selection gone from under it, its tab drawn again', !at().on]); }
-  check('the bar goes with Esc, a press elsewhere, the selection scrolled, the window resized, the selection gone - also from under it when the content pane is drawn again, which the page watches for itself',
-    gone.length === 6 && gone.every(g => g[1]) && watched.length === 1 && watched[0][0] === $('contentOutput') && same(watched[0][1], { childList: true, subtree: true }), gone);
+  check('the bar goes with Esc, a press elsewhere, the selection gone - also from under it when the content pane is drawn again, which the page watches for itself',
+    gone.length === 4 && gone.every(g => g[1]) && watched.length === 1 && watched[0][0] === $('contentOutput') && same(watched[0][1], { childList: true, subtree: true }), gone);
+
+  // ---- the bar stays with its selection (0391): the text scrolled, the window resized
+  const pane = $('contentOutput'), moveTo = (top, lines = 3, left = LEFT) => pick(PASSAGE, $('passage'), top, lines, left);
+  Object.assign(pane, { scrolls: true, scrollHeight: 3000, clientHeight: 700, getBoundingClientRect: () => ({ top: 100, bottom: 800 }) });      // the pane scrolls its text; this much of it is in sight
+  const below = await select(900, 215, PASSAGE, $('passage'), 165, 3);                          // let go on the last line: the bar under the selection
+  moveTo(105); doc.dispatch('scroll', pane); const scrolledUp = at();                           // the text scrolled by 60
+  moveTo(105, 3, LEFT - 40); onWindow.resize(); const resized = at();                           // the window made narrower: the text 40 to the left
+  moveTo(60); doc.dispatch('scroll', pane); const partly = at();                                // its first two lines above what is in sight
+  const over = await select(900, 170, PASSAGE, $('passage'), 165, 3);                           // let go on the first line: the bar over the selection
+  moveTo(60); doc.dispatch('scroll', pane); const overPartly = at();                            // ... which now begins above what is in sight
+  moveTo(790); doc.dispatch('scroll', pane); const atFoot = at();                               // ... and now at its foot: no room under what is in sight either way
+  moveTo(-200); doc.dispatch('scroll', pane); const outOfSight = at().on;
+  moveTo(165); doc.dispatch('scroll', pane); const back = at().on;
+  await select(900, 215, PASSAGE, $('passage'), 165, 3); picked = null; doc.dispatch('scroll', pane); onWindow.resize(); const noneSelected = at();
+  await select(900, 215, PASSAGE, $('passage'), 165, 3); const asked = measured; doc.dispatch('scroll', $('streamOutput')); const otherPane = measured - asked;
+  Object.assign(pane, { scrolls: false });
+  const withWindow = await select(900, 215, PASSAGE, $('passage'), 165, 3);                          // a text that scrolls with the page alone: the window is what it is seen through
+  moveTo(105); doc.dispatch('scroll', doc.body); const withPage = at();                         // the page scrolled: here its body, which holds everything as the document does
+  moveTo(40); doc.dispatch('scroll', doc.body); const abovePane = at();                         // above where the pane begins: nothing to this text, which the pane does not scroll
+  moveTo(-80); doc.dispatch('scroll', doc.body); const offPage = at().on;
+  check('the bar stays with its selection (0391): where the text is scrolled it is put beside the selection as that stands now - at the end the pointer left it at, the pointer\'s place '
+    + 'along it kept -, and so where the window is resized. Until then it went at the first scroll, also one of a few pixels nobody meant. Of a selection scrolled partly out of sight, '
+    + 'what is in sight is what the bar stands beside - what the text scrolls in, or the window; scrolled wholly out of sight the bar goes, and does not come back with it. A scroll '
+    + 'or a resize with nothing selected moves nothing, and a scroll of the other pane does not have the selection looked at',
+    same(below, { on: true, left: 833, top: 165 + 3 * LINE + 8 }) && same(scrolledUp, { on: true, left: 833, top: 105 + 3 * LINE + 8 }) && same(resized, { on: true, left: 793, top: 105 + 3 * LINE + 8 })
+    && same(partly, { on: true, left: 833, top: 60 + 3 * LINE + 8 }) && same(over, { on: true, left: 833, top: 125 }) && same(overPartly, { on: true, left: 833, top: 100 - 32 - 8 })
+    && same(atFoot, { on: true, left: 833, top: 790 - 32 - 8 }) && outOfSight === false && back === false && same(noneSelected, { on: true, left: 833, top: 165 + 3 * LINE + 8 })
+    && same(withWindow, { on: true, left: 833, top: 165 + 3 * LINE + 8 }) && same(withPage, { on: true, left: 833, top: 105 + 3 * LINE + 8 }) && offPage === false
+    && same(abovePane, { on: true, left: 833, top: 40 + 3 * LINE + 8 }) && otherPane === 0,
+    [below, scrolledUp, resized, partly, over, overPartly, atFoot, outOfSight, back, noneSelected, withWindow, withPage, abovePane, offPage, otherPane]);
+  // the wheel turned over the bar
+  const turned = []; pane.scrollBy = (x, y) => turned.push(['pane', x, y]); doc.scrollingElement = { clientHeight: 900, scrollBy: (x, y) => turned.push(['page', x, y]) };
+  const turn = (by, mode = 0, own = true, x = 0) => { let taken = false; bar.dispatch('wheel', bar, { deltaX: x, deltaY: by, deltaMode: mode, cancelable: own, preventDefault() { taken = true; } }); return taken; };
+  Object.assign(pane, { scrolls: true }); await select();
+  const takenFrom = [turn(30), turn(-3, 1), turn(1, 2), turn(30, 0, false)];                    // in pixels, in lines, in pages; and a turn the browser is in the middle of
+  Object.assign(pane, { scrolls: false }); await select();
+  takenFrom.push(turn(30, 0, true, 2));
+  delete pane.getBoundingClientRect; delete pane.scrollBy;
+  check('the wheel turned over the bar scrolls the text the bar stands by - what that text scrolls in, or the page -, as it does beside the bar: by what the wheel says, in pixels, in '
+    + 'lines or in pages. The bar lies over the text and is no part of it, and what the browser scrolls by itself there differs from case to case: the turn is taken from it - except '
+    + 'one it is in the middle of, begun beside the bar and not to be stopped, which it goes on with',
+    same(turned, [['pane', 0, 30], ['pane', 0, -48], ['pane', 0, 700], ['page', 2, 30]]) && same(takenFrom, [true, true, true, false, true]), [turned, takenFrom]);
   const stays = [];
   if (await shown()) { doc.dispatch('scroll', $('streamOutput')); stays.push(['the other pane scrolled', at().on]); }
   if (at().on) { doc.dispatch('selectionchange'); stays.push(['the selection changed and still there', at().on]); }
@@ -260,7 +314,7 @@ const quoteOn = () => quote.classList.contains('on');
   const lateThere = [report.started.length, at().on];
   const notThere = [(await select()).on, bar.classList.contains('edits')];
   delete window.EditUI;
-  check('Edit in the content pane (0390): the bar has it where the report\'s module says the part a selection begins in can be changed - beside Ask, which is explain.js\'s to say -; '
+  check('Edit in the content pane (0390): the bar has it where the report\'s module says a part the selection runs through can be changed - beside Ask, which is explain.js\'s to say -; '
     + 'pressed, the part is handed to that module, the bar goes, and nothing is quoted on the query box. Where that module says no - or no longer says yes when Edit is pressed - the bar has '
     + 'no Edit, and nothing is opened',
     same(inReport, [true, true, false]) && same(openedThere, [[PASSAGE], false, false]) && same(lateThere, [1, false]) && same(notThere, [true, false]) && report.parts.every(Boolean),

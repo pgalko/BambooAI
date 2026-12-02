@@ -30,7 +30,8 @@
 //
 // The report in the Answer tab can be changed by hand (edit.js, 0390): the finished analysis on screen and the version
 // of its report in view are said here for that module too, and the box a text is changed in is one of the things
-// drawn into a text - no part of it, as a note is none.
+// drawn into a text - no part of it, as a note is none. Which text a selection is mostly in - a paragraph, the
+// heading over it - is told here as well (0391, most()): Edit opens that one.
 //
 // window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build, finished, view, text }
 
@@ -140,14 +141,34 @@
         for (let i = 0; i <= n.at; i++) { k = map.text.indexOf(n.passage, k + 1); if (k < 0) return null; }
         return [k, k + n.passage.length - 1];
     }
-    // the first and the last character of a tab's text that a selection holds, the blanks at its ends left out
-    function held(map, range) {
-        let a = -1, b = -1, node = null, inside = false;
+    // the characters of a tab's text that a selection holds, blanks left out: their places in the text, in order
+    function chars(map, range) {
+        const out = [];
+        let node = null, inside = false;
         for (let k = 0; k < map.text.length; k++) {
             if (map.nodes[k] !== node) { node = map.nodes[k]; inside = range.intersectsNode(node); }
-            if (inside && map.text[k] !== ' ' && range.comparePoint(node, map.offs[k]) === 0 && range.comparePoint(node, map.offs[k] + 1) === 0) { if (a < 0) a = k; b = k; }
+            if (inside && map.text[k] !== ' ' && range.comparePoint(node, map.offs[k]) === 0 && range.comparePoint(node, map.offs[k] + 1) === 0) out.push(k);
         }
-        return a < 0 ? null : [a, b];
+        return out;
+    }
+    // the first and the last character of a tab's text that a selection holds, the blanks at its ends left out
+    function held(map, range) {
+        const all = chars(map, range);
+        return all.length ? [all[0], all[all.length - 1]] : null;
+    }
+    // Of the texts a selection runs through, the one that holds most of it - the first, of two that hold as much -
+    // with the first and the last character it holds of that one: {part, from, to}. `of` names the text a node stands
+    // in - nothing where it stands in none: its characters count for no text. A selection made with the mouse seldom
+    // ends where it was meant to (0391): it begins at the end of the heading above, or takes in a word of the next
+    // paragraph. Nothing where the selection holds no character of any text
+    function most(map, range, of) {
+        const all = [];
+        let node = null, own = null;
+        chars(map, range).forEach(k => {
+            if (map.nodes[k] !== node) { node = map.nodes[k]; const part = of(node); own = part == null ? null : all.find(x => x.part === part) || all[all.push({ part, from: k, to: k, n: 0 }) - 1]; }
+            if (own) { own.n += 1; own.to = k; }
+        });
+        return all.reduce((best, x) => (best && best.n >= x.n ? best : x), null);
     }
 
     // ------------------------------------------------------------ marks
@@ -422,5 +443,5 @@
     window.ExplainUI = { initialize, place, figure, picture, stands, ask, holds, restore, plain, build, finished, view,
                          // a passage in a text - read, found, marked, its note put under it, a selection's words: the synthesis's document uses
                          // these too; and what is drawn into a text, as a selector (edit.js)
-                         text: { key, sign, read, count, find, held, wrap, unmark, lose, put, fill, words, ours: OURS } };
+                         text: { key, sign, read, count, find, held, most, wrap, unmark, lose, put, fill, words, ours: OURS } };
 })();

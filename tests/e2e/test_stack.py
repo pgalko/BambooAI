@@ -237,7 +237,8 @@ def walk_synthesis(page, mod, wa, edition, user):
     Every call is the Synthesis seat's, under one chain of its own; the writing is the one query. Then a
     chain's box clicked makes the drawer's other maps that chain's, and Go to chain brings it on screen (0375). The document is asked about (0387): words selected in it get the page's
     bar, Ask opens a line under the paragraph, and the answer is a note there, kept with the synthesis. Its texts are changed by hand (0389): the bar's Edit opens the paragraph where
-    it stands, as plain text, and Save keeps it with the synthesis - no call, no query. Returns the thread; the map is left open on the chain that was on screen."""
+    it stands, as plain text, and Save keeps it with the synthesis - no call, no query. A selection made by hand seldom ends where it was meant to (0391): a paragraph selected from its
+    end to the line above is still the paragraph's to change, and words selected twice are selected twice. Returns the thread; the map is left open on the chain that was on screen."""
     tid, on = page.evaluate("() => [String(currentData.thread_id), String(currentData.chain_id)]")
     rows0, month0 = len(usage_rows(wa, edition, user)), month_queries(page)
     open_maps(page, "workflow")
@@ -410,6 +411,30 @@ def walk_synthesis(page, mod, wa, edition, user):
     check("words selected under the open note while the note stands at the document's upper edge, partly out of sight (0388): the bar comes and stays, with Ask, and the document does "
           "not move - until then the note was taken out of the layout while the words selected were read, the document moved under the selection, and the bar went as soon as it came",
           edge[0] > 0 and edge[1:] == [-40, True] and under == [True, True, "It found this", edge[0]], (edge, under))
+    # a selection as a hand makes it (0391): the first paragraph of a section from its last letter upwards, the pointer let go beside the heading over it; then words of it selected twice
+    para = "#synthesisModal .sy-doc [data-part='section'][data-sec='0'][data-block='0']"
+    page.evaluate("s => document.querySelector(s).scrollIntoView({ block: 'center' })", para)
+    page.wait_for_timeout(300)
+    ends = page.evaluate("""(sel) => { const last = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), all = []; let n; while ((n = w.nextNode())) if (n.data.trim()) all.push(n);
+            const z = all[all.length - 1], k = z.data.trimEnd().length, r = document.createRange(); r.setStart(z, k - 1); r.setEnd(z, k); const b = r.getBoundingClientRect(); return [b.right, b.top + b.height / 2]; };
+        const block = document.querySelector(sel), says = e => e.textContent.replace(/\\s+/g, ' ').trim();
+        return { last: last(block), heading: last(block.previousElementSibling), over: block.previousElementSibling.dataset.part, says: says(block) }; }""", para)
+    page.mouse.move(ends["last"][0] - 1, ends["last"][1])
+    page.mouse.down()
+    page.mouse.move(ends["heading"][0] + 100, ends["heading"][1], steps=6)
+    page.mouse.up()
+    page.wait_for_timeout(500)
+    upward = page.evaluate("""() => { const b = document.querySelector('.selection-bar'), r = getSelection().getRangeAt(0), at = SynthesisUI.edits.part(r), from = r.startContainer.parentElement.closest('[data-part]');
+        return { bar: b.classList.contains('on') && b.classList.contains('edits'), begins: from && from.dataset.part, opens: at && [at.part, at.sec, at.block], words: at && at.quote }; }""")
+    twice, some = [], " ".join(ends["says"].split()[:3])
+    for _ in range(2):                                    # the second press lands on what the first selected
+        select_words(page, para, some, into_view=False)
+        page.wait_for_timeout(500)
+        twice.append(page.evaluate("() => [document.querySelector('.selection-bar').classList.contains('on'), String(getSelection())]"))
+    check("a selection as a hand makes it, in the synthesis's document (0391): a paragraph selected from its last letter upwards, the pointer let go beside the heading over it, begins "
+          "at the heading's end - Edit is on the bar, and the text it would open is the paragraph, not the heading: the text that holds most of the selection. The same words selected "
+          "a second time, the press on what is selected, are selected again with the bar - until then the browser dragged them, and nothing was selected",
+          ends["over"] == "heading" and upward == {"bar": True, "begins": "heading", "opens": ["section", 0, 0], "words": ends["says"]} and twice == [[True, some]] * 2, (ends, upward, twice))
     # the document's texts changed by hand (0389): words selected with the mouse, the bar's Edit, the paragraph as plain text where it stood, typed into, Save
     rows2, month2 = len(usage_rows(wa, edition, user)), month_queries(page)
     block = "#synthesisModal .sy-doc [data-part='section'][data-block='1']"
