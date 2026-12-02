@@ -1352,8 +1352,9 @@ class BambooAI:
         """One more version of a framing run's brief, as the person left it; the question follows when they changed
         it. `step`: the step of the conversation on their screen, where they made the change - the change is a step
         of its own, which follows it (analyst/steps.py). No draft is drawn for it: a figure the change left as it
-        was keeps its draft, and one it changed - with the question, every one - has none until the Pathfinder next
-        replies. Returns the framing, or None when the run is not one being framed."""
+        was keeps its draft - under another question too, where its numbers are made up (0396) -, and one whose
+        draft was computed for the question as it stood has none until the Pathfinder next replies. Returns the
+        framing, or None when the run is not one being framed."""
         from analyst import brief as briefs, draft, steps
         nb = self._thread_notebook(thread_id)
         run = nb.runs.get(str(run_id))
@@ -1458,7 +1459,10 @@ class BambooAI:
 
         The model is given what was drawn before (0395): the code of the analyses the question follows, from the
         thread's record, and of the saved analyses the brief builds on (_saved_code). A figure they drew is
-        drafted the way they drew it."""
+        drafted the way they drew it.
+
+        Only a figure without a draft is drawn (0396): one on made-up numbers that stays as it is keeps its draft
+        whatever becomes of the question, and its plot is kept under the figure alone (draft.place)."""
         from analyst import brief as briefs, draft
         figures = draft.due(run.framing)
         if not figures:
@@ -1474,8 +1478,8 @@ class BambooAI:
             made = draft.draw(llm, self._run_draft, run, figures, saved=self._saved_code(briefs.latest(run.framing)),
                               followed=draft.code_of(self.notebook, run.id))
             plots = draft.Plots(self._user_storage())
-            for key, got in made["drawn"].items():
-                plots.put(self.notebook.thread_id, run.id, key, got["plot"])
+            for got in made["drawn"].values():
+                plots.put(self.notebook.thread_id, run.id, got["place"], got["plot"])
         except Exception as exc:                               # noqa: BLE001
             logger.exception("The draft of the figures could not be drawn")
             made = draft.lost(f"it could not be drawn: {str(exc).strip().splitlines()[-1][:200] if str(exc).strip() else type(exc).__name__}", len(replies))

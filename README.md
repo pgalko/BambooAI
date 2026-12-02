@@ -283,7 +283,8 @@ through with you in the left pane, and the brief builds up on its own tab.
 - **Checks.** What the brief rests on is looked up in the data and marked *holds*, *does not hold* or *cannot be
   checked*. The Pathfinder may also propose up to two other explanations; you tick the ones to test.
 - **Figures.** Ask for a figure and a draft appears in the brief. It shows the kind of plot, its axes and what is
-  plotted; the final look is the analysis's to choose. A draft drawn on made-up numbers is marked so.
+  plotted; the final look is the analysis's to choose. A draft drawn on made-up numbers is marked so. A figure you
+  leave as it is keeps its draft, and a change to one starts from the draft you are looking at.
 - **Follow-ups.** On a question that follows an analysis, the Pathfinder has that analysis's report and the figures
   you agreed for it, and the draft of a figure drawn before is drawn the same way. It also has the agreed figures of
   a saved analysis it finds.

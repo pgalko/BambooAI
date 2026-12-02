@@ -2963,18 +2963,20 @@ try:
     _plotf = lambda k: os.path.join(work, "storage", "u1", "drafts", str(_tf), str(_cf), f"{k}.json")      # noqa: E731
     _got2 = _wac.get(f"/architect/draft/{_tf}/{_cf}/{_kf[1]}")
     check("/architect/say, the figures and their draft (0310): the figures a reply gives are the brief's from that reply on - a version of the Pathfinder's, each figure a description and no more: "
-          "points a reply gives are not kept. The framing names each figure's key beside its version. A draft follows the reply in the same exchange: the stream first carries the framing with the "
+          "points a reply gives are not kept. The framing names each figure's key beside its version - once drawn, the key its draft is kept under: the figure's alone where its numbers are made up, "
+          "its own under the question where it was computed, each with the cell that drew it (0396). A draft follows the reply in the same exchange: the stream first carries the framing with the "
           "reply - the page shows it while the draft is drawn - and ends on the framing with the draft's turn: each figure drawn, with what its numbers are, the seconds, the cost, its call",
           _stf == 200 and (_ff["versions"][-1]["by"], _ff["versions"][-1]["changed"]) == ("architect", ["figures.0", "figures.1", "figures.2"])
           and [f["title"] for f in _bf["figures"]] == ["Hours of each arm", "The rule given", "Hours by month"] and _bf["figures"][1]["series"] == [{"name": "the rule"}]
-          and _kf == [_draft.key("Chart the hours of each arm.", f) for f in _bf["figures"]] and len(set(_kf)) == 3
+          and _kf == [_draft.key("Chart the hours of each arm." if n == 1 else "", f) for n, f in enumerate(_bf["figures"])] and len(set(_kf)) == 3
           and len(_midf) == 1 and _lnf.index(_midf[0]) < len(_lnf) - 1 and str(_midf[0]["chain_id"]) == str(_cf) and _midf[0]["framing"]["turns"][-1]["who"] == "architect"
-          and "drafts" not in _midf[0]["framing"] and _midf[0]["framing"]["versions"] == _ff["versions"]
+          and "drafts" not in _midf[0]["framing"] and _midf[0]["framing"]["versions"][-1]["keys"] == [_draft.key("Chart the hours of each arm.", f) for f in _bf["figures"]]
+          and [{k: x for k, x in v.items() if k != "keys"} for v in _midf[0]["framing"]["versions"]] == [{k: x for k, x in v.items() if k != "keys"} for v in _ff["versions"]]
           and [t["who"] for t in _ff["turns"]] == ["person", "architect", "draft"]
           and {k: v for k, v in _ff["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "draft", "drawn": [{"title": "Hours of each arm", "basis": "made up"}, {"title": "The rule given", "basis": "computed"},
                                                                                                            {"title": "Hours by month", "basis": "made up"}], "v": 2, "call": 1}
           and _ff["turns"][-1]["secs"] > 0 and _ff["turns"][-1]["cost"] > 0
-          and _ff["drafts"] == {_kf[0]: {"basis": "made up"}, _kf[1]: {"basis": "computed"}, _kf[2]: {"basis": "made up"}} and _ff["draft_calls"] == 1, (_ff["turns"][-1], _ff.get("drafts"), _kf))
+          and _ff["drafts"] == {_kf[0]: {"basis": "made up", "cell": 1}, _kf[1]: {"basis": "computed", "cell": 1}, _kf[2]: {"basis": "made up", "cell": 1}} and _ff["draft_calls"] == 1, (_ff["turns"][-1], _ff.get("drafts"), _kf))
     import re as _re_r
     _routes_src = open(os.path.join(ROOT, "web_app", "architect_routes.py"), encoding="utf-8").read()
     _routes = _re_r.findall(r"@architect_bp\.route\('([^']+)'[^\n]*\)\n(@requires_auth\n)?", _routes_src)      # this suite's sign-in is a stand-in: that each route asks for one is read off the source
@@ -3023,15 +3025,16 @@ try:
           _fx1["versions"][-1]["keys"][0] == _kf[0] and _kx not in _kf and [t["who"] for t in _fx1["turns"]][-3:] == ["person", "architect", "draft"]
           and {k: v for k, v in _fx1["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "draft", "drawn": [], "missing": ["The rule given"], "v": 4, "call": 3,
               "failed": "the cell was not run: it imports os: a draft imports numpy, scipy, pandas, plotly and the standard maths modules, and nothing else"}
-          and _fx1["drafts"][_kx] == {"failed": _fx1["turns"][-1]["failed"], "tries": 1} and _fx1["drafts"][_kf[0]] == {"basis": "made up"} and "1. \"The rule given\" - a scatter of points; x: x; y: y\n" in state["draft_seen"][1][3]
+          and _fx1["drafts"][_kx] == {"failed": _fx1["turns"][-1]["failed"], "tries": 1} and _fx1["drafts"][_kf[0]] == {"basis": "made up", "cell": 1} and "1. \"The rule given\" - a scatter of points; x: x; y: y\n" in state["draft_seen"][1][3]
           and "Hours of each arm" not in state["draft_seen"][1][3].split("THE DRAFT BEFORE")[0] and "\n\nTHE DRAFT BEFORE:\n```python\n" + _cell_f + "\n```\n\n" in state["draft_seen"][1][3]
           and _fx2["drafts"][_kx] == {"failed": "the cell failed: ValueError: still wrong", "tries": 2} and _fx2["turns"][-1]["call"] == 5 and _fx2["draft_calls"] == 5 and len(state["draft_seen"]) == 5
           and [t["who"] for t in _fx3["turns"]][-2:] == ["person", "architect"] and _fx3["drafts"] == _fx2["drafts"] and len(state["draft_seen"]) == 5 and not os.path.exists(_plotf(_kx)),
           (_fx1["turns"][-1], _fx2["drafts"].get(_kx), len(state["draft_seen"])))
-    # the question changed by hand: every figure is under another key and has no draft, until the Pathfinder next replies - and a round that breaks off is a round that drew nothing
+    # the question changed by hand (0396): a figure on made-up numbers keeps its draft under the new wording; the one without a draft is due when the Pathfinder next replies - and a
+    # round that breaks off is a round that drew nothing
     _bx = _fx3["versions"][-1]["brief"]
-    _fh = _wac.post("/architect/brief", json={"thread_id": _tf, "chain_id": _cf, "changed": ["question", "figures"],
-                                              "brief": {**_bx, "question": "Chart the hours of each arm, in all.", "figures": _bx["figures"][:1]}}).get_json()["framing"]
+    _fh = _wac.post("/architect/brief", json={"thread_id": _tf, "chain_id": _cf, "changed": ["question"],
+                                              "brief": {**_bx, "question": "Chart the hours of each arm, in all."}}).get_json()["framing"]
     _kh = _fh["versions"][-1]["keys"]
     state["architect"], state["draft"] = [json.dumps({"say": "A draft is being drawn."}), json.dumps({"say": "Drawn."})], ["```python\nx = 1\n```", "```python\n" + _cell_f + "\n```"]
     BAMBOO._run_draft = lambda code: (_ for _ in ()).throw(RuntimeError("the sandbox is away\nit did not answer"))
@@ -3048,18 +3051,57 @@ try:
         _fh2 = _say({"thread_id": _tf, "chain_id": _cf, "text": "Once more."})[1][-1]["architect"]["framing"]
     finally:
         FakeModels.config["agent_configs"], BAMBOO._saved_code, BAMBOO._run_draft = _seats_was, _saved_was, _run_was
-    check("the question changed by hand, and a round that breaks off (0310): under another wording the figure has another key and no draft - none is drawn for a change made by hand. The Pathfinder's "
-          "next reply has it drawn; where the round breaks off - the sandbox away - the exchange stands, the turn says so in its last line, and the call it made is counted; the round after "
-          "draws the figure, the cell before it in the prompt - on the figures' seat where the configuration has one, not the Pathfinder's, with the code of the saved analysis the brief builds "
-          "on, and with the reply already on the thread's record when the cell runs",
-          len(_kh) == 1 and _kh[0] not in _fx3["drafts"] and _fh["drafts"] == _fx3["drafts"] and _kh[0] == _draft.key("Chart the hours of each arm, in all.", _bx["figures"][0])
-          and {k: v for k, v in _fh1["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "draft", "drawn": [], "missing": ["Hours of each arm"], "failed": "it could not be drawn: it did not answer", "v": 5, "call": 6}
-          and _fh1["drafts"][_kh[0]] == {"failed": "it could not be drawn: it did not answer", "tries": 1}
-          and _fh2["drafts"][_kh[0]] == {"basis": "made up"} and _fh2["turns"][-1]["call"] == 7 and _fh2["turns"][-1]["drawn"] == [{"title": "Hours of each arm", "basis": "made up"}]
-          and os.path.isfile(_plotf(_kh[0])) and state["draft_seen"][-1][3].startswith("QUESTION:\nChart the hours of each arm, in all.\n\nFIGURES TO DRAW:\n1. \"Hours of each arm\" - bars;")
+    _fh3 = _wac.post("/architect/brief", json={"thread_id": _tf, "chain_id": _cf, "changed": ["figures"],
+                                               "brief": {**_fh2["versions"][-1]["brief"], "figures": _bx["figures"][:1]}}).get_json()["framing"]      # the cross on the second figure
+    check("the question changed by hand, and a round that breaks off (0310; 0396): under another wording a figure on made-up numbers keeps its key and its draft, and the one that had no draft has "
+          "another key - none is drawn for a change made by hand. The Pathfinder's next reply has that one drawn, and it alone; where the round breaks off - the sandbox away - the exchange "
+          "stands, the turn says so in its last line, and the call it made is counted; the round after draws the figure, from the cell of the draft that stands - on the figures' seat where the "
+          "configuration has one, not the Pathfinder's, with the code of the saved analysis the brief builds on, and with the reply already on the thread's record when the cell runs. Its draft "
+          "is computed: it is kept under its question, with the number of its cell. The cross on it then leaves the first figure with its key and its draft",
+          _kh == [_kf[0], _draft.key("Chart the hours of each arm, in all.", _bx["figures"][1])] and _kh[1] not in _fx3["drafts"] and _fh["drafts"] == _fx3["drafts"]
+          and {k: v for k, v in _fh1["turns"][-1].items() if k not in ("secs", "cost")} == {"who": "draft", "drawn": [], "missing": ["The rule given"], "failed": "it could not be drawn: it did not answer", "v": 5, "call": 6}
+          and _fh1["drafts"][_kh[1]] == {"failed": "it could not be drawn: it did not answer", "tries": 1}
+          and _fh2["drafts"][_kh[1]] == {"basis": "computed", "cell": 2} and _fh2["drafts"][_kh[0]] == {"basis": "made up", "cell": 1} and _fh2["turns"][-1]["call"] == 7
+          and _fh2["turns"][-1]["drawn"] == [{"title": "The rule given", "basis": "computed"}] and _fh2["versions"][-1]["keys"] == _kh and os.path.isfile(_plotf(_kh[1]))
+          and state["draft_seen"][-1][3].startswith("QUESTION:\nChart the hours of each arm, in all.\n\nFIGURES TO DRAW:\n1. \"The rule given\" - a scatter of points; x: x; y: y\n\nTHE DRAFT BEFORE:\n```python\n" + _cell_f + "\n```\n\n")
           and (state["draft_seen"][-1][0], state["architect_seen"][-1][0]) == ("Figures", "Pathfinder") and "\n\nA SAVED ANALYSIS THE QUESTION BUILDS ON:\n--- cell 9 ---\n\n" in state["draft_seen"][-1][3]
-          and _on_disk == [len(_fh2["turns"]) - 1] and _fh2["turns"][-2]["who"] == "architect",
+          and _on_disk == [len(_fh2["turns"]) - 1] and _fh2["turns"][-2]["who"] == "architect"
+          and _fh3["versions"][-1]["keys"] == _kh[:1] and _fh3["drafts"] == _fh2["drafts"] and [f["title"] for f in _fh3["versions"][-1]["brief"]["figures"]] == ["Hours of each arm"],
           (_fh1["turns"][-1], _fh2["turns"][-1], _kh, state["draft_seen"][-1][0], _on_disk))
+    # ---- 0396: a figure that stays keeps its draft, and a change starts from the draft in view - through the host. The person goes back to the first draft and asks for a second figure
+    _op96 = _wac.post("/architect/open", json={"question": "Chart the hours of each arm."}).get_json()
+    _c96, _t96, _nd96 = _op96["chain_id"], _op96["thread_id"], len(state["draft_seen"])
+    _cell96 = lambda tag, *titles: "import plotly.graph_objects as go\ntag = " + repr(tag) + "\n" + "\n".join(      # noqa: E731
+        f"f{k} = go.Figure(go.Bar(x=['A', 'B'], y=[1, 2])); f{k}.update_layout(title={t!r}); f{k}.show()" for k, t in enumerate(titles))
+    _plot96 = lambda k: os.path.join(work, "storage", "u1", "drafts", str(_t96), str(_c96), f"{k}.json")      # noqa: E731
+    def _say96(text, reply, cell, **more):
+        """One message on this brief, the Pathfinder's reply and the draft's cell scripted: the framing after the exchange."""
+        state["architect"], state["draft"] = [json.dumps(reply)], ["```python\n" + cell + "\n```"]
+        return _say({"thread_id": _t96, "chain_id": _c96, "text": text, **more})[1][-1]["architect"]["framing"]
+    _g96a = _say96("Show me what it will look like.", {"say": "A draft is being drawn.", "figures": [_figs[0]]}, _cell96("one", "Hours of each arm"))
+    _k96, _s96 = _g96a["versions"][-1]["keys"][0], _g96a["step"]
+    _p96 = open(_plot96(_k96), encoding="utf-8").read()
+    _g96b = _say96("Another way.", {"say": "Changed. A draft is being drawn.", "figures": [{**_figs[0], "note": "Which arm works less."}]}, _cell96("two", "Hours of each arm"))
+    _g96c = _say96("And a second one.", {"say": "Added. A draft is being drawn.", "wording": "Chart the hours of each arm, two ways.", "figures": [1, _figs[2]]},
+                   _cell96("three", "Hours by month"), step=_s96)      # from the step of the first draft: the way with the change is left
+    _run96 = json.load(open(os.path.join(work, "storage", "u1", "threads", f"{_t96}.json"), encoding="utf-8"))["runs"][str(_c96)]
+    check("a figure that stays keeps its draft, and a change starts from the draft in view - through the host (0396): the person goes back to the step of the first draft and asks for a second "
+          "figure, and the Pathfinder words the question anew for it. One round is made, for the new figure alone: its prompt lists that figure under the new question and holds the cell that "
+          "drew the draft in view - not the one written last, for the change on the way left. The first figure keeps its key - the figure's alone - its draft and its plot, to the byte; the "
+          "new figure's plot is a file under its own; each draft names the cell that drew it, and the run keeps the three cells in the order written",
+          [t["who"] for t in _g96c["turns"]][-3:] == ["person", "architect", "draft"] and _g96c["turns"][-1]["drawn"] == [{"title": "Hours by month", "basis": "made up"}]
+          and len(state["draft_seen"]) == _nd96 + 3
+          and state["draft_seen"][-1][3].startswith("QUESTION:\nChart the hours of each arm, two ways.\n\nFIGURES TO DRAW:\n1. \"Hours by month\" - a line chart; holds: A, B\n\nTHE DRAFT BEFORE:\n```python\n"
+                                                    + _cell96("one", "Hours of each arm") + "\n```\n\n")
+          and "tag = 'two'" not in state["draft_seen"][-1][3] and state["draft_seen"][-1][3].rstrip().endswith("Reply with the cell.")
+          and "\n\nTHE DRAFT BEFORE:\n```python\n" + _cell96("one", "Hours of each arm") + "\n```\n\n" in state["draft_seen"][-2][3]
+          and _g96c["versions"][-1]["keys"] == [_k96, _draft.key("", _g96c["versions"][-1]["brief"]["figures"][1])] and _k96 == _draft.key("", _g96a["versions"][-1]["brief"]["figures"][0])
+          and _g96c["versions"][-1]["brief"]["figures"][0] == _g96a["versions"][-1]["brief"]["figures"][0] and _g96c["versions"][-1]["brief"]["question"] == "Chart the hours of each arm, two ways."
+          and open(_plot96(_k96), encoding="utf-8").read() == _p96 and os.path.isfile(_plot96(_g96c["versions"][-1]["keys"][1]))
+          and _g96c["drafts"][_k96] == {"basis": "made up", "cell": 1} and _g96c["drafts"][_g96c["versions"][-1]["keys"][1]] == {"basis": "made up", "cell": 3}
+          and _g96b["versions"][-1]["keys"] != [_k96] and _g96b["drafts"][_g96b["versions"][-1]["keys"][0]] == {"basis": "made up", "cell": 2}
+          and [d["code"] for d in _run96["drafts"]] == [_cell96("one", "Hours of each arm"), _cell96("two", "Hours of each arm"), _cell96("three", "Hours by month")],
+          (_g96c["turns"][-1], _g96c["versions"][-1].get("keys"), _g96c.get("drafts"), state["draft_seen"][-1][3][:700]))
     # ---- 0395: a question that follows an analysis starts from it - the Pathfinder reads the figures agreed for that analysis and its report, whole; the draft's model reads its code
     from analyst.notebook import Turn as _Turn5
     _nb5 = _NB3("7601")
@@ -3129,20 +3171,22 @@ try:
     _vq = _asks("Chart the hours of each arm, as on 14 May.")
     _sq = _step_now()
     state["cold"], state["architect_seen"] = ['{"cannot_place": ["AS ON  14 MAY", "not in it"]}'], []
-    state["architect"], state["draft"] = [json.dumps({"say": "I took out what pointed to another day.", "wording": "Chart the hours of each arm, by month."})], ["```python\n" + _cell_f + "\n```"]
+    state["architect"], state["draft"] = [json.dumps({"say": "I took out what pointed to another day.", "wording": "Chart the hours of each arm, by month.",
+                                                         "figures": [{**_figs[0], "note": "Which arm works more, month by month."}]})], ["```python\n" + _cell_f + "\n```"]
     _nq, _drafts_q = len(state["calls"]), len(state["draft_seen"])
     _stq, _lnq = _ready({"thread_id": _tc, "chain_id": _cc, "step": _sq})
     _fq, _midq, _nq2 = _crun.framing, [e for e in _lnq if e.get("type") == "architect_draft"], len(state["calls"])
     _lnq3, _lnq4 = _ready({"thread_id": _tc, "chain_id": _cc, "step": _sq + 1})[1], _ready({"thread_id": _tc, "chain_id": _cc, "step": _sq})[1]
     check("/architect/ready, a question that points outside what the analyst is given (0313): the reader names the words - kept as the question has them, the ones it does not hold dropped - and the "
           "Pathfinder goes on at once, on its own seat and under its own name in the log: its CONVERSATION ends on what the reader could not place. Its wording is one more version, the run's "
-          "question from then; the figure, under another wording, is drawn a draft - the stream carries the framing with the reply before it. The stream ends on the framing and on the word "
+          "question from then; the figure, which the reply describes anew, is drawn a draft (0396: one that stays as it is keeps its draft under another wording) - the stream carries the framing "
+          "with the reply before it. The stream ends on the framing and on the word "
           "that the analysis cannot start. The read is the second of the question checks, the reply the next of the Pathfinder's calls, the draft the draft's; read, reply and draft are one step, "
           "which follows the one read (0316). Both versions are listed as read: asked again from either step, the analysis can start, and no call is made",
           _stq == 200 and _lnq[-1] == {"architect": {"framing": _fq, "clean": False}} and _nq2 == _nq + 3 and _logged(_cc)[-3:] == ["Question check", "Pathfinder", "Draft"]
           and [t["who"] for t in _fq["turns"][-3:]] == ["reader", "architect", "draft"] and (_fq["steps"][-1]["k"], _fq["steps"][-1]["from"], _fq["steps"][-1]["turns"]) == (_sq + 1, _sq, 3) and {k: v for k, v in _fq["turns"][-3].items() if k not in ("secs", "cost")} == {"who": "reader", "missing": ["as on 14 May"], "v": _vq, "call": 2}
           and (_fq["turns"][-2]["wording"], _fq["turns"][-2]["v"], _fq["turns"][-2]["call"]) == ("Chart the hours of each arm, by month.", _vq + 1, _calls_c + 1) and _fq["calls"] == _calls_c + 1
-          and (_fq["versions"][-1]["by"], _fq["versions"][-1]["changed"], len(_fq["versions"])) == ("architect", ["question"], _vq + 1) and _crun.question == "Chart the hours of each arm, by month."
+          and (_fq["versions"][-1]["by"], _fq["versions"][-1]["changed"], len(_fq["versions"])) == ("architect", ["question", "figures.0"], _vq + 1) and _crun.question == "Chart the hours of each arm, by month."
           and state["architect_seen"][-1][3].endswith('\nA reader given what the analyst will be given could not place: "as on 14 May"\n\nReply with the JSON object.')
           and state["architect_seen"][-1][1].get("label") == "Pathfinder" and len(state["draft_seen"]) == _drafts_q + 1
           and len(_midq) == 1 and _midq[0]["framing"]["turns"][-1]["who"] == "architect" and _lnq.index(_midq[0]) < len(_lnq) - 1

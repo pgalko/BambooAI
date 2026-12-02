@@ -88,6 +88,7 @@ in the product owner's hands; the page's own screens replace them as they are bu
 | 63 | A saved analysis the brief builds on is there to build on. The Analyst reuses its method and settings where the question does not say otherwise; its numbers are history, not results of this run, and are not checked again unless the question asks (0380, from the product owner's run logs: given as claims to test, they took the Analyst's turns; §2.26). |
 | 64 | Start analysis is greyed while pressing it would start nothing: while the brief's own work is under way - a reply, a draft, the read of the question - and while an analysis runs (0381, the product owner, of a button that stayed lit: "This confuses the users"; §2.26). |
 | 65 | A question that follows an analysis starts from it. The Pathfinder is given what was agreed before - each earlier question whole, the figures agreed for each, the last report whole, and of a saved analysis a reading found its figures - and the Draft the code of the analyses before: a figure they drew is drafted the way they drew it. Both are given the facts, and no rule on what to make of them: one was proposed and dropped on the product owner's word, as "a little too complicated and error prone". A reply that gives more figures than a brief holds is told so at once (0395, from the product owner's run log: three sessions in one thread, each to do the same on another measure - the kind of the second figure lost, then the figure itself, each draft with another look; §2.27). *Decision 62 stands: a draft's code and values are passed on to nobody.* |
+| 66 | A figure that stays as it is keeps its draft, and a change starts from the draft in view. A draft on made-up numbers shows the figure as it is described and nothing of the question: it is kept under the figure alone, whatever becomes of the question and of the other figures; a computed one follows its question. A round starts from the cells behind the drafts of the brief the change was made to, on the way of the conversation to the step in use - not from the last cell written. Figures a reply gives under `brief` are taken. Whether a draft that was drawn can be read is not for the engine to judge (0396, from the product owner's session: one draft came out wrong, each try after it was built on it - also from the step gone back to -, and a second figure had the agreed one drawn again; §2.28). |
 
 ## 2. The Architect
 
@@ -971,15 +972,17 @@ wrong; and the saved analysis' own figure and code went unused. The drawing libr
 each figure of the brief in use that has no draft. A draft is kept under a key of the question as it stands and
 the figure as it is described (`key()`). The same figure under the same question is drawn once: another order, a
 figure taken out and a step through the versions draw nothing. A change to the question or to the figure is
-another draft. None is drawn while the Architect goes on by itself, after its lookups, a reading or a part it
+another draft - *until 0396: since then a draft on made-up numbers is kept under its figure alone and stands while
+the description does, and only a computed one follows the question (§2.28)*. None is drawn while the Architect goes
+on by itself, after its lookups, a reading or a part it
 opened: the reply the coach reads is the one after. A figure whose draft could not be drawn is tried once more,
 after the coach next speaks, and then left (`TRIES`).
 
 **The cell** (`analyst/draft.md`, `prompt()`, `draw()`). One model call on the seat of the step that draws
 (*Figures*; the Analyst's where the configuration has none), at a low effort, logged as *Draft* under the
 brief's chain and charged with it. The model reads the question as it stands and the figures in words. Where
-there are any, it also reads the cell that last drew figures for the question, and the code of the saved analyses
-the brief builds on (`code_of()`, `saved_code()` until 0395: the cells along each one's path, from the thread's
+there are any, it also reads the cell that last drew figures for the question - since 0396 the cells behind the
+drafts in view (§2.28) -, and the code of the saved analyses the brief builds on (`code_of()`, `saved_code()` until 0395: the cells along each one's path, from the thread's
 record) - since 0395 that of the analyses the question follows too (§2.27). It reads nothing
 of the data. Its reply is one cell that draws each figure with Plotly, under its title. For each figure it
 decides which of two it is:
@@ -1443,7 +1446,7 @@ of it:
 |  | Runs | Is given | Gives |
 |---|---|---|---|
 | the Pathfinder | at each message | the data as described, the analyses the question follows (since 0395 each question whole, the figures agreed for each, the last report whole: §2.27), the question and the brief as they stand, the conversation, what it opened | its message and choices, the brief's parts, the question's wording, the figures in words |
-| the Draft | after a reply, for each figure without a draft | the question, the figures in words, the draft before, the code of the analyses the question follows (0395, §2.27) and of a saved analysis the brief builds on | a plot of each figure, for the person; one line of the conversation, for the Pathfinder |
+| the Draft | after a reply, for each figure without a draft | the question, the figures in words, the draft before - since 0396 the cells behind the drafts in view (§2.28) -, the code of the analyses the question follows (0395, §2.27) and of a saved analysis the brief builds on | a plot of each figure, for the person; one line of the conversation, for the Pathfinder |
 | the Question check | once for a version of the question, when Start analysis is pressed | what the Analyst will be given, and nothing else | the words of the question that point to something not given |
 | the Analyst | the run | the analyses the question follows, the data, the question, the brief | the report |
 | the step that draws | after the report | the question, the agreed figures in words, the report, the cells and their results | the figures |
@@ -1586,6 +1589,72 @@ model that drafts is given the code of the analysis before, and of the saved ana
 
 **Not run against a live model**, as before: every reply in the tests is scripted. What the patch does in a live
 run is the product owner's to see.
+
+### 2.28 A figure that stays keeps its draft, and a change starts from the draft in view — built (0396, 2026-12-03)
+
+**Why.** Testing 0395, the product owner agreed a first figure in a Pathfinder session and asked for one more thing
+drawn over it. The draft came back unreadable: everything in one narrow column. He went back a step and asked
+again, four times, in other words; each draft came out the same way. He went back to the agreed figure and asked
+for a second figure instead: it was drawn, and the first - agreed, and left as it was - was drawn again with it,
+the unreadable way. The follow-up session on the analysis that came of it kept the visuals: 0395 does its part.
+
+**The causes**, from his run log: one slip of the model's, and three faults of ours that made it a dead end.
+
+| What happened | Why | Since 0396 |
+|---|---|---|
+| The first try drew a picture nobody could read | The model that drafts rebuilt the figure with marks whose width the plotting library reads on another scale than the model meant. No error was raised, and a cell that ran and drew a plot under each title is a draft | as before: see *What is left* |
+| Every try after it was unreadable too, also from the step gone back to | A round started from the last cell *written* (`run.drafts[-1]`), under the instruction to keep what the change does not touch. Going back in the conversation did not go back in the cells | a round starts from the cells behind the drafts in view (`starts_from()`) |
+| A second figure had the first one drawn again | A draft was kept under the question *and* the figure. For the second figure the question was worded anew, so the first counted as another - though its description had not changed by a letter, and the Pathfinder had named it by its number, as one that stays | a draft on made-up numbers is kept under its figure alone (`place()`) |
+| A reply said a draft was being drawn, and none came | It gave the changed figure under `brief`, which has no such part: the figure was passed over | figures given under `brief` are taken (`parse()`) |
+
+**What changed** (decision 66).
+
+- *Where a draft is kept* (`draft.key()`, `place()`, `keyed()`, `due()`). A draft on made-up numbers shows the
+  figure as it is described - its kind, its axes, what it holds - and nothing of the question. It is kept under the
+  figure alone, the key the figure has under no question, and is found there whatever the question says: wording
+  the question anew, or asking for another figure, leaves it as it is. A computed draft is drawn from the question's
+  own rule: it stays under the question and the figure, and is drawn again when the question changes. What came of
+  a round that drew none stays there too, so a new wording gives the figure its tries again. The keys beside each
+  version are the keys the drafts are kept under, and `settle()` says them anew after a round: where a draft is
+  kept is known once its cell has said what its numbers are.
+- *Where a round starts* (`starts_from()`). Each draft is kept with the number of the cell that drew it, among the
+  run's. A round is given the cells behind the drafts of the brief as it stood before the change - the version
+  before it on the way of the conversation to the step in use (§2.25) - and as it stands, each once, in the order
+  they were written. So a change to a figure starts from the draft the person was looking at; a new figure is
+  drawn with the cells of the figures that stay in view; and a draft drawn on a way the person went back from is
+  no part of it.
+- *What the model that drafts is asked for* is, as before, the figures without a draft - now only those that are
+  new or changed. Its instructions say what the code before is, and that a figure it drew that is not asked for
+  now is not drawn.
+- *Figures under `brief`* (`architect.parse()`) are taken where the reply gives none at its top.
+- *The Pathfinder's instructions* say which figures a draft is drawn of - a new or changed one; one that stays
+  keeps its draft, a computed one follows the wording - so that its message announces no draft that is not drawn.
+  They state what happens; no rule was added. 18,485 characters, under the bound of 18,500 that stands.
+
+**Records kept before 0396.** A draft kept under its question is found there, as it was. Under another wording its
+figure is drawn once more and then kept the new way. It names no cell: the next change to its figure starts from
+none.
+
+**What is left.** A draft that is drawn and cannot be read. The engine holds a plot as the library's description
+of it; whether the picture reads is decided where it is drawn, in the browser. A check there - how much of an axis
+the marks take up - was weighed and left: a threshold of ours over every figure there may be, to catch one slip.
+With the two changes a bad draft is one step back away, and spreads no further. What remains to turn is the model
+on the *Figures* seat, which drafts at a low effort.
+
+**The page** is as it was: it finds a draft by the key beside its version.
+
+**Tests.** `test_analyst.py`: the session through the exchange and the rounds after it - a figure given under
+`brief`; a change drawn from the cell before; from the step gone back to, from the cell of the draft that stands
+there; a second figure with the question worded anew, the first keeping its draft and its key; under another
+wording the computed figure alone due, from the cells of both; what each draft is kept under and the cell it
+names; a draft kept before 0396 - and the checks of a round's shape and of what the framing keeps.
+`test_app_path.py`, through the host: back to the first draft, a second figure, the question worded anew - one
+round, for the new figure, from the cell of the draft in view, the first figure's plot unchanged to the byte; the
+question changed by hand leaves a made-up figure its draft; the read before the analysis has its reply describe
+the figure anew. The walk: the framing's drafts name their cells. The page's unit suite (`test_architect.js`) quotes
+the engine's line that says the keys beside a version, and follows it.
+
+**Not run against a live model**, as before: every reply in the tests is scripted.
 
 ## 3. Memory from saved analyses
 

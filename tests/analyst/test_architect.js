@@ -2114,7 +2114,7 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
         "drawing: 'Drawing a draft…', noDraft: 'No draft could be drawn.', noDraftYet: 'No draft yet.', notDrafted: 'No draft was drawn.', notShown: 'The draft could not be shown.',",
         "drawingRow: 'DRAWING A DRAFT', drawingHold: 'A draft of the figures is being drawn',"].every(s => own.includes(s))
     && engine('draft.py').includes('turn = {"who": "draft", "drawn": [') && own.includes("t.who === 'draft' ? build.drafted(t, entry.chain_id)")
-    && engine('draft.py').includes('"keys": [key(brief.get("question", ""), f) for f in brief["figures"]]') && own.includes('keys: v.keys || [], drafts: (framing && framing.drafts) || {}')
+    && engine('draft.py').includes('"keys": [place(kept, brief.get("question", ""), f) for f in brief["figures"]]') && own.includes('keys: v.keys || [], drafts: (framing && framing.drafts) || {}')
     && engine('draft.py').includes('COMPUTED, MADE_UP = "computed", "made up"') && own.includes("madeUp = drawn && d.basis !== 'computed'")
     && fs.readFileSync(path.join(root, '..', 'bambooai', 'bambooai.py'), 'utf8').includes("self._pane('architect_draft', framing=run.framing)") && own.includes("d.type === 'architect_draft' && d.framing")
     && fs.readFileSync(path.join(root, '..', 'bambooai', 'bambooai.py'), 'utf8').includes('label="Draft"') && own.includes('data-agent="Draft"')

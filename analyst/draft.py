@@ -6,9 +6,15 @@ of the brief in use that has no draft is due one (due()): a model writes one cel
 cell()), the host runs it where no data is, and what it drew is read, a plot to a figure (read()). draw() is that
 round - the cell asked for once more where it was not run or left a figure without a plot - and settle() takes it into
 the run: what the page shows of each draft, found by the keys beside the brief's versions (keyed(), the framing's
-`drafts`); the round as a turn of the conversation (line()); and the cell on the run's record, which the next round
-is given to start from. The step that draws the figures of the analysis is given nothing of a draft (0379): it
-reads the figures in words (analyst/session.py).
+`drafts`); the round as a turn of the conversation (line()); and the cell on the run's record. The step that draws
+the figures of the analysis is given nothing of a draft (0379): it reads the figures in words (analyst/session.py).
+
+A draft stands while its figure does (0396). One on made-up numbers shows the figure as it is described, whatever
+the question: it is kept under the figure alone (place()), so a figure that stays as it is keeps it when the question
+is worded anew or another figure is asked for. A computed one is its question's, and follows it. And a round starts
+from the cells behind the drafts the person is looking at - those of the brief as it stood before the change and as
+it stands, on the way of the conversation to the step in use (starts_from()): what was drawn on a way the person
+went back from is no part of it.
 
 A draft starts from what was drawn before, where there is any: the model that writes the cell is given the code of
 the analyses the question follows (0395) and of the saved analyses the brief builds on (code_of()), and draws a
@@ -60,34 +66,48 @@ AGAIN = "YOUR LAST REPLY DID NOT GIVE THE DRAFT: {why}.{shown}\nReply with the w
 
 
 def key(question: str, figure: dict) -> str:
-    """The name a figure's draft is kept under: one figure of one question - as it is described, under the question
-    as it stands. Either changed, it is another draft."""
+    """The name of a figure's draft under a question: one figure of one question - as it is described, under the
+    question as it stands. Either changed, it is another. A computed draft is kept under it, and so is what came of
+    a round that drew none; a draft on made-up numbers is kept under the figure alone - its name under no question
+    (place())."""
     text = json.dumps([briefs.wording(question), figure], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
+def place(kept: dict, question: str, figure: dict) -> str:
+    """The key a figure's draft is found under, among those a framing keeps (`kept`: its `drafts`): the figure's
+    under the question where a draft is kept there - a computed one, or one drawn before 0396 -, else the figure's
+    alone where one on made-up numbers is; else the first, where what came of a round that drew none is kept.
+    A draft on made-up numbers shows the figure as it is described and nothing of the question, so it stands while
+    the description does (0396: a second figure was asked for, the question was worded anew for it, and the first
+    figure - agreed, and left as it was - was drawn again, another way). A computed one follows its question."""
+    own, alone = key(question, figure), key("", figure)
+    return alone if "basis" in (kept.get(alone) or {}) and "basis" not in (kept.get(own) or {}) else own
+
+
 def keyed(framing: dict) -> dict:
     """The framing with the key of each figure beside the brief of its version (`keys`, in the figures' order): the
-    page finds a figure's draft by it."""
-    versions = []
+    key its draft is kept under (place()), by which the page finds it."""
+    kept, versions = (framing or {}).get("drafts") or {}, []
     for v in (framing or {}).get("versions") or []:
         brief = v.get("brief") or {}
         v = {k: x for k, x in v.items() if k != "keys"}
-        versions.append({**v, "keys": [key(brief.get("question", ""), f) for f in brief["figures"]]} if brief.get("figures") else v)
+        versions.append({**v, "keys": [place(kept, brief.get("question", ""), f) for f in brief["figures"]]} if brief.get("figures") else v)
     return {**(framing or {}), "versions": versions}
 
 
 def due(framing: dict) -> list:
-    """The figures of the brief in use that are to be drawn now, each (its key, the figure): one without a draft, and
-    one whose draft could not be drawn, until it was tried TRIES times. None while the Pathfinder goes on by itself -
-    after its lookups, a reading, a part it opened: the reply the person reads is the one after."""
+    """The figures of the brief in use that are to be drawn now, each (its key under the question, the figure): one
+    without a draft (place()), and one whose draft could not be drawn, until it was tried TRIES times. None while the
+    Pathfinder goes on by itself - after its lookups, a reading, a part it opened: the reply the person reads is
+    the one after."""
     turns = (framing or {}).get("turns") or []
     if turns and turns[-1].get("who") in ("check", "memory", "opened"):
         return []
     brief, kept = briefs.latest(framing), (framing or {}).get("drafts") or {}
     out = []
     for f in brief.get("figures", []):
-        k = key(brief.get("question", ""), f)
+        k = place(kept, brief.get("question", ""), f)          # the figure's key under the question, where it has no draft
         if k not in kept or (kept[k].get("failed") and int(kept[k].get("tries") or 1) < TRIES):
             out.append((k, f))
     return out
@@ -95,8 +115,9 @@ def due(framing: dict) -> list:
 
 def prompt(question: str, figures: list, before: str = "", saved: str = "", followed: str = "") -> str:
     """What the model that writes the cell reads: the question as it stands, the figures in words (analyst/brief.py
-    figure_lines()), the cell that last drew figures for the question, the code of the analyses the question
-    follows (`followed`; 0395) and that of the saved analyses the brief builds on - each where there is one."""
+    figure_lines()), the cells behind the drafts the person is looking at (`before`: starts_from()), the code of the
+    analyses the question follows (`followed`; 0395) and that of the saved analyses the brief builds on - each where
+    there is one."""
     parts = [f"QUESTION:\n{question.strip()}", "FIGURES TO DRAW:\n" + "\n".join(f"{k}. {ln}" for k, ln in enumerate(briefs.figure_lines({"figures": figures}), 1))]
     parts += [f"THE DRAFT BEFORE:\n```python\n{before.strip()}\n```"] if before.strip() else []
     parts += [f"THE ANALYSES THE QUESTION FOLLOWS:\n{followed.strip()}"] if followed.strip() else []
@@ -176,6 +197,24 @@ def read(plots: list, figures: list) -> tuple:
     return out, long
 
 
+def starts_from(run: Run) -> str:
+    """The code a round starts from: the cells that drew the drafts of the brief in use and of the version it was made
+    from - the one before it on the way of the conversation to the step in use (analyst/steps.py) -, each once, in
+    the order they were written; '' where no draft of theirs names its cell. So a change starts from the drafts the
+    person is looking at, and a figure that stays has its cell in view when another is drawn beside it. What was
+    drawn on a way they went back from is no part of it (0396: every round started from the last cell written, so
+    one draft that came out wrong was built on in each try after it - also from the step gone back to)."""
+    framing = run.framing or {}
+    kept, versions = framing.get("drafts") or {}, framing.get("versions") or []
+    now = briefs.latest(framing).get("version") or len(versions)
+    was = max([n for s in steps.way(framing.get("steps") or [], framing.get("step")) for n in s["made"] if n < now], default=0)
+    cells = set()
+    for n in (was, now):
+        brief = versions[n - 1]["brief"] if 1 <= n <= len(versions) else {}
+        cells |= {(kept.get(place(kept, brief.get("question", ""), f)) or {}).get("cell") for f in brief.get("figures", [])}
+    return "\n\n".join(run.drafts[n - 1]["code"] for n in sorted(n for n in cells if isinstance(n, int) and 1 <= n <= len(run.drafts)))
+
+
 def draw(llm: Callable, run_cell: Callable, run: Run, figures: list, saved: str = "", followed: str = "") -> dict:
     """One round: the cell that draws `figures` ([(key, figure)], as due() gives them) written, run and read - and
     asked for once more, with what went wrong, where it was not run or left a figure without a plot: it failed
@@ -183,10 +222,12 @@ def draw(llm: Callable, run_cell: Callable, run: Run, figures: list, saved: str 
     plots, its error). `saved`, `followed`: the code of the saved analyses the brief builds on and of the analyses
     the question follows (code_of()). What a cell drew before it failed counts, and a figure keeps the last plot
     drawn for it.
-    Returns {"drawn": {key: {"plot", "basis"}}, "cells": [{"code"}] - the cells a plot was kept of, in the order they
-    drew -, "failed": why a figure is without a draft - '' where each has one -, "calls", "cost"}."""
+    Returns {"drawn": {key: {"plot", "basis", "place": the key the draft is kept under - the figure's alone where its
+    numbers are made up (place()) -, "cell": which of "cells" drew it, from 0}}, "cells": [{"code"}] - the cells a
+    plot was kept of, in the order they drew -, "failed": why a figure is without a draft - '' where each has one -,
+    "calls", "cost"}."""
     question = briefs.latest(run.framing).get("question") or run.question
-    user = prompt(question, [f for _, f in figures], run.drafts[-1]["code"] if run.drafts else "", saved, followed)
+    user = prompt(question, [f for _, f in figures], starts_from(run), saved, followed)
     drawn, by, note, why, calls, cost = {}, {}, "", "", 0, 0.0
     for _ in range(ATTEMPTS):
         reply, usage = llm(SYSTEM, user + note, effort=EFFORT)
@@ -213,8 +254,11 @@ def draw(llm: Callable, run_cell: Callable, run: Run, figures: list, saved: str 
             break
         shown = (f"\n```python\n{code.rstrip()}\n```" if code else "") + (f"\nERROR:\n{error}" if error else "")
         note = "\n\n" + AGAIN.format(why=why, shown=shown)
-    cells = [{"code": code} for code in dict.fromkeys(by.values())]
-    return {"drawn": drawn, "cells": cells, "failed": why if len(drawn) < len(figures) else "", "calls": calls, "cost": cost}
+    codes = list(dict.fromkeys(by.values()))
+    for k, f in figures:
+        if k in drawn:
+            drawn[k] = {**drawn[k], "place": k if drawn[k]["basis"] == COMPUTED else key("", f), "cell": codes.index(by[k])}
+    return {"drawn": drawn, "cells": [{"code": code} for code in codes], "failed": why if len(drawn) < len(figures) else "", "calls": calls, "cost": cost}
 
 
 def lost(why: str, calls: int = 0) -> dict:
@@ -223,13 +267,20 @@ def lost(why: str, calls: int = 0) -> dict:
 
 
 def settle(run: Run, figures: list, made: dict, secs: float = 0.0) -> None:
-    """A round taken into its run. The framing says of each figure what its draft is (`drafts`, by key: its basis -
-    or why there is none, and how often it was tried), and the round is the conversation's last turn: the figures
-    drawn, each with its basis, the ones left without a draft and why, the seconds, the cost and the number of its
-    last call among the draft's. The cells that drew stand on the run's record."""
-    framing, kept = run.framing or {}, dict((run.framing or {}).get("drafts") or {})
+    """A round taken into its run. The framing says of each figure what its draft is (`drafts`): under the key the
+    draft is kept under, its basis and the cell that drew it, by its number among the run's - or, under the figure's
+    key under the question, why there is none and how often it was tried. The round is the conversation's last
+    turn: the figures drawn, each with its basis, the ones left without a draft and why, the seconds, the cost and
+    the number of its last call among the draft's. The cells that drew stand on the run's record, and the keys
+    beside each version are said anew (keyed()): a draft on made-up numbers is found under its figure alone."""
+    framing, kept, before = run.framing or {}, dict((run.framing or {}).get("drafts") or {}), len(run.drafts)
     for k, _ in figures:
-        kept[k] = {"basis": made["drawn"][k]["basis"]} if k in made["drawn"] else {"failed": made["failed"], "tries": int((kept.get(k) or {}).get("tries") or 0) + 1}
+        got = made["drawn"].get(k)
+        if got:
+            kept.pop(k, None)                                  # what came of a round that drew none
+            kept[got["place"]] = {"basis": got["basis"], "cell": before + got["cell"] + 1}
+        else:
+            kept[k] = {"failed": made["failed"], "tries": int((kept.get(k) or {}).get("tries") or 0) + 1}
     calls = int(framing.get("draft_calls") or 0) + made["calls"]
     missing = [f["title"] for k, f in figures if k not in made["drawn"]]
     turn = {"who": "draft", "drawn": [{"title": f["title"], "basis": made["drawn"][k]["basis"]} for k, f in figures if k in made["drawn"]],
@@ -237,7 +288,7 @@ def settle(run: Run, figures: list, made: dict, secs: float = 0.0) -> None:
             "v": briefs.latest(framing).get("version") or len(framing.get("versions") or []), "secs": round(secs, 1), "cost": round(made["cost"], 4),
             **({"call": calls} if made["calls"] else {})}
     run.drafts = list(run.drafts) + made["cells"]
-    run.framing = steps.take({**framing, "drafts": kept, "draft_calls": calls, "turns": list(framing.get("turns") or []) + [turn]})
+    run.framing = keyed(steps.take({**framing, "drafts": kept, "draft_calls": calls, "turns": list(framing.get("turns") or []) + [turn]}))
 
 
 def line(turn: dict) -> str:

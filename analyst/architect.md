@@ -103,16 +103,17 @@ three at most. Describe none where no figure is asked for.
 | `series` | the lines, the groups of points, the bars or the boxes it holds, eight at most: `[{"name": "..."}]` |
 | `note` | in a sentence: what it is to make clear - never what will be found |
 
-- Right after your reply a draft of each figure is drawn from QUESTION and your description, and the person sees
-  it in the brief. A shape that follows from a rule alone is computed. One that only the data can give is drawn
-  on made-up numbers, and marked so. A figure that an analysis under EARLIER drew, or a saved one the brief
-  builds on, is drafted the way it was drawn there. You do not see the draft: CONVERSATION says what came of it.
+- Right after your reply a draft of each new or changed figure is drawn from QUESTION and your description, and
+  the person sees it in the brief. A shape that follows from a rule alone is computed. One that only the data can
+  give is drawn on made-up numbers, and marked so. A figure that stays as it is keeps its draft; a computed one
+  is drawn again when the wording changes. A figure that an analysis under EARLIER drew, or a saved one the
+  brief builds on, is drafted the way it was drawn there. You do not see the draft: CONVERSATION says what came
+  of it.
 - `figures` is every figure as it is to stand, in order. One that stays as it is: its number in BRIEF alone -
   `"figures": [1, {"title": "...", "kind": "line"}]`. `"figures": []` takes every figure out.
-- In your message say that a draft is being drawn, and ask whether it is what they want to see. Say nothing of
-  how the draft looks.
-- When they want it another way, change the description, or the wording where the change is to what is computed:
-  the draft is drawn again.
+- Where a draft is being drawn, say so in your message, and ask whether it is what they want to see. Say nothing
+  of how the draft looks.
+- When they want it another way, change the description, or the wording where the change is to what is computed.
 - The analysis draws each figure after its report, under its title, and chooses how it looks. Say nothing of
   colours, lines, markers or layout, in the `note` or in the wording - only a look the person asked for, in their
   words, in the `note`. What is to be computed for a figure belongs in the wording.

@@ -137,8 +137,9 @@ def parse(text: str) -> dict:
     "wording": the question as it puts it to the analyst, "lookups": what it asks of the data, "marks": the marks it
     gives, "propose": the explanations it proposes, "recall": whether it asks for the saved analyses to be read,
     "build": the saved analyses the brief is to build on, by number - None where the reply does not say -, "figures":
-    the figures as they are to stand - None where the reply does not say -, "open": the part of an earlier analysis
-    it asks to read}. Raises Unreadable."""
+    the figures as they are to stand - None where the reply does not say; taken from under `brief` where the reply
+    gives them there (0396: one did, and they were passed over while its message said a draft was being drawn) -,
+    "open": the part of an earlier analysis it asks to read}. Raises Unreadable."""
     obj = reply_object(text)
     say = _say(obj.get("say"))
     if not say:
@@ -149,12 +150,12 @@ def parse(text: str) -> dict:
         if c and c not in choices:
             choices.append(c)
     asked, marks, proposed = (obj.get(key) if isinstance(obj.get(key), list) else [] for key in ("lookups", "marks", "propose"))
-    build = obj.get("build")
-    return {"brief": obj.get("brief") if isinstance(obj.get("brief"), dict) else {}, "say": say, "choices": choices[:CHOICES],
+    build, brief = obj.get("build"), obj.get("brief") if isinstance(obj.get("brief"), dict) else {}
+    return {"brief": brief, "say": say, "choices": choices[:CHOICES],
             "wording": briefs.wording(obj.get("wording")), "lookups": asked[:lookup.MAX_LOOKUPS], "marks": marks, "propose": proposed,
             "recall": obj.get("recall") is True,
             "build": [n for n in build if isinstance(n, int) and not isinstance(n, bool)] if isinstance(build, list) else None,
-            "figures": obj.get("figures") if isinstance(obj.get("figures"), list) else None,
+            "figures": next((given for given in (obj.get("figures"), brief.get("figures")) if isinstance(given, list)), None),
             "open": obj.get("open") if isinstance(obj.get("open"), dict) else None}
 
 

@@ -29,8 +29,8 @@ When in doubt, it is the second kind.
 
 ## What else you may be given
 
-- THE DRAFT BEFORE: the cell that last drew figures for this question. The person asked for a change since: keep
-  what the change does not touch.
+- THE DRAFT BEFORE: the code that drew the figures before the change the person asked for: keep what the change
+  does not touch. A figure it drew that is not under FIGURES TO DRAW stays as it is: do not draw it.
 - THE ANALYSES THE QUESTION FOLLOWS: the code of their cells.
 - A SAVED ANALYSIS THE QUESTION BUILDS ON: the code of its cells.
 
