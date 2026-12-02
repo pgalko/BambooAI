@@ -557,7 +557,7 @@ class Scenario:
 
         A question that follows the tutor's analysis (FOLLOW_QUESTION): it has the saved analyses read, then opens
         the report of the analysis before, then says how that report opens, with two choices; told to build on it,
-        it names the first analysis found.
+        it names the first analysis found; asked to show the figures (0395), it describes two.
 
         The figures (2026-11-18): asked to show them (ARCHITECT_SHOW) it describes three, for the two regimes the
         question names, and says a draft is being drawn; asked for the second first (ARCHITECT_SWAP) it gives the
@@ -577,6 +577,8 @@ class Scenario:
                 wording = wording.replace(phrase, "")
             return json.dumps({"say": ARCHITECT_PLACED, "wording": re.sub(r"[ ,]+([?.])", r"\1", re.sub(r" {2,}", " ", wording)).strip(" ,")})
         if question == FOLLOW_QUESTION:
+            if talk and talk[-1] == ("Person", ARCHITECT_SHOW):      # the figures of a question that follows an analysis (0395): described as on any other
+                return json.dumps({"say": ARCHITECT_DRAFTING, "figures": described("B", "A")[:2]})
             if talk and talk[-1] == ("Person", ARCHITECT_BUILD[0]):
                 return json.dumps({"say": ARCHITECT_BUILT, "build": [1]})
             if "\nOPENED (" in user:                            # the part it opened is in view: it speaks from it

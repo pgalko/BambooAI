@@ -1454,7 +1454,11 @@ class BambooAI:
         stands - it shows the reply while the draft is drawn. Then a model writes the cell on the figures' seat,
         logged as the draft's under the run's chain; the cell runs with no data (_run_draft); each plot is kept
         beside the thread's record; and the round is a turn of the conversation. A round that could not be made is
-        a round that drew nothing, said as such: the reply stands either way."""
+        a round that drew nothing, said as such: the reply stands either way.
+
+        The model is given what was drawn before (0395): the code of the analyses the question follows, from the
+        thread's record, and of the saved analyses the brief builds on (_saved_code). A figure they drew is
+        drafted the way they drew it."""
         from analyst import brief as briefs, draft
         figures = draft.due(run.framing)
         if not figures:
@@ -1467,7 +1471,8 @@ class BambooAI:
             replies.append(self._llm(system, user, seat=seat, label="Draft", **kw))      # counted: the turn names its last call among the draft's
             return replies[-1]
         try:
-            made = draft.draw(llm, self._run_draft, run, figures, saved=self._saved_code(briefs.latest(run.framing)))
+            made = draft.draw(llm, self._run_draft, run, figures, saved=self._saved_code(briefs.latest(run.framing)),
+                              followed=draft.code_of(self.notebook, run.id))
             plots = draft.Plots(self._user_storage())
             for key, got in made["drawn"].items():
                 plots.put(self.notebook.thread_id, run.id, key, got["plot"])
@@ -1499,7 +1504,7 @@ class BambooAI:
 
     def _saved_code(self, brief):
         """The code of the saved analyses a brief builds on, for the model that drafts its figures: of each one that
-        is still saved, the cells along its path as the thread's record holds them (draft.saved_code), under its
+        is still saved, the cells along its path as the thread's record holds them (draft.code_of), under its
         day and what was asked then. '' where the brief builds on none."""
         from analyst import brief as briefs, draft, memory
         built = briefs.analyses([s for s in (brief or {}).get("saved", []) if s.get("accepted") and s.get("thread") and s.get("run")])
@@ -1508,7 +1513,7 @@ class BambooAI:
         saved = {(r["thread"], r["run"]) for r in memory.view(self._user_storage())["runs"]}
         out = []
         for s in (group[0] for group in built):
-            code = draft.saved_code(self.store.read(s["thread"]), s["run"], draft.SAVED_CHARS // len(built)) if (str(s["thread"]), str(s["run"])) in saved else ""
+            code = draft.code_of(self.store.read(s["thread"]), s["run"], draft.CODE_CHARS // len(built)) if (str(s["thread"]), str(s["run"])) in saved else ""
             out += [f"{s.get('when', '')} \"{s.get('question', '')}\"\n{code}"] if code else []
         return "\n\n".join(out)
 
@@ -1520,7 +1525,7 @@ class BambooAI:
         seen = lambda read, of: self._pane('architect_saved', read=read, of=of)      # noqa: E731
         try:
             result = self.memory_read(question, chain=self.chain_id, brief=brief, stop=self._skip_saved.is_set, on_read=seen)
-            self._whose(result["found"])
+            self._from_record(result["found"])
             return result
         except ExecutionInterrupted:
             raise
@@ -1528,10 +1533,13 @@ class BambooAI:
             logger.exception("The saved analyses could not be read for the brief")
             return {"failed": f"The saved analyses could not be read: {str(exc).strip().splitlines()[-1][:200] if str(exc).strip() else type(exc).__name__}"}
 
-    def _whose(self, found):
-        """Whose data each passage's run ran on, for the person to read: the name on the run's load, taken from the
-        thread's record - the memory view holds no name - and whether that is another person than the one whose
-        data is loaded now. Where either load names nobody, neither is said."""
+    def _from_record(self, found):
+        """What the thread's record holds of each passage's run, and the memory view does not. Whose data it ran on,
+        for the person to read: the name on the run's load - the view holds no name - and whether that is another
+        person than the one whose data is loaded now; where either load names nobody, neither is said. And the
+        figures agreed for it, in words, for the Pathfinder (0395): a brief that builds on the analysis can take
+        them over as they were."""
+        from analyst import brief as briefs
         from analyst.notebook import subject_id_of, subject_name_of
         here, threads = subject_id_of(self._data_record(light=True)), {}
         for f in found:
@@ -1541,6 +1549,7 @@ class BambooAI:
             data = run.data if run is not None else None
             there = subject_id_of(data)
             f["data"] = {**f["data"], "person": subject_name_of(data), "other": bool(here and there and there != here)}
+            f["figures"] = briefs.figure_lines(run.brief if run is not None else None)
 
     def _saved_analysis(self, thread, run):
         """A saved analysis whole, for the analyst to read where its brief names it (SHOW SAVED k): what was asked,

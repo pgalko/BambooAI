@@ -23,6 +23,11 @@ under its title. And it may open a part of an analysis the question follows - it
 report, a cell, the conversation it was framed in: the record gives it, for the reply after (opened()). What a
 reply asks for and cannot be done is said to it at once, and the reply is asked for again. Nothing here computes:
 a lookup and a reading are the host's, and the analysis is the analyst's.
+
+A question that follows an analysis starts from it (0395; docs/ARCHITECT_DESIGN.md §2.27). The Pathfinder is given
+the last analysis' report as it was written up, each earlier question whole and the figures agreed for it
+(earlier()); of a saved analysis a reading found, the figures agreed for it too (recalled()). It is given what was
+agreed, and no rule on what to make of it.
 """
 from __future__ import annotations
 
@@ -60,6 +65,8 @@ READ_SINCE = "they were read since the person last spoke"
 NO_READER = "nothing here reads them"
 OPENED_ALL = f"opening - {OPENS} parts were opened since the person last spoke, and that is the most"
 LOOKED_ALL = f"lookups - {ROUNDS} rounds were made since the person last spoke, and that is the most"
+FIGURES_ALL = f"more than {briefs.MAX['figures']} figures - a brief holds {briefs.MAX['figures']}, and that is the most"
+LAST_REPORT = "LAST REPORT (of [{k}] under EARLIER, as written up):"      # the block that holds the report of the last analysis a question follows (0395)
 CUT = "it was cut off at the token limit"
 SPENT = f"The Pathfinder has replied {TURNS_MAX} times in this brief. Change the brief yourself, or start the analysis."
 UNREAD = "The Pathfinder's reply could not be read ({problem})."
@@ -80,6 +87,13 @@ class Failed(RuntimeError):
 
 def _line(value, chars: int) -> str:
     return re.sub(r"\s+", " ", value).strip()[:chars] if isinstance(value, str) else ""
+
+
+def _cut(value, chars: int) -> str:
+    """A text on one line, as _line() gives it, with ... where it was longer than `chars`: its reader is told that it
+    goes on (0395: an earlier question cut without a word lost the figures it ended on)."""
+    line = _line(value, chars + 1)
+    return line if len(line) <= chars else line[:chars].rstrip() + "..."
 
 
 def _say(value) -> str:
@@ -185,17 +199,32 @@ def _drew(turn: Turn) -> str:
     return f" (drew {len(turn.figures)} figure{'s' if len(turn.figures) != 1 else ''})" if turn.figures else ""
 
 
-def earlier(nb: Notebook, run_id: str, cells: bool = False) -> str:
+def _report(run: Run) -> str:
+    """An analysis as it was written up: its report, or - where only that is kept - its plain version."""
+    return (run.report or run.rewrite or "").strip()
+
+
+def _agreed(lines: list) -> list:
+    """The figures agreed for an analysis, as lines under it: each as the analyst was given it (analyst/brief.py
+    figure_lines()), numbered. None where none was agreed."""
+    return ["    Figures agreed with the person:"] + [f"    {k}. {line}" for k, line in enumerate(lines, 1)] if lines else []
+
+
+def earlier(nb: Notebook, run_id: str, full: bool = False) -> str:
     """The analyses the run's question follows, oldest first: each one's question - with the hints a branch was made
     under - and what it found - or what the analyst stopped and asked - and, where it ran under a brief, how the
-    result stood against it. `cells`: for the Pathfinder, who may open a part of one (opened()): what each has to
-    open, and of the last a line to each cell, with what it drew. '' when the question follows none."""
+    result stood against it. A question longer than its bound says that it goes on.
+
+    `full`: for the Pathfinder, who starts a follow-up from them (0395) and may open a part of one (opened()). Each
+    question whole; the figures agreed for each; what each has to open; of the last a line to each cell, with what
+    it drew, and - in a block of its own, LAST_REPORT - its report as it was written up (fit()): what the person
+    has just read. '' when the question follows none."""
     path = nb.path(str(run_id))[:-1]
     if not path:
         return ""
     out = ["EARLIER (the analyses this question follows, oldest first):"]
     for k, run in enumerate(path, 1):
-        out += [f"[{k}] Q: {_line(run.question, 600)}", *("    " + line for line in hint_lines(run.hints))]
+        out += [f"[{k}] Q: {_cut(run.question, briefs.QUESTION_CHARS if full else 600)}", *("    " + line for line in hint_lines(run.hints))]
         asked = next((t.text for t in reversed(run.turns) if t.kind == "ask"), "") if run.status == "asked" else ""
         out.append(f"    The analyst stopped and asked: {_line(asked, 900)}" if asked else f"    Found: {nb.conclusion(run)}")
         seen = run.brief_outcome                       # empty unless the run was under a brief
@@ -204,19 +233,22 @@ def earlier(nb: Notebook, run_id: str, cells: bool = False) -> str:
             out.append("    Against its brief - " + "; ".join(verdicts))
         if seen.get("did_not_fit"):
             out.append("    Did not fit: " + "; ".join(_line(x, 300) for x in seen["did_not_fit"][:4]))
-        if cells:
-            last = k == len(path) and run.cells()
-            has = [name for name, there in (("its report", run.report or run.rewrite), ("its conversation", briefs.said(run.framing)), ("its cells:", last)) if there]
+        if full:
+            last = k == len(path)                          # its report stands whole under LAST_REPORT: there is none to open
+            out += _agreed(briefs.figure_lines(run.brief))
+            has = [name for name, there in (("its report", _report(run) and not last), ("its conversation", briefs.said(run.framing)), ("its cells:", last and run.cells())) if there]
             out += ["    To open: " + ", ".join(has)] if has else []
             out += [f"    {nb.headline(t)}{_drew(t)}" for t in run.cells()] if last else []
-    return "\n".join(out)
+    report = _report(path[-1]) if full else ""
+    return "\n".join(out) + (f"\n\n{LAST_REPORT.format(k=len(path))}\n{fit(report)}" if report else "")
 
 
 def recalled(turn: dict, numbers: dict) -> list:
     """What a reading of the saved analyses found, as lines of the CONVERSATION block: how many runs there are and
     how many the second model read, each analysis under the number a reply builds on it by (`numbers`, by its id) -
-    its day, what was asked, its passages and the reader's notes - and what was found across them, a count to each
-    way - or why nothing was read."""
+    its day, what was asked, its passages and the reader's notes, and under them the figures agreed for it, where
+    the reading brought them (0395) - and what was found across them, a count to each way - or why nothing was
+    read."""
     if turn.get("failed"):
         return [f"Saved analyses: not read - {turn['failed']}"]
     found, across = turn.get("found", []), turn.get("across")
@@ -227,6 +259,7 @@ def recalled(turn: dict, numbers: dict) -> list:
     for ident, passages in groups.items():
         quotes = "; ".join((f"in its {q['where']} " if q.get("where") else "") + f"\"{q['quote']}\"" + (f" - {q['note']}" if q.get("note") else "") for q in passages)
         lines.append(f"[{numbers.get(ident, '-')}] {passages[0]['when']} \"{passages[0]['question']}\": {quotes}")
+        lines += _agreed((turn.get("figures") or {}).get(ident) or [])
     if across:
         lines.append(f"Across them - {across['topic']}: " + "; ".join(f"{len(g['runs'])} x {g['label']}" for g in across["groups"]))
     return lines
@@ -309,13 +342,15 @@ def _check(requests: list, brief: dict, made: int, look: Callable) -> dict:
 
 def _recall(result: dict) -> dict:
     """A reading of the saved analyses, as a turn of the conversation: the passages found - each with its run, its
-    day, what was asked, where it stands, the passage and the reader's note - what was found across the analyses,
-    how many there are and how many the second model read, what was dropped, why nothing was read where it was not,
-    the seconds and the cost."""
+    day, what was asked, where it stands, the passage and the reader's note - the figures agreed for an analysis
+    found, in words, where the host gave them (`figures`, by the analysis' id; 0395), what was found across the
+    analyses, how many there are and how many the second model read, what was dropped, why nothing was read where
+    it was not, the seconds and the cost."""
     found = [{"id": f["id"], "when": f["when"][:10], "question": f["question"] or f"Synthesis: {f['title']}", "where": f["where"], "quote": f["quote"], "note": f["note"]}
              for f in result.get("found") or []]
+    figures = {f["id"]: [str(line) for line in f["figures"]][:briefs.MAX["figures"]] for f in result.get("found") or [] if isinstance(f.get("figures"), list) and f["figures"]}
     cover = result.get("coverage") or {}
-    return {"who": "memory", "found": found, "across": result.get("across"), "of": int(cover.get("runs") or 0), "read": int(cover.get("judged") or 0),
+    return {"who": "memory", "found": found, **({"figures": figures} if figures else {}), "across": result.get("across"), "of": int(cover.get("runs") or 0), "read": int(cover.get("judged") or 0),
             "dropped": int(result.get("dropped") or 0), "failed": str(result.get("failed") or ""), "secs": round(float(result.get("seconds") or 0.0), 1),
             "cost": round(float(result.get("cost") or 0.0), 4)}
 
@@ -368,7 +403,7 @@ def _part(nb: Notebook, run_id: str, what, k, n) -> tuple:
     if not 1 <= k <= len(path):
         return "", f"there is no analysis {k}: EARLIER lists {len(path)}"
     run, of = path[k - 1], "" if k == len(path) else f" of analysis {k}"
-    text = (run.report or run.rewrite).strip() if what == "report" else briefs.said(run.framing, run.question)
+    text = _report(run) if what == "report" else briefs.said(run.framing, run.question)
     return (f"the {what}{of}", text) if text else ("", f"analysis {k} has no {what}")
 
 
@@ -449,12 +484,12 @@ def exchange(llm: Callable, nb: Notebook, run: Run, text: Optional[str] = None, 
 
     `figures` in a reply is every figure of the brief as it is to stand - one that stays by its number in the
     brief the reply read, another in full: one more change of the version. The draft of them is the host's to have
-    drawn, after the exchange (analyst/draft.py).
+    drawn, after the exchange (analyst/draft.py). A brief holds MAX["figures"] (analyst/brief.py beyond()).
 
     A part of an analysis the question follows that the reply asks to open is a turn too, OPENS after one message
     of the person's; the next exchange reads the part itself. Where a reply asks for a reading, a part or lookups
-    that cannot be had now, it is told so and asked once more, in this exchange: what it then says is kept, and
-    what it still asks for is not done.
+    that cannot be had now - or gives more figures than a brief holds (0395) -, it is told so and asked once more,
+    in this exchange: what it then says is kept, and what it still asks for is not done.
     Raises Failed; nothing is kept of an exchange that fails."""
     framing = {**(run.framing or {}), "saved": int(saved or 0)}
     framing = steps.go(framing, step) if step is not None else framing
@@ -471,10 +506,11 @@ def exchange(llm: Callable, nb: Notebook, run: Run, text: Optional[str] = None, 
     spent = {"open": _since(turns, "opened") >= OPENS, "lookups": _since(turns, "check") >= ROUNDS}
     found = framing.get("found") or []
     as_asked = ((framing.get("versions") or [{}])[0].get("brief") or {}).get("question") or ""
-    user = prompt(question, brief, turns, data, earlier(nb, run.id, cells=True), saved, as_asked, unread, opened(nb, run.id, turns), found)
+    user = prompt(question, brief, turns, data, earlier(nb, run.id, full=True), saved, as_asked, unread, opened(nb, run.id, turns), found)
     got, calls, cost = ask(llm, SYSTEM, user, parse)
     cannot = ([f"a reading of the saved analyses - {unread}"] if got["recall"] and unread else []) \
-        + ([OPENED_ALL] if got["open"] and spent["open"] else []) + ([LOOKED_ALL] if got["lookups"] and spent["lookups"] else [])
+        + ([OPENED_ALL] if got["open"] and spent["open"] else []) + ([LOOKED_ALL] if got["lookups"] and spent["lookups"] else []) \
+        + ([FIGURES_ALL] if briefs.beyond(brief, got["figures"]) else [])
     if cannot:                                                 # told at once, so that no message says a thing is under way that is not
         try:
             got, more, paid = ask(llm, SYSTEM, user + "\n\n" + NOT_DONE.format(what="; ".join(cannot)), parse)

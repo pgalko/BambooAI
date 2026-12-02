@@ -284,6 +284,9 @@ through with you in the left pane, and the brief builds up on its own tab.
   checked*. The Pathfinder may also propose up to two other explanations; you tick the ones to test.
 - **Figures.** Ask for a figure and a draft appears in the brief. It shows the kind of plot, its axes and what is
   plotted; the final look is the analysis's to choose. A draft drawn on made-up numbers is marked so.
+- **Follow-ups.** On a question that follows an analysis, the Pathfinder has that analysis's report and the figures
+  you agreed for it, and the draft of a figure drawn before is drawn the same way. It also has the agreed figures of
+  a saved analysis it finds.
 - **Going back.** Each message or change is a step. Go back to any step and continue from there: the conversation
   branches, and the path you left stays on the **Pathfinding map** (see [Branching](#branching)).
 - **Start analysis.** The question is first read without the conversation, as the Analyst will read it. If it

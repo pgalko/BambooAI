@@ -316,7 +316,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-02: after 2.9.5, not yet released (patches 0370-0394, of which 0378 takes 0376 and 0377 back
+- **Status 2026-12-02: after 2.9.5, not yet released (patches 0370-0395, of which 0378 takes 0376 and 0377 back
   and 0383 and 0384 are the clean-up of 0379-0381; executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
   Dictation seat's speech model - OpenAI's GPT Transcribe on OpenRouter as shipped, and where a configuration has no
@@ -362,8 +362,12 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   then for the Analyst - and say what the Analyst can do with what it is given, so the question states what is settled
   as settled and leaves what is open to the Analyst; the step that draws the figures is given them in words and no
   draft, and chooses how they look; a figure holds eight names; a saved analysis the brief builds on is reused - its
-  method and settings -, its numbers history; Start analysis is greyed while pressing it would start nothing. No image
-  change, no migration.
+  method and settings -, its numbers history; Start analysis is greyed while pressing it would start nothing. A
+  question that follows an analysis starts from it (0395; §2.27): the Pathfinder is given the last report whole,
+  each earlier question whole and the figures agreed for it - of a saved analysis it finds, its figures too -, and
+  the model that drafts the figures the code of the analyses before, so that a figure drawn before is drafted the
+  way it was drawn; a reply that gives more figures than a brief holds is told so at once. No rule was added. No
+  image change, no migration.
 - **Status 2026-11-28: 2.9.5 (patches 0361-0369; executor image v79 stands).** Asking about a
   selection: text selected in the content pane gets a small bar - Ask, Copy - that takes no focus, so the selection
   stays and copies as on any page. Ask puts it on the query box as a quote, and the question typed there is answered

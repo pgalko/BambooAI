@@ -31,7 +31,10 @@ When in doubt, it is the second kind.
 
 - THE DRAFT BEFORE: the cell that last drew figures for this question. The person asked for a change since: keep
   what the change does not touch.
-- A SAVED ANALYSIS THE QUESTION BUILDS ON: the code of its cells. Where it drew a figure asked for now, draw it the
-  way it drew it: compute what its cells computed where that is a rule; where they read data, make the numbers up.
+- THE ANALYSES THE QUESTION FOLLOWS: the code of their cells.
+- A SAVED ANALYSIS THE QUESTION BUILDS ON: the code of its cells.
+
+Where such an analysis drew a figure asked for now, draw it the way it drew it: compute what its cells computed
+where that is a rule; where they read data, make the numbers up.
 
 A cell that fails comes back to you once, with what went wrong.

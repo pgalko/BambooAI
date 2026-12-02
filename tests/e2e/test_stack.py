@@ -1776,7 +1776,8 @@ def walk_tutor(page, mod, wa, edition, user):
     the Pathfinder reads. The conversation's map shows both ways (0316): the coach goes to the end of the one that was left, goes on from there, comes back, and goes on by hand. The
     analysis then runs under what was agreed and nothing else: with no data there are no standing checks, and the report is not asked how it stands against a brief that expects nothing. A
     question that follows it opens a brief with what the answer was for; the Pathfinder has the saved analyses read, opens the report of the analysis before and speaks from it; told to build
-    on it, it brings that analysis into the brief."""
+    on it, it brings that analysis into the brief. On every reply of that follow-up the Pathfinder is given the report of the analysis before, whole (0395); asked to show the figures, it
+    describes two, and the model that drafts them is given the code of the analysis before."""
     page.evaluate("() => { handleNewConversation(); }")
     page.wait_for_url("**/?new=true", timeout=60000)
     page.wait_for_selector("#queryInput", state="visible", timeout=60000)
@@ -1790,10 +1791,11 @@ def walk_tutor(page, mod, wa, edition, user):
     architect_said(page, 1)
     tid, cid = page.evaluate("() => [currentData.thread_id, currentData.chain_id]")
     wording = mod.TUTOR_QUESTION + ", season by season"
-    read_last = lambda: (page.click("#streamOutput .sp-stream > .ar-msg.arch .sp-prompt >> nth=-1"),
-                         page.wait_for_function("() => { const u = document.getElementById('userInstructions'); return u && /CONVERSATION:/.test(u.textContent); }", timeout=15000),
-                         page.inner_text("#userInstructions"),
-                         page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }"))[2]
+    read_of = lambda button, mark: (page.click(button),      # noqa: E731 - the prompt behind a button: opened, read once it holds `mark`, and shut
+                                    page.wait_for_function("(mark) => { const u = document.getElementById('userInstructions'); return u && u.textContent.includes(mark); }", arg=mark, timeout=15000),
+                                    page.inner_text("#userInstructions"),
+                                    page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }"))[2]
+    read_last = lambda: read_of("#streamOutput .sp-stream > .ar-msg.arch .sp-prompt >> nth=-1", "CONVERSATION:")      # noqa: E731
     t0, b0 = talk_on_screen(page), brief_on_screen(page)
     lines = page.evaluate("() => { const m = document.querySelector('#streamOutput .sp-stream > .ar-msg.arch:not(.wait)'), who = m.querySelector('.who').getBoundingClientRect().height;"
                           " return [getComputedStyle(m).whiteSpace, Math.round((m.getBoundingClientRect().height - m.querySelector('.ar-choices').getBoundingClientRect().height - who) / 19.5)]; }")
@@ -2083,9 +2085,11 @@ def walk_tutor(page, mod, wa, edition, user):
           and t5["choices"] == mod.ARCHITECT_BUILD and len(pane) == 7 and pane[2][:2] == ["✓", "MEMORY"] and pane[3] == "ar-found" and pane[5] == ["✓", "READ", "the report", f"{len(report):,} characters"]
           and [pane[k] for k in (1, 4, 6)] == ["ar-msg arch"] * 3 and len(s5["left"]) >= 1 and [it["asked"] for it in s5["right"]] == [it["asked"] for it in s5["left"]]
           and s5["built"] == [] and s5["boxes"] == 0, (recf.get("versions", [{}])[0], [t["who"] for t in recf.get("turns", [])], t5, pane, s5))
-    check("what the Pathfinder read for the message it wrote from the report: the analysis before in a few lines, with what there is to open and a line to each of its cells; that no reading can be "
-          "made again before the coach has spoken; what it opened, named in the conversation; and the report itself, whole, in a block of its own under the conversation",
-          f"EARLIER (the analyses this question follows, oldest first):\n[1] Q: {wording}\nFound: " in read2 and "\nTo open: its report, its conversation, its cells:\n[cell 1] " in read2      # the prompt's dialog drops a line's indent
+    check("what the Pathfinder read for the message it wrote from the report: the analysis before in a few lines, with what there is to open - not its report, which it is given (0395) - and a line "
+          "to each of its cells; that report as it was written up, whole, in a block of its own after them; that no reading can be made again before the coach has spoken; what it opened, "
+          "named in the conversation; and the part it opened, whole, in a block of its own under the conversation",
+          f"EARLIER (the analyses this question follows, oldest first):\n[1] Q: {wording}\nFound: " in read2 and "\nTo open: its conversation, its cells:\n[cell 1] " in read2      # the prompt's dialog drops a line's indent
+          and f"\n\nLAST REPORT (of [1] under EARLIER, as written up):\n{report.splitlines()[0]}\n" in read2 and read2.index("LAST REPORT (of [1]") < read2.index("\n\nSAVED: ") and read2.count("## Did not fit") == 2
           and f"\n\nSAVED: {saved_n} (no reading can be made now: they were read since the person last spoke)\n\nQUESTION:\n{mod.FOLLOW_QUESTION}\n" in read2 and saved_n >= 1
           and f"Pathfinder: {mod.ARCHITECT_OPENING}\nOpened: the report\n\nOPENED (in view until the person next speaks):\n--- the report ---\n{report.splitlines()[0]}\n" in read2
           and "## Did not fit" in read2.split("OPENED (in view")[-1] and read2.rstrip().endswith("Reply with the JSON object."), read2[-1200:])
@@ -2095,13 +2099,31 @@ def walk_tutor(page, mod, wa, edition, user):
     read3 = read_last()
     first = s5["left"][0] if s5["left"] else {}
     check("'Build on it', the coach's word: the Pathfinder names the analysis, and the brief builds on it - a version of its own, made from the answer: Builds on, with View and a cross, and the tag "
-          "under the brief - so the Analyst will get its passages and can open it. The report the Pathfinder opened is no longer in what it reads: the coach has spoken since, and the "
-          "conversation says only that it was opened",
+          "under the brief - so the Analyst will get its passages and can open it. The part the Pathfinder opened is no longer in what it reads: the coach has spoken since, and the "
+          "conversation says only that it was opened - the report of the analysis before still stands in its own block, once (0395)",
           t6["said"][-2:] == [["You", mod.ARCHITECT_BUILD[0]], ["Pathfinder", mod.ARCHITECT_BUILT]] and f2["changed"] == ["builds"] and s6["built"] == [{**first, "cross": True}]
           and [it["tag"] for it in s6["right"]] == ["built on"] + [""] * (len(s6["right"]) - 1) and len(s6["right"]) == len(s5["right"]) and s6["boxes"] == 0
           and (last6.get("by"), last6.get("why")) == ("architect", "answer") and {(x["thread"], x["run"]) for x in last6.get("brief", {}).get("saved", [])} == {tuple(first.get("view") or ())}
           and all(x.get("accepted") is True for x in last6.get("brief", {}).get("saved", []))
-          and "OPENED (" not in read3 and "\nOpened: the report\n" in read3 and "## Did not fit" not in read3, (t6["said"][-2:], f2["changed"], s6, last6, read3[-500:]))
+          and "OPENED (" not in read3 and "\nOpened: the report\n" in read3 and read3.count("## Did not fit") == 1
+          and f"\n\nLAST REPORT (of [1] under EARLIER, as written up):\n{report.splitlines()[0]}\n" in read3, (t6["said"][-2:], f2["changed"], s6, last6, read3[-500:]))
+
+    # the figures of the follow-up (0395): the model that drafts them is given the code of the analysis before - and that of the saved analysis the brief builds on
+    tell(page, mod.ARCHITECT_SHOW)
+    page.wait_for_function("() => document.querySelectorAll('#content-brief .ar-fig.drawn .plot svg').length === 2", timeout=30000)
+    drafted = read_of('#streamOutput .sp-stream > .sp-row .sp-prompt[data-agent="Draft"]', "FIGURES TO DRAW:")
+    fold = lambda text: " ".join(text.split())      # noqa: E731 - the prompt's dialog drops a line's indent
+    cells_before = [t for t in thread_run(wa, user, tid, cid).get("turns", []) if t.get("kind") == "cell" and t.get("cell_no") is not None]
+    rec_f = thread_run(wa, user, tid, cid2).get("framing", {})
+    code_of = drafted.split("THE ANALYSES THE QUESTION FOLLOWS:")[-1].split("A SAVED ANALYSIS THE QUESTION BUILDS ON:")[0]
+    check("the figures of a question that follows an analysis (0395): asked to show them, the Pathfinder describes two and a draft of each is drawn. The model that drafts was given, after the "
+          "figures in words, the code of the analysis the question follows - each of its cells under its number, off the thread's record - and then that of the saved analysis the brief builds "
+          "on: a figure they drew is drafted the way they drew it",
+          [t["who"] for t in rec_f.get("turns", [])][-3:] == ["person", "architect", "draft"] and len((rec_f.get("turns") or [{}])[-1].get("drawn", [])) == 2
+          and drafted.startswith(f"QUESTION:\n{mod.FOLLOW_QUESTION}\n\nFIGURES TO DRAW:\n1. ") and "\n\nTHE ANALYSES THE QUESTION FOLLOWS:\n--- cell " in drafted and len(cells_before) >= 1
+          and all(f"--- cell {t['cell_no']}" in code_of and fold(t["code"]) in fold(code_of) for t in cells_before)
+          and "\n\nA SAVED ANALYSIS THE QUESTION BUILDS ON:\n" in drafted and drafted.index("THE ANALYSES THE QUESTION FOLLOWS:") < drafted.index("A SAVED ANALYSIS THE QUESTION BUILDS ON:")
+          and drafted.rstrip().endswith("Reply with the cell."), (drafted[:1800], [t["who"] for t in rec_f.get("turns", [])][-3:], [t.get("cell_no") for t in cells_before]))
 
 
 def figures_on_screen(page):

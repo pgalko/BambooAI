@@ -87,6 +87,7 @@ in the product owner's hands; the page's own screens replace them as they are bu
 | 62 | How a figure looks is the drawing step's to choose. The step is given the agreed figures in words and nothing of a draft. The Pathfinder's description says what a figure is to make clear and no look - only one the person asked for, in their words. A draft promises the kind of plot, its axes, its lines and their names; the rest of its look is a sketch. A figure holds eight names (0379-0381, from the product owner's run logs: the figures of the analysis repeated their drafts, made-up look and all; §2.26). *Reverses decision 46, and what decision 51 says of a figure's look.* |
 | 63 | A saved analysis the brief builds on is there to build on. The Analyst reuses its method and settings where the question does not say otherwise; its numbers are history, not results of this run, and are not checked again unless the question asks (0380, from the product owner's run logs: given as claims to test, they took the Analyst's turns; §2.26). |
 | 64 | Start analysis is greyed while pressing it would start nothing: while the brief's own work is under way - a reply, a draft, the read of the question - and while an analysis runs (0381, the product owner, of a button that stayed lit: "This confuses the users"; §2.26). |
+| 65 | A question that follows an analysis starts from it. The Pathfinder is given what was agreed before - each earlier question whole, the figures agreed for each, the last report whole, and of a saved analysis a reading found its figures - and the Draft the code of the analyses before: a figure they drew is drafted the way they drew it. Both are given the facts, and no rule on what to make of them: one was proposed and dropped on the product owner's word, as "a little too complicated and error prone". A reply that gives more figures than a brief holds is told so at once (0395, from the product owner's run log: three sessions in one thread, each to do the same on another measure - the kind of the second figure lost, then the figure itself, each draft with another look; §2.27). *Decision 62 stands: a draft's code and values are passed on to nobody.* |
 
 ## 2. The Architect
 
@@ -978,7 +979,8 @@ after the coach next speaks, and then left (`TRIES`).
 (*Figures*; the Analyst's where the configuration has none), at a low effort, logged as *Draft* under the
 brief's chain and charged with it. The model reads the question as it stands and the figures in words. Where
 there are any, it also reads the cell that last drew figures for the question, and the code of the saved analyses
-the brief builds on (`saved_code()`: the cells along each one's path, from the thread's record). It reads nothing
+the brief builds on (`code_of()`, `saved_code()` until 0395: the cells along each one's path, from the thread's
+record) - since 0395 that of the analyses the question follows too (§2.27). It reads nothing
 of the data. Its reply is one cell that draws each figure with Plotly, under its title. For each figure it
 decides which of two it is:
 
@@ -1440,8 +1442,8 @@ of it:
 
 |  | Runs | Is given | Gives |
 |---|---|---|---|
-| the Pathfinder | at each message | the data as described, the analyses the question follows, the question and the brief as they stand, the conversation, what it opened | its message and choices, the brief's parts, the question's wording, the figures in words |
-| the Draft | after a reply, for each figure without a draft | the question, the figures in words, the draft before, the code of a saved analysis the brief builds on | a plot of each figure, for the person; one line of the conversation, for the Pathfinder |
+| the Pathfinder | at each message | the data as described, the analyses the question follows (since 0395 each question whole, the figures agreed for each, the last report whole: §2.27), the question and the brief as they stand, the conversation, what it opened | its message and choices, the brief's parts, the question's wording, the figures in words |
+| the Draft | after a reply, for each figure without a draft | the question, the figures in words, the draft before, the code of the analyses the question follows (0395, §2.27) and of a saved analysis the brief builds on | a plot of each figure, for the person; one line of the conversation, for the Pathfinder |
 | the Question check | once for a version of the question, when Start analysis is pressed | what the Analyst will be given, and nothing else | the words of the question that point to something not given |
 | the Analyst | the run | the analyses the question follows, the data, the question, the brief | the report |
 | the step that draws | after the report | the question, the agreed figures in words, the report, the cells and their results | the figures |
@@ -1516,6 +1518,74 @@ fifteen, the open points were handed to the Analyst as its to choose, and the pu
 **Left as it is, on the product owner's word.** The Question check; the way the Pathfinder offers to build on a saved
 analysis; the draft's code and values, which are passed on to nobody. **Parked:** keeping a cell the Analyst opened
 again in view for the rest of its run, as an earlier chain it opens is - a patch of its own, if at all.
+
+### 2.27 A question that follows an analysis starts from it — built (0395, 2026-12-02)
+
+**Why.** The product owner framed three questions in one thread, each on the analysis before: the same again on
+another measure, with the same figures. His run log showed the second session take the second figure for another
+kind of plot - he had to name its kind himself -, and the third leave that figure out and then describe it anew,
+showing another quantity, which reached the figure of the analysis. Each session's drafts had another look, though
+he had asked to keep it. The figures the three analyses drew had kept theirs.
+
+**The cause was what each model was given**, not what it was told:
+
+|  | Of the analysis before, it was given | Since 0395 |
+|---|---|---|
+| the Pathfinder | the first 600 characters of its question - cut without a word, and a worded question ends on its figures -, two sentences of its report, a line to each cell, the titles the last cell drew; no figure agreed. The rest on request: it could open the report, the conversation, a cell, and in eight replies opened none | each earlier question whole; the figures agreed for each, in words; the last report whole |
+| the Draft | nothing: the draft before is the run's own, and the code it could be given was a saved analysis' alone | the code of the analyses the question follows |
+| the Analyst | the earlier cells, their results and its note; the kernel holds their objects | as before |
+| the step that draws | the code of every earlier cell, the one that drew the earlier figures among them - which is why its figures held | as before |
+
+**What changed** (decision 65).
+
+- *What the Pathfinder reads of the analyses before* (`architect.earlier(full=True)`; the flag was `cells`). Each
+  question the new one follows stands whole, up to the bound a question has; a longer one says that it goes on
+  (`_cut()`), and so does the 600-character line another reader is given. Under each analysis stand the figures
+  agreed for it, as its analyst was given them (`brief.figure_lines()`, which brings each figure into its known
+  shape first: the lines are now read of earlier runs' briefs, as their records hold them). After the list,
+  `LAST REPORT` is the last analysis' report as it was written up - what the person has just read (`fit()`: one
+  longer than sixteen thousand characters loses its middle, and says so). That report is then no longer listed
+  among what the last analysis has to open; a reply that opens it all the same is given it, as before.
+- *A saved analysis a reading found* brings the figures agreed for it. The host reads them off the thread's record
+  (`_from_record()`, `_whose()` until now: the memory view holds a brief as text), the reading's turn keeps them
+  by the analysis' id (`figures`), and the Pathfinder reads them under the analysis (`recalled()`), from the
+  reading on - so they are there when the person says to build on it.
+- *The draft* (`draft.prompt()`, `draft.code_of()`, the host's `_draft()`). The model that writes the cell is given
+  the code of the analyses the question follows - the cells along the run's path, the ones that drew first, within
+  `CODE_CHARS` - under the rule the code of a saved analysis had: where such an analysis drew a figure asked for
+  now, draw it the way it drew it. `saved_code()` is `code_of()`, and serves both.
+- *A fourth figure* (`brief.beyond()`, `FIGURES_ALL`). A brief holds three figures. A reply that gave four had the
+  fourth dropped without a word, while its message said that four drafts were being drawn. Such a reply is told at
+  once and asked again, as one that asks for a part it cannot open.
+
+**No rule was added.** A rule for the Pathfinder was proposed with the rest - take the figures and the method over
+part by part, say what was carried over, ask only about what is new, never say that something stays as it was
+without having it in view - and dropped on the product owner's word: "a little too complicated and error prone".
+The run log bears him out: the Pathfinder copied rightly what it was shown, and missed only what it was not given.
+Its instructions say what it is given - `EARLIER`, `LAST REPORT`, the figures of a saved analysis, and that a figure
+drawn before is drafted the way it was drawn - and nothing on what to make of it. The step that draws is left as it
+is: it kept the look unprompted.
+
+**Decision 62 stands.** A draft's code and values are still passed on to nobody. What goes from one analysis to
+the next is the code of the figures the analysis drew - the look the person saw - and it goes to the next draft,
+which is then a truer picture of what the analysis will draw.
+
+**The size.** The Pathfinder's instructions are 18,387 characters, 345 more, under the bound of 18,500 that stands.
+A follow-up's prompt grows by the last report on each reply - some ten thousand characters in the run log -, and
+the draft's by up to sixteen thousand. No call is added.
+
+**Tests.** `test_analyst.py`: what the Pathfinder reads of the analyses before - the figures agreed, what there is
+to open, the last report in its block - and its bounds: a question whole, a cut said, a long report, an analysis
+without one, a brief its record holds in another shape; what a reading brings of an analysis' figures; a reply with
+four figures, told at once, and one that gives four all the same; the draft's prompt with the code of the analyses
+before, and `code_of()` of a run being framed; the instructions' new lines, and that they gained no rule.
+`test_app_path.py`, through the host: a reading brings the figures off the thread's record and the Pathfinder
+reads them; a follow-up's two prompts. The walk: on the follow-up of the tutor's analysis the report of the
+analysis before stands in its own block and is not among what there is to open; asked to show the figures, the
+model that drafts is given the code of the analysis before, and of the saved analysis the brief builds on.
+
+**Not run against a live model**, as before: every reply in the tests is scripted. What the patch does in a live
+run is the product owner's to see.
 
 ## 3. Memory from saved analyses
 

@@ -23,7 +23,8 @@ nothing checked it. An explanation the Pathfinder proposed says so, and whether 
 person's own carries neither. The passages under `saved` are those of the saved analyses the person chose to build
 on, as the reader found them (gather(), build_on()). A figure is one the person asked to see, as the Pathfinder
 describes it (sketch()): a draft of it is drawn before the run (analyst/draft.py), the analyst computes for it and
-the step that draws is given it in words (figure_lines()). normalise() brings what a caller sends into this shape,
+the step that draws is given it in words (figure_lines()); a brief holds three, and beyond() names the ones a reply
+gives past them. normalise() brings what a caller sends into this shape,
 agreed() is the brief as the analyst receives it, render() writes the BRIEF block of the prompt, held() says
 whether the report is to answer to it, and outcome() reads back what a report says against the brief. While a brief
 is being written it is kept as versions on its run: version() adds one, latest() is the one in use - the last, or
@@ -87,6 +88,17 @@ def _figure(f) -> dict:
     return out
 
 
+def _figures(given) -> list:
+    """The figures a list holds, each in its known shape, in order: what is no figure is passed over, and so is one
+    under a title another carries - a title names one figure."""
+    figures = []
+    for f in given if isinstance(given, list) else []:
+        f = _figure(f)
+        if f and f["title"].casefold() not in [x["title"].casefold() for x in figures]:
+            figures.append(f)
+    return figures
+
+
 def normalise(brief) -> dict:
     """The brief in its known shape: the parts with content, text on one line and bounded, a line given as a bare
     string made a line of the person's. {} when nothing in it frames the question."""
@@ -118,11 +130,7 @@ def normalise(brief) -> dict:
         if entry.get("passage") or entry.get("question"):
             saved.append({**entry, **({"other": True} if s.get("other") is True else {}), "accepted": s.get("accepted") is True})
     aside = [_text(x) for x in (brief.get("set_aside") if isinstance(brief.get("set_aside"), list) else []) if _text(x)]
-    figures = []
-    for f in brief.get("figures") if isinstance(brief.get("figures"), list) else []:
-        f = _figure(f)
-        if f and f["title"].casefold() not in [x["title"].casefold() for x in figures]:      # a title names one figure
-            figures.append(f)
+    figures = _figures(brief.get("figures"))
     for key, value in (("rests_on", anchors), ("also_check", rivals), ("fixed", fixed), ("figures", figures), ("saved", saved), ("set_aside", aside)):
         if value:
             out[key] = value[:MAX[key]] if key in MAX else value
@@ -208,6 +216,13 @@ def write(brief, parts) -> tuple:
     return working({**out, "fixed": fixed}), changed          # a part emptied falls away
 
 
+def _given(was: list, given) -> list:
+    """The figures a reply of the Pathfinder's gives, in order (_figures()): one that stays as it is by its number
+    among `was`, the brief's, from 1; a new or changed one in full. A number the brief does not have is passed over."""
+    stays = lambda f: isinstance(f, int) and not isinstance(f, bool) and 1 <= f <= len(was)      # noqa: E731
+    return _figures([was[f - 1] if stays(f) else f for f in given] if isinstance(given, list) else [])
+
+
 def sketch(brief, given) -> tuple:
     """The brief with its figures as a reply of the Pathfinder's gives them (analyst/architect.py): every figure as it
     is to stand, in order - one that stays as it is by its number among the brief's, from 1, a new or changed one
@@ -215,18 +230,26 @@ def sketch(brief, given) -> tuple:
     title or under a title another carries; MAX["figures"] are kept. Returns the brief and what changed, as the
     page names it: each place whose figure is new or another than before, and `figures` where fewer stand."""
     out = working(brief)
-    was, given = out.get("figures", []), given if isinstance(given, list) else []
-    stays = lambda f: isinstance(f, int) and not isinstance(f, bool) and 1 <= f <= len(was)      # noqa: E731
-    now = normalise({"figures": [was[f - 1] if stays(f) else f for f in given]}).get("figures", [])
+    was = out.get("figures", [])
+    now = _given(was, given)[:MAX["figures"]]
     changed = [f"figures.{i}" for i, f in enumerate(now) if i >= len(was) or f != was[i]] + (["figures"] if len(now) < len(was) else [])
     return working({**out, "figures": now}), changed
 
 
+def beyond(brief, given) -> list:
+    """The titles of the figures a reply gives that a brief has no room for: those after the MAX["figures"] that
+    sketch() keeps. The Pathfinder is told at once (analyst/architect.py exchange(); 0395: a fourth figure went
+    without a word, and the message said that a draft of it was being drawn)."""
+    return [f["title"] for f in _given(working(brief).get("figures", []), given)[MAX["figures"]:]]
+
+
 def figure_lines(brief) -> list:
     """The figures of a brief in words, a line each, for the analyst, for the model that drafts them and for the step
-    that draws them: the title, the kind, what is on each axis, what the figure holds by name, and its note."""
+    that draws them: the title, the kind, what is on each axis, what the figure holds by name, and its note. The
+    Pathfinder reads them of an earlier run's brief too (0395), as its record holds it: each figure is brought into
+    its known shape first (_figures())."""
     lines = []
-    for f in (brief or {}).get("figures", []):
+    for f in _figures(brief.get("figures") if isinstance(brief, dict) else None):
         parts = ([KINDS[f["kind"]]] if f.get("kind") else []) + [f"{axis}: {f[axis]}" for axis in ("x", "y", "z") if f.get(axis)]
         parts += ["holds: " + ", ".join(s["name"] for s in f["series"])] if f.get("series") else []
         parts += [f"to make clear: {f['note']}"] if f.get("note") else []

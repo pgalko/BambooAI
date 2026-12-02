@@ -2208,7 +2208,7 @@ check("architect.exchange, no reply to keep: unreadable twice, the reason in wor
 _llm4, _seen4 = _arch_llm([json.dumps({"say": "ok"})])
 _f4 = arch.exchange(_llm4, _anb, _a2, "y" * 5000, data="d")
 check("architect.exchange: a follow-up's prompt carries the analyses it follows; the person's message is bounded as a question is; a brief that starts from the last one reads it as it stands",
-      "\n\n" + arch.earlier(_anb, _a2.id, cells=True) + "\n\nQUESTION:\nUse y.\n\nBRIEF (version 1):\ndecision: d\n" in _seen4[0][1] and arch.earlier(_anb, _a2.id, cells=True) == _ae.replace("One site reverses.\n", "One site reverses.\n    To open: its report\n")
+      "\n\n" + arch.earlier(_anb, _a2.id, full=True) + "\n\nQUESTION:\nUse y.\n\nBRIEF (version 1):\ndecision: d\n" in _seen4[0][1] and arch.earlier(_anb, _a2.id, full=True) == _ae.replace("One site reverses.\n", "One site reverses.\n    To open: its report\n")
       and len(_f4["turns"][0]["text"]) == briefs.QUESTION_CHARS and _f4["versions"] == _a2.framing["versions"], _seen4[0][1][:300])
 # ---- the saved analyses in the brief and in an exchange (0303, docs/ARCHITECT_DESIGN.md §3.3, §3.7) ----
 _FOUND = [{"id": "7/8", "thread": "7", "run": "8", "when": "2026-03-02T10:00:00Z", "kind": "analysis", "question": "Was B above A in spring?", "title": "B led", "marks": ["picked", "routine"],
@@ -2467,7 +2467,7 @@ _g5 = arch.exchange(_llm7, _mn, _mn.new_run("q"), "Go on.", data="d")
 check("architect.exchange, a question that follows an analysis (0307): the Pathfinder's own request for a reading is carried out as on any other question - in a live run it had been passed over without a word, "
       "and the Pathfinder went on saying it was looking; the next exchange, with nothing said, reads what was found and replies. With nothing to read them, a reply is a reply like any other",
       [t["who"] for t in _g1["turns"]] == ["person", "architect", "memory"] and _asked_of[0][0] == "And C?" and _g1["found"] == _KEPT and len(_g1["versions"]) == 1 and _g1["turns"][-1]["v"] == 1
-      and "\n    Found: By 3.\n    To open: its report\n\nQUESTION:\nAnd C?" in _seen7[0][1]
+      and "\n    Found: By 3.\n\nLAST REPORT (of [1] under EARLIER, as written up):\n# B is above A\n\nBy 3.\n\nQUESTION:\nAnd C?" in _seen7[0][1]
       and [t["who"] for t in _g2["turns"]][-2:] == ["memory", "architect"] and _g2["calls"] == 2 and "Pathfinder: Ready.\nSaved analyses (12 saved, 9 read through):\n[1] 2026-03-02" in _seen7[1][1]
       and len(_asked_of) == 1 and [t["who"] for t in _g5["turns"]] == ["person", "architect"],
       ([t["who"] for t in _g1["turns"]], [t["who"] for t in _g2["turns"]], len(_asked_of)))
@@ -2482,6 +2482,18 @@ check("architect.recalled: nothing found is said in a line, and a reading that w
       and arch.recalled(arch._recall({**_RESULT, "found": [_FOUND[0], _FOUND[1], dict(_FOUND[0], quote="and more", where="cell 3", note="")]}), {"7/8": 4, "7/9": 5})[1:3] == [
           '[4] 2026-03-02 "Was B above A in spring?": in its report "B led A by 3 units" - The same comparison, a season earlier.; in its cell 3 "and more"', '[5] 2026-04-02 "Synthesis: Two arms": in its cell 2 "gap = b - a"']
       and "left" not in arch._recall(_RESULT) and len(arch._recall(_RESULT)["found"]) == 2, _none_found)
+# ---- 0395: a reading brings the figures agreed for an analysis it found - the Pathfinder reads them under the analysis
+_mfig = ['"The gap by month" - a line chart; x: month', '"Both arms" - box plots']
+_mres = arch._recall({**_RESULT, "found": [dict(_FOUND[0], figures=_mfig), dict(_FOUND[0], quote="and more", figures=_mfig), dict(_FOUND[1], figures=[]), dict(_FOUND[1], quote="x = 1", figures="none")]})
+_mlines = arch.recalled(_mres, {"7/8": 1, "7/9": 2})
+check("a reading brings the figures agreed for an analysis it found (0395): the turn keeps them by the analysis' id, in words, three at most - nothing for an analysis that had none, or where the host gave "
+      "no list - and the Pathfinder reads them under the analysis, numbered, as it reads those of an analysis the question follows; a turn kept before has none, and reads as it did",
+      _mres["figures"] == {"7/8": _mfig} and "figures" not in arch._recall(_RESULT) and arch._recall({**_RESULT, "found": [dict(_FOUND[0], figures=["a", "b", "c", "d"])]})["figures"] == {"7/8": ["a", "b", "c"]}
+      and _mlines[1:5] == ['[1] 2026-03-02 "Was B above A in spring?": in its report "B led A by 3 units" - The same comparison, a season earlier.; in its report "and more" - The same comparison, a season earlier.',
+                           "    Figures agreed with the person:", '    1. "The gap by month" - a line chart; x: month', '    2. "Both arms" - box plots']
+      and _mlines[5].startswith('[2] 2026-04-02 "Synthesis: Two arms": in its cell 2 "gap = b - a"') and not any("Figures agreed" in line for line in _mlines[5:])
+      and arch.recalled({**arch._recall(_RESULT), "figures": {"9/9": ["x"]}}, {}) == arch.recalled(arch._recall(_RESULT), {})
+      and "\n    Figures agreed with the person:\n    1. " in arch.conversation([_mres], {"7/8": 1, "7/9": 2}), (_mres.get("figures"), _mlines))
 del _asked_of[:]
 # ---- 0308 (docs/ARCHITECT_DESIGN.md §2.18): the question evolves. A wording the Pathfinder gives is written at once, as one more version: the person sees the question change, changes it by hand or
 # ---- goes back to an earlier version. Nothing the reply writes under the brief's own question is kept, and nothing waits to be taken
@@ -2658,6 +2670,24 @@ check("architect.exchange, the figures (0309): a reply's `figures` are the brief
       and "figures:" not in _gseen[0][1] and '\nfigures:\n- [1] "Two paths on the curve" - ' in _gseen[1][1] and '- [2] "Spread" - box plots; holds: a, b\n\nCONVERSATION:' in _gseen[1][1]
       and "BRIEF (version 2):" in _gseen[4][1] and '- [1] "Two paths on the curve" - ' in _gseen[4][1] and '- [2] "Spread" - box plots' in _gseen[4][1] and '- [2] "New" - bars' in _gseen[5][1],
       ([v["changed"] for v in _g6["versions"]], [f["title"] for f in briefs.latest(_g5).get("figures", [])]))
+# ---- 0395: a brief holds three figures - a reply that gives more is told so at once, and asked again
+_four = [{"title": f"T{k}"} for k in (1, 2, 3, 4)]
+_hn = Notebook("h4"); _hr = _hn.new_run("Plot four"); _hr.status = "framing"; _hr.framing = briefs.version({}, {"question": _hr.question, "figures": [{"title": "Kept"}]})
+_hllm, _hseen = _arch_llm([json.dumps({"say": "Four drafts are being drawn.", "figures": _four}), json.dumps({"say": "A brief holds three figures: these three are being drawn.", "figures": _four[:3]})])
+_h1 = arch.exchange(_hllm, _hn, _hr, "Show me four")
+_hllm2, _hseen2 = _arch_llm([json.dumps({"say": "Four drafts.", "figures": [1] + _four[:3]}), json.dumps({"say": "Four drafts all the same.", "figures": [1] + _four[:3]})])
+_h2 = arch.exchange(_hllm2, _hn, _hr, "Show me four")
+check("a reply that gives more figures than a brief holds (0395: a fourth went without a word, and the message said that four drafts were being drawn): brief.beyond names the ones past the third - of the "
+      "figures as the reply gives them, one kept by its number counted, what is no figure and a title given twice not - and the reply is told at once and asked again, as for a part that cannot be "
+      "opened; the reply it then gives is the one taken in, its message and its three figures. Where it gives four all the same, the first three stand and its message stands",
+      briefs.beyond({}, _four) == ["T4"] and briefs.beyond({"figures": [{"title": "Kept"}]}, [1] + _four[:3]) == ["T3"] and briefs.beyond({}, _four[:3]) == []
+      and briefs.beyond({}, _four[:3] + [7, "x", {"title": "t1"}]) == [] and briefs.beyond({}, None) == [] and briefs.beyond(None, []) == [] and briefs.beyond({}, _four + [{"title": "T5"}]) == ["T4", "T5"]
+      and len(_hseen) == 2 and _hseen[1][1] == _hseen[0][1] + "\n\nYour last reply asked for what cannot be done now: more than 3 figures - a brief holds 3, and that is the most. Nothing was started. "
+                                                             "Reply again without asking for it, and do not tell the person that it is under way."
+      and arch.FIGURES_ALL == "more than 3 figures - a brief holds 3, and that is the most"
+      and _h1["turns"][-1]["text"] == "A brief holds three figures: these three are being drawn." and _h1["turns"][-1]["call"] == _h1["calls"] == 2 and [f["title"] for f in briefs.latest(_h1)["figures"]] == ["T1", "T2", "T3"]
+      and len(_hseen2) == 2 and _h2["turns"][-1]["text"] == "Four drafts all the same." and [f["title"] for f in briefs.latest(_h2)["figures"]] == ["Kept", "T1", "T2"],
+      (briefs.beyond({}, _four), [u[-200:] for _, u, _ in _hseen], _h1["turns"][-1], briefs.latest(_h2).get("figures")))
 # the step that draws is given the agreed figures; a reply that leaves one out is asked again once, before anything runs; the report says where one was not drawn
 from analyst.session import FIGURES_SYSTEM as _FSYS, FIGURES_AGREED as _FAGREED
 from analyst import draft as drafts, tools
@@ -2791,13 +2821,15 @@ check("draft.due (0310): the figures of the brief in use that are to be drawn no
       and _due(_moved) == [drafts.key("Did it work at all?", f) for f in (_df1, _df2)] and _due({**_moved, "at": 2}) == [], (_due(_dv), _due(_moved)))
 _dp = drafts.prompt(" Did it work? ", [_df1, _df2])
 check("draft.prompt and draft.cell (0310): the model that writes the cell reads the question as it stands and the figures in words, numbered - and, where there is one, the cell that last drew "
-      "figures for the question and the code of the saved analysis the brief builds on; the cell is the code of the reply's python block - of each, in order, where it holds more than one - and "
+      "figures for the question, the code of the analyses the question follows (0395) and that of the saved analysis the brief builds on; the cell is the code of the reply's python block - of each, in order, where it holds more than one - and "
       "there is none in a reply without a block, with an empty one or with one that never ends",
       _dp == ('QUESTION:\nDid it work?\n\nFIGURES TO DRAW:\n1. "After against before" - bars; x: part; y: y; holds: before, after; to make clear: How far apart the two stand.\n'
               '2. "The rise in percent" - a line chart; holds: rise\n\nReply with the cell.')
       and drafts.prompt("q", [_df2], before=" x = 1\n", saved=" --- cell 1 ---\n") == ('QUESTION:\nq\n\nFIGURES TO DRAW:\n1. "The rise in percent" - a line chart; holds: rise\n\nTHE DRAFT BEFORE:\n'
                                                                                        '```python\nx = 1\n```\n\nA SAVED ANALYSIS THE QUESTION BUILDS ON:\n--- cell 1 ---\n\nReply with the cell.')
-      and drafts.prompt("q", [_df2], before=" \n", saved="") == drafts.prompt("q", [_df2])
+      and drafts.prompt("q", [_df2], before=" \n", saved="") == drafts.prompt("q", [_df2]) == drafts.prompt("q", [_df2], followed=" \n")
+      and drafts.prompt("q", [_df2], before="x = 1", saved="--- cell 1 ---", followed=" --- cell 7 ---\n") == ('QUESTION:\nq\n\nFIGURES TO DRAW:\n1. "The rise in percent" - a line chart; holds: rise\n\nTHE DRAFT BEFORE:\n'
+          '```python\nx = 1\n```\n\nTHE ANALYSES THE QUESTION FOLLOWS:\n--- cell 7 ---\n\nA SAVED ANALYSIS THE QUESTION BUILDS ON:\n--- cell 1 ---\n\nReply with the cell.')
       and drafts.cell("Here:\n```python\nx = 1\n```\nand\n```py\ny = 2\n\n```\n") == "x = 1\n\ny = 2" and drafts.cell("```\nz = 3\n```") == "z = 3" and drafts.cell("```python  \n  w = 4\n```") == "  w = 4"
       and drafts.cell("x = 1") == "" and drafts.cell("```python\nx = 1") == "" and drafts.cell(None) == "" and drafts.cell("```python\n\n```") == "", _dp)
 _ok_cell = ("import numpy as np\nfrom scipy.integrate import solve_ivp\nimport plotly.graph_objects as go\nfrom plotly.subplots import make_subplots\nimport pandas as pd, math, random\n"
@@ -2851,7 +2883,7 @@ check("draft.read (0310): what a cell drew, a plot to a figure - a plot stands f
 _blk = lambda code: "```python\n" + code + "\n```"      # noqa: E731
 _both = [_plot("After against before", "computed"), _plot("The rise in percent")]
 _boom = 'Traceback (most recent call last):\n  File "<string>", line 1, in <module>\nZeroDivisionError: division by zero'
-def _draft_run(replies, runs, usages=None, before=None, saved="", asked=None):
+def _draft_run(replies, runs, usages=None, before=None, saved="", asked=None, followed=""):
     """One round on a framing run whose brief holds the two figures: the replies and what the cells gave are scripted. Returns the run, the round, what the model was sent and the cells run."""
     nb = Notebook("d"); r = nb.new_run(asked or _dq); r.status = "framing"; r.framing = drafts.keyed(_dv); r.drafts = list(before or [])
     seen, ran = [], []
@@ -2861,18 +2893,19 @@ def _draft_run(replies, runs, usages=None, before=None, saved="", asked=None):
     def run_cell(code):
         ran.append(code)
         return runs[len(ran) - 1]
-    return r, drafts.draw(llm, run_cell, r, drafts.due(r.framing), saved), seen, ran
+    return r, drafts.draw(llm, run_cell, r, drafts.due(r.framing), saved, followed), seen, ran
 _again = lambda why, shown="": "\n\nYOUR LAST REPLY DID NOT GIVE THE DRAFT: " + why + "." + shown + "\nReply with the whole cell again, corrected."      # noqa: E731
 _ra, _ma, _sa, _na = _draft_run([_blk("c1")], [(_both, "")], before=[{"code": "an old cell", "keys": ["k"]}, {"code": "the cell before", "keys": ["k"]}], saved="--- cell 1 ---",
-                                asked="What the run was first asked")
+                                asked="What the run was first asked", followed="--- cell 4 (drew its figures) ---")
 _rb, _mb, _sb, _nb = _draft_run(["I would rather not.", _blk("c2")], [(_both, "")], usages=[None, {"cost": 0.003}])
 _rc, _mc, _sc, _nc = _draft_run([_blk("c1"), _blk("c2")], [([], _boom), (_both, None)])
 check("draft.draw (0310): one round is one call where the cell runs and draws every figure - the draft's instructions, the question of the brief in use (whatever the run was first asked) and "
-      "the figures, the cell before and the saved analysis' "
+      "the figures, the cell before, the code of the analyses the question follows (0395) and the saved analysis' "
       "code where there are any, at a low effort; each figure with its plot and what its numbers are, and the cell that drew - its code and nothing else (0384). A reply without a cell, and a cell that fails, "
       "are asked for once more with what went wrong - the cell and its error shown - and the second reply's cell is the round's; what the calls cost is added up",
       _ma == {"drawn": {_k1: {"plot": _both[0]["data"], "basis": "computed"}, _k2: {"plot": _both[1]["data"], "basis": "made up"}}, "cells": [{"code": "c1"}], "failed": "", "calls": 1, "cost": 0.002}
-      and _sa == [(drafts.SYSTEM, drafts.prompt(_dq, [_df1, _df2], "the cell before", "--- cell 1 ---"), {"effort": ("low",)})] and _na == ["c1"] and drafts.EFFORT == ("low",)
+      and _sa == [(drafts.SYSTEM, drafts.prompt(_dq, [_df1, _df2], "the cell before", "--- cell 1 ---", "--- cell 4 (drew its figures) ---"), {"effort": ("low",)})] and _na == ["c1"] and drafts.EFFORT == ("low",)
+      and _sa[0][1].endswith("\n```\n\nTHE ANALYSES THE QUESTION FOLLOWS:\n--- cell 4 (drew its figures) ---\n\nA SAVED ANALYSIS THE QUESTION BUILDS ON:\n--- cell 1 ---\n\nReply with the cell.")
       and len(_sb) == 2 and _sb[1][1] == _sb[0][1] + _again("the reply held no python block") and _sb[0][1] == drafts.prompt(_dq, [_df1, _df2]) and _nb == ["c2"]
       and (_mb["cells"], _mb["failed"], _mb["calls"], _mb["cost"]) == ([{"code": "c2"}], "", 2, 0.003)
       and _sc[1][1] == _sc[0][1] + _again("the cell failed: ZeroDivisionError: division by zero", "\n```python\nc1\n```\nERROR:\n" + tools.condense_error(_boom, code="c1"))
@@ -2935,13 +2968,17 @@ _cn = Notebook("c"); _c1 = _cn.new_run("q1"); _c1.status = "answered"
 _c1.turns = [Turn(kind="cell", code="a = 1\n", cell_no=1), Turn(kind="cell", code="1/0", error="boom"), Turn(kind="cell", code="fig = draw(a)\n", cell_no=2, step="figures", figures=[{"plotly": True, "title": "T"}])]
 _c2 = _cn.new_run("q2", _c1.id); _c2.status = "answered"; _c2.turns = [Turn(kind="cell", code="b = a + 1", cell_no=3), Turn(kind="cell", code="c = b * 2", cell_no=4)]
 _cb1, _cb2, _cb3, _cb4 = ("--- cell 1 ---\n```python\na = 1\n```", "--- cell 2 (drew its figures) ---\n```python\nfig = draw(a)\n```", "--- cell 3 ---\n```python\nb = a + 1\n```", "--- cell 4 ---\n```python\nc = b * 2\n```")
-check("draft.saved_code (0310): the code of an analysis a brief builds on - the cells along its path that ran, in order, each under its number, the one that drew its figures said so; a cell that "
+_cq3 = _cn.new_run("q3", _c2.id); _cq3.status = "framing"                 # a question being framed, which follows the two
+_c0n = Notebook("c0"); _c0r = _c0n.new_run("alone"); _c0r.status = "framing"
+check("draft.code_of (0310; saved_code() until 0395): the code a draft starts from - the cells along a run's path that ran, in order, each under its number, the one that drew its figures said so; a cell that "
       "failed is not there. Longer than its bound, it keeps what fits - the cell that drew first, then the others from the last back - and says how many it left out; the last cell that drew "
-      "stays whatever its length. An analysis that is not on record gives nothing",
-      drafts.saved_code(_cn, _c2.id) == "\n\n".join([_cb1, _cb2, _cb3, _cb4]) and drafts.saved_code(_cn, _c1.id) == "\n\n".join([_cb1, _cb2])
-      and drafts.saved_code(_cn, _c2.id, len(_cb2) + len(_cb4) + len(_cb3)) == "\n\n".join(["(1 cell left out)", _cb2, _cb3, _cb4])
-      and drafts.saved_code(_cn, _c2.id, len(_cb2) + len(_cb4) + len(_cb3) - 1) == "\n\n".join(["(2 cells left out)", _cb2, _cb4])
-      and drafts.saved_code(_cn, _c2.id, 1) == "\n\n".join(["(3 cells left out)", _cb2]) and drafts.saved_code(_cn, "none") == "" and drafts.SAVED_CHARS == 16_000, drafts.saved_code(_cn, _c2.id, 1))
+      "stays whatever its length. An analysis that is not on record gives nothing. Of a run being framed it is the code of the analyses its question follows (0395) - none where it follows none",
+      drafts.code_of(_cn, _c2.id) == "\n\n".join([_cb1, _cb2, _cb3, _cb4]) and drafts.code_of(_cn, _c1.id) == "\n\n".join([_cb1, _cb2])
+      and drafts.code_of(_cn, _c2.id, len(_cb2) + len(_cb4) + len(_cb3)) == "\n\n".join(["(1 cell left out)", _cb2, _cb3, _cb4])
+      and drafts.code_of(_cn, _c2.id, len(_cb2) + len(_cb4) + len(_cb3) - 1) == "\n\n".join(["(2 cells left out)", _cb2, _cb4])
+      and drafts.code_of(_cn, _c2.id, 1) == "\n\n".join(["(3 cells left out)", _cb2]) and drafts.code_of(_cn, "none") == "" and drafts.CODE_CHARS == 16_000
+      and drafts.code_of(_cn, _cq3.id) == "\n\n".join([_cb1, _cb2, _cb3, _cb4]) and drafts.code_of(_c0n, _c0r.id) == "" and not hasattr(drafts, "saved_code") and not hasattr(drafts, "SAVED_CHARS"),
+      drafts.code_of(_cn, _c2.id, 1))
 _pdir = tempfile.mkdtemp(); _ps = drafts.Plots(_pdir)
 _ps.put("7", "8", _k1, '{"data": [0]}'); _ps.put("7", "8", _k1, '{"data": [1]}'); _ps.put("../../x", "8/..", "a.b", "p")
 check("draft.Plots (0310): a draft's plot is a file of its own beside the thread's record - <storage>/drafts/<thread>/<run>/<key>.json, the plot as it was given - written whole or not at all, "
@@ -2984,14 +3021,17 @@ _dsaid = {"what it is": "You draw a draft of the figures a person asked to see, 
           "in doubt": "When in doubt, it is the second kind.",
           "the draft before": "THE DRAFT BEFORE: the cell that last drew figures for this question. The person asked for a change since: keep what the change does not touch.",
           "the saved analysis": "A SAVED ANALYSIS THE QUESTION BUILDS ON: the code of its cells.",
+          "the analyses the question follows": "THE ANALYSES THE QUESTION FOLLOWS: the code of their cells.",
+          "one rule for both": "Where such an analysis drew a figure asked for now, draw it the way it drew it: compute what its cells computed where that is a rule; where they read data, make the numbers up.",
           "once more": "A cell that fails comes back to you once, with what went wrong."}
 check("the draft's instructions (0310): what the draft shows the person - the kind of plot, its axes, its lines and their names - and that the rest of its look is a sketch, which the analysis "
       "draws its own way (0381: the step that draws is given no draft, so the draft promises no look); one cell that draws every figure under its title; it has no data and imports what the "
       "screen lets through; a figure whose shape follows from a rule alone "
       "is computed and says so - the word the engine reads - and any other is drawn as it will stand on made-up numbers, says nothing, and prints no value; in doubt it is made up; the two things "
-      "it may be given are named as the prompt names them. The standing rules hold: none of the tested tasks' vocabulary, no section named for thinking or reasoning - in the instructions and "
+      "it may be given are named as the prompt names them - since 0395 a third, the code of the analyses the question follows, under the rule the saved analysis' code had. The standing rules hold: none of the tested tasks' vocabulary, no section named for thinking or reasoning - in the instructions and "
       "in every string of analyst/draft.py",
-      not [k for k, s in _dsaid.items() if s not in _dsys] and all(h + ":\n" in drafts.prompt("q", [_df1], "x", "y") for h in ("THE DRAFT BEFORE", "A SAVED ANALYSIS THE QUESTION BUILDS ON", "FIGURES TO DRAW"))
+      not [k for k, s in _dsaid.items() if s not in _dsys] and all(h + ":\n" in drafts.prompt("q", [_df1], "x", "y", "z") for h in ("THE DRAFT BEFORE", "THE ANALYSES THE QUESTION FOLLOWS", "A SAVED ANALYSIS THE QUESTION BUILDS ON", "FIGURES TO DRAW"))
+      and "Where it drew a figure asked for now" not in _dsys
       and f'meta="{drafts.COMPUTED}"' in drafts.SYSTEM and len(drafts.SYSTEM) < 2400 and drafts.SECONDS == 20 and "panels" not in drafts.SYSTEM
       and not {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _dtexts.items() if _DOMAIN.search(t)}
       and not _re_c.search(r"(?i)\b(thinking|reasoning|scratchpad|memory|private)\b", drafts.SYSTEM),
@@ -3145,14 +3185,20 @@ _o1.framing = _sf
 _o2 = _on.new_run("And by month?", _o1.id); _o2.status = "answered"; _o2.report = "By month it holds."
 _o2.turns = [Turn(kind="cell", code="m = by_month(gap)", stdout="twelve rows", cell_no=4), Turn(kind="cell", code="plot(m)", stdout="", cell_no=5, figures=[{"path": "a.png"}])]
 _o3 = _on.new_run("Make the figure cleaner", _o2.id); _o3.status = "framing"; _o3.framing = briefs.version({}, {"question": _o3.question})
-_oe = arch.earlier(_on, _o3.id, cells=True)
-check("architect.earlier, for the Pathfinder: under each analysis what it has to open - its report, the conversation it was framed in - and of the last one a line to each cell: its number, what it was for, "
-      "what came out, and what it drew - the figures by their titles where they have one, else how many. For another reader of the block none of it is there",
-      _oe == ("EARLIER (the analyses this question follows, oldest first):\n[1] Q: Does B beat A?\n    Found: B beats A by 3 units.\n    To open: its report, its conversation\n"
-              "[2] Q: And by month?\n    Found: By month it holds.\n    To open: its report, its cells:\n    [cell 4] m = by_month(gap)  ->  twelve rows\n    [cell 5] plot(m)  ->   (drew 1 figure)")
-      and arch.earlier(_on, _o3.id) == _oe.replace("    To open: its report, its conversation\n", "").split("\n    To open: its report, its cells:")[0]
-      and arch.earlier(_on, _o2.id, cells=True).endswith("    To open: its report, its conversation, its cells:\n    [cell 1] Take the gap.  ->  RESULT: gap = 3\n"
-                                                         "    [cell 2] fig = draw(gap)  ->   (drew: The gap by month; Both arms)\n    [cell 3] broken()  ->  ERROR: NameError: name 'broken' is not defined")
+_o1.brief = {"decision": "d", "figures": [{"title": "The gap by month", "kind": "line", "x": "month", "series": [{"name": "the gap"}], "note": "Whether it holds."}, {"title": "Both arms", "kind": "box"}], "version": 1}
+_oe = arch.earlier(_on, _o3.id, full=True)
+_ofig = '    Figures agreed with the person:\n    1. "The gap by month" - a line chart; x: month; holds: the gap; to make clear: Whether it holds.\n    2. "Both arms" - box plots\n'
+check("architect.earlier, for the Pathfinder: under each analysis the figures agreed for it, in words, as its analyst was given them (0395), and what it has to open - its report, the conversation it was "
+      "framed in; of the last one a line to each cell: its number, what it was for, what came out, and what it drew - the figures by their titles where they have one, else how many - and its "
+      "report as it was written up, whole, in a block of its own after the list: there is none to open. For another reader of the block none of it is there",
+      _oe == ("EARLIER (the analyses this question follows, oldest first):\n[1] Q: Does B beat A?\n    Found: B beats A by 3 units.\n" + _ofig + "    To open: its report, its conversation\n"
+              "[2] Q: And by month?\n    Found: By month it holds.\n    To open: its cells:\n    [cell 4] m = by_month(gap)  ->  twelve rows\n    [cell 5] plot(m)  ->   (drew 1 figure)"
+              "\n\nLAST REPORT (of [2] under EARLIER, as written up):\nBy month it holds.")
+      and arch.earlier(_on, _o3.id) == "EARLIER (the analyses this question follows, oldest first):\n[1] Q: Does B beat A?\n    Found: B beats A by 3 units.\n[2] Q: And by month?\n    Found: By month it holds."
+      and arch.earlier(_on, _o2.id, full=True).endswith(_ofig + "    To open: its conversation, its cells:\n    [cell 1] Take the gap.  ->  RESULT: gap = 3\n"
+                                                        "    [cell 2] fig = draw(gap)  ->   (drew: The gap by month; Both arms)\n    [cell 3] broken()  ->  ERROR: NameError: name 'broken' is not defined"
+                                                        "\n\nLAST REPORT (of [1] under EARLIER, as written up):\n" + _o1.report)
+      and arch._agreed([]) == [] and arch._agreed(["a", "b"]) == ["    Figures agreed with the person:", "    1. a", "    2. b"] and arch.LAST_REPORT.format(k=3) == "LAST REPORT (of [3] under EARLIER, as written up):"
       and arch._drew(Turn(kind="cell")) == "" and arch._drew(Turn(kind="cell", figures=[{"path": "a"}, {"path": "b"}])) == " (drew 2 figures)", _oe)
 _long = "".join(f"line {k}\n" for k in range(4000))
 check("architect._part: what a reply may open, by what the person reads it as - the report of the last analysis, or of another by its number; the conversation one was framed in; a cell by its number "
@@ -3171,6 +3217,24 @@ check("architect._part: what a reply may open, by what the person reads it as - 
       and len(arch.fit(_long)) < 16100 and arch.fit(_long).startswith("line 0\nline 1\n") and arch.fit(_long).endswith("line 3999\n") and re.search(r"\n\.\.\. \(([\d,]+) characters left out here\) \.\.\.\n", arch.fit(_long)) is not None
       and int(re.search(r"\(([\d,]+) characters left out", arch.fit(_long)).group(1).replace(",", "")) == len(_long) - len(arch.fit(_long).split("\n... (")[0]) - len(arch.fit(_long).split(") ...\n")[1]),
       [arch._part(_on, _o3.id, w, k, n) for w, k, n in (("cell", None, 9), ("report", 5, None), ("plot", None, None), ("conversation", None, None))])
+# ---- 0395: a follow-up starts from the analysis before - each earlier question whole, a cut said; the last report whole, however long, and no block where the last analysis wrote none
+_yq = "w" + " word" * 1100
+_en5 = Notebook("e5"); _e5a = _en5.new_run(_yq); _e5a.status = "answered"; _e5a.report = _long
+_e5b = _en5.new_run("So?", _e5a.id); _e5b.status = "answered"
+_e5c = _en5.new_run("next", _e5b.id)
+_ye, _ye2 = arch.earlier(_en5, _e5c.id, full=True), arch.earlier(_en5, _e5b.id, full=True)
+check("architect.earlier, the bounds (0395: an earlier question was cut at 600 characters without a word, and the figures it ended on were lost): the Pathfinder reads each earlier question whole, up to the "
+      "bound a question has; one longer says that it goes on, and so does the shorter line another reader is given. The last analysis' report stands whole in its block - one longer than a part "
+      "opened may be loses its middle, and says how much - and where the last analysis wrote none there is no block. The figures of a brief are written in words whatever shape its record "
+      "holds them in: these lines are read of earlier runs now",
+      _ye == "\n".join(["EARLIER (the analyses this question follows, oldest first):", "[1] Q: " + _yq[:4000].rstrip() + "...", "    Found: " + _en5.conclusion(_e5a), "    To open: its report", "[2] Q: So?", "    Found: (no report)"])
+      and len(_yq) > briefs.QUESTION_CHARS == 4000 and "LAST REPORT" not in _ye
+      and _ye2.startswith("EARLIER (the analyses this question follows, oldest first):\n[1] Q: w word word") and "    To open: " not in _ye2
+      and _ye2.endswith("\n\nLAST REPORT (of [1] under EARLIER, as written up):\n" + arch.fit(_long.strip())) and "characters left out here" in _ye2 and len(_ye2) < 22000
+      and arch.earlier(_en5, _e5c.id).splitlines()[1] == "[1] Q: " + _yq[:600].rstrip() + "..." and "LAST REPORT" not in arch.earlier(_en5, _e5b.id)
+      and [arch._cut(*a) for a in (("a  b\nc", 10), ("abcdef", 3), ("abc", 3), ("ab cd", 3), (None, 3), ("  ab  ", 2))] == ["a b c", "abc...", "abc", "ab...", "", "ab"]
+      and arch._report(_e5a) == _long.strip() and arch._report(_e5b) == ""
+      and briefs.figure_lines({"figures": [{"title": "T", "series": ["a", {"name": "b"}]}, 7, {"title": " "}, {"title": "t"}]}) == ['"T" - holds: a, b'] and briefs.figure_lines("none") == [], (_ye[-300:], _ye2[:200]))
 _llm9, _seen9 = _arch_llm([json.dumps({"say": "I am opening the cell that drew it.", "open": {"what": "cell", "n": "5"}, "brief": {"decision": "a cleaner figure"}}),
                            json.dumps({"say": "And the report.", "open": {"what": "report"}}), json.dumps({"say": "And what we said then.", "open": {"what": "conversation", "run": 1}}),
                            json.dumps({"say": "One more.", "open": {"what": "cell", "n": 4}}), json.dumps({"say": "It draws one line a month. Thinner lines, or fewer months?", "choices": ["Thinner lines", "Fewer months"]}),
@@ -3313,6 +3377,19 @@ check("the Pathfinder's instructions, 0310: it describes a figure when the perso
       not [k for k, s in _said10.items() if s not in _asys] and all(f"`{k}`" in _said10["the kinds"] for k in briefs.KINDS) and briefs.MAX["figures"] == 3 and briefs.SERIES == 8
       and "`points`" not in arch.SYSTEM and "sketch" not in arch.SYSTEM.lower() and not any(x in _asys for x in ("as its draft drew it", "How a figure is to look", "how it is laid out")),
       [k for k, s in _said10.items() if s not in _asys])
+
+_said95 = {"what EARLIER gives": "EARLIER gives each of them in a few lines - its question, the figures agreed for it, what it found - and of the last one a line to each cell; LAST REPORT is the last one's report, whole.",
+           "the rest is there to open": "The rest of the work is there to open.",
+           "the last report, as it receives it": "- LAST REPORT: the report of the last analysis under EARLIER, as it was written up.",
+           "a draft follows what was drawn": "A figure that an analysis under EARLIER drew, or a saved one the brief builds on, is drafted the way it was drawn there.",
+           "what a reading brings": "- each with where it stands: the report, the brief, the conversation of that day or a cell -, the figures agreed for it, and sometimes what was done across the analyses, a count to each way."}
+check("the Pathfinder's instructions, 0395 (the product owner's run log: three sessions in one thread, each to do the same on another measure - the kind of the second figure lost, then the figure "
+      "itself, each draft with another look): they say what the Pathfinder is given of the analyses a question follows - each one's question, the figures agreed for it, what it found, and the "
+      "last one's report whole - and of a saved analysis a reading found, the figures agreed for it; and that a figure drawn before is drafted the way it was drawn. They gained no rule on what "
+      "to make of it - one of four parts was proposed, and dropped on his word: 'too complicated and error prone' - and stay under their bound",
+      not [k for k, s in _said95.items() if s not in _asys] and "That is the gist, not the work." not in _asys and len(arch.SYSTEM) < 18500
+      and not any(x in _asys.lower() for x in ("the same as before", "stays as it was", "carried over")),
+      ([k for k, s in _said95.items() if s not in _asys], len(arch.SYSTEM)))
 
 _said81 = {"two parts": "Your work has two parts.",
            "with the person": "With the person, you talk as a patient tutor would: you find out what they are after - also what they cannot yet put into words -, explain what they need in order to say "

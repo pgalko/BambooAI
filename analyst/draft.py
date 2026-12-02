@@ -10,6 +10,11 @@ the run: what the page shows of each draft, found by the keys beside the brief's
 is given to start from. The step that draws the figures of the analysis is given nothing of a draft (0379): it
 reads the figures in words (analyst/session.py).
 
+A draft starts from what was drawn before, where there is any: the model that writes the cell is given the code of
+the analyses the question follows (0395) and of the saved analyses the brief builds on (code_of()), and draws a
+figure they drew the way they drew it. What goes on from one analysis to the next is the code of its figures - never
+a draft's.
+
 Two things are held in code. The cell is screened before it runs (screen()): it imports nothing a draft has no use
 for and reads no file - a draft is computed from a rule or drawn on made-up numbers, and the host gives its cell
 no data. And a figure counts as computed only where its cell said so: every other draft is shown as made up.
@@ -40,7 +45,7 @@ ATTEMPTS = 2                     # the cell, and one correction
 TRIES = 2                        # rounds a figure gets: one that could not be drawn is tried once more, after the person next speaks
 SECONDS = 20                     # what the cell may take: a draft is a look ahead, not the analysis
 PLOT_CHARS = 1_500_000           # of one plot, as text: a longer one is not kept
-SAVED_CHARS = 16_000             # of a saved analysis' code, as the model that writes the cell reads it
+CODE_CHARS = 16_000              # of the code of the analyses a question follows, and of those its brief builds on, as the model that writes the cell reads it
 COMPUTED, MADE_UP = "computed", "made up"      # what a draft's numbers are: the first only where the cell said so (the figure's `meta`)
 MODULES = ("numpy", "scipy", "pandas", "plotly", "math", "cmath", "random", "statistics", "itertools", "functools", "collections", "datetime",
            "calendar", "fractions", "decimal", "string")      # what a draft's cell may import
@@ -88,12 +93,13 @@ def due(framing: dict) -> list:
     return out
 
 
-def prompt(question: str, figures: list, before: str = "", saved: str = "") -> str:
+def prompt(question: str, figures: list, before: str = "", saved: str = "", followed: str = "") -> str:
     """What the model that writes the cell reads: the question as it stands, the figures in words (analyst/brief.py
-    figure_lines()), the cell that last drew figures for the question, and the code of the saved analyses the brief
-    builds on - each where there is one."""
+    figure_lines()), the cell that last drew figures for the question, the code of the analyses the question
+    follows (`followed`; 0395) and that of the saved analyses the brief builds on - each where there is one."""
     parts = [f"QUESTION:\n{question.strip()}", "FIGURES TO DRAW:\n" + "\n".join(f"{k}. {ln}" for k, ln in enumerate(briefs.figure_lines({"figures": figures}), 1))]
     parts += [f"THE DRAFT BEFORE:\n```python\n{before.strip()}\n```"] if before.strip() else []
+    parts += [f"THE ANALYSES THE QUESTION FOLLOWS:\n{followed.strip()}"] if followed.strip() else []
     parts += [f"A SAVED ANALYSIS THE QUESTION BUILDS ON:\n{saved.strip()}"] if saved.strip() else []
     return "\n\n".join(parts + ["Reply with the cell."])
 
@@ -170,15 +176,17 @@ def read(plots: list, figures: list) -> tuple:
     return out, long
 
 
-def draw(llm: Callable, run_cell: Callable, run: Run, figures: list, saved: str = "") -> dict:
+def draw(llm: Callable, run_cell: Callable, run: Run, figures: list, saved: str = "", followed: str = "") -> dict:
     """One round: the cell that draws `figures` ([(key, figure)], as due() gives them) written, run and read - and
     asked for once more, with what went wrong, where it was not run or left a figure without a plot: it failed
     before it drew it, or drew none under its title. `run_cell(code)` runs a cell where no data is and gives (its
-    plots, its error). What a cell drew before it failed counts, and a figure keeps the last plot drawn for it.
+    plots, its error). `saved`, `followed`: the code of the saved analyses the brief builds on and of the analyses
+    the question follows (code_of()). What a cell drew before it failed counts, and a figure keeps the last plot
+    drawn for it.
     Returns {"drawn": {key: {"plot", "basis"}}, "cells": [{"code"}] - the cells a plot was kept of, in the order they
     drew -, "failed": why a figure is without a draft - '' where each has one -, "calls", "cost"}."""
     question = briefs.latest(run.framing).get("question") or run.question
-    user = prompt(question, [f for _, f in figures], run.drafts[-1]["code"] if run.drafts else "", saved)
+    user = prompt(question, [f for _, f in figures], run.drafts[-1]["code"] if run.drafts else "", saved, followed)
     drawn, by, note, why, calls, cost = {}, {}, "", "", 0, 0.0
     for _ in range(ATTEMPTS):
         reply, usage = llm(SYSTEM, user + note, effort=EFFORT)
@@ -240,11 +248,12 @@ def line(turn: dict) -> str:
     return "Draft of the figures: " + "; ".join((["drawn - " + ", ".join(drawn)] if drawn else []) + ([f"not drawn - {missing}: {turn.get('failed', '')}"] if missing else []))
 
 
-def saved_code(nb: Notebook, run_id: str, chars: int = SAVED_CHARS) -> str:
-    """The code of an analysis a brief builds on, for the model that writes the cell: the cells along its path, in
-    the order they ran, each under its number, the ones that drew figures said so. Where they are longer than
-    `chars` together, the ones that fit stay: the cells that drew first, then the others, the last ones before the
-    earlier - and how many were left out is said."""
+def code_of(nb: Notebook, run_id: str, chars: int = CODE_CHARS) -> str:
+    """The code a draft starts from, for the model that writes the cell: the cells along a run's path, in the order
+    they ran, each under its number, the ones that drew figures said so - of a saved analysis the brief builds on,
+    or, for a run being framed, of the analyses its question follows (0395). Where they are longer than `chars`
+    together, the ones that fit stay: the cells that drew first, then the others, the last ones before the earlier -
+    and how many were left out is said."""
     cells = nb.path_cells(str(run_id))
     block = lambda t: f"--- cell {t.cell_no}{' (drew its figures)' if t.figures else ''} ---\n```python\n{t.code.rstrip()}\n```"      # noqa: E731
     room, keep = chars, set()

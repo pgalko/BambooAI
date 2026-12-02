@@ -2709,10 +2709,10 @@ try:
           and "saved" not in _bf.agreed(_fm["versions"][-1]["brief"]), (_stm, [e for e in _lnm if e.get("type") == "architect_saved"], _fm.get("turns"), _logged(_cm)))
     _same3 = [{"thread": "7301", "run": "7302", "data": {"name": "spring.csv"}}, {"thread": "7301", "run": "9999", "data": {}}]
     BAMBOO.load_params = {"source": "s", "subject": {"id": "p-9", "name": "First Person"}}
-    BAMBOO._whose(_same3)
+    BAMBOO._from_record(_same3)
     _none3 = [{"thread": "7301", "run": "7302", "data": {}}]
     BAMBOO.load_params = None
-    BAMBOO._whose(_none3)
+    BAMBOO._from_record(_none3)
     BAMBOO.load_params = {"source": "s", "subject": {"id": "p-1", "name": "Second Person"}}
     check("whose data a passage's run ran on: the framing keeps the person's name from the thread's record, for the person to read, and that it is another person than the one whose data is loaded now - "
           "not said for the same person, nor where the data loaded names nobody, nor for a run that is not on record; no model reads the name - not the reader, not the second model, not the Pathfinder",
@@ -2807,23 +2807,45 @@ try:
           and [r["peek"] for r in _rows3] == [f'saved analysis 1: {_kept_m["when"]} "Was B above A in spring?" (another person\'s data)']
           and "First Person" not in _shown3 and "p-9" not in _shown3 and BAMBOO._saved_analysis("7301", "9999") is None and BAMBOO._saved_analysis("1077", "7302") is None, _shown3)
     from analyst import draft as _draft, memory as _mem0
-    _view_was, _code_was, _rooms = _mem0.view, _draft.saved_code, []
+    _view_was, _code_was, _rooms = _mem0.view, _draft.code_of, []
     try:
         _mem0.view = lambda storage: {"runs": []}             # the analysis is on its thread's record still, and saved no more
         _unsaved = BAMBOO._saved_code({"saved": [_kept_b]})
         _mem0.view = lambda storage: {"runs": [{"thread": "7301", "run": "7302"}, {"thread": "7301", "run": "7303"}]}
-        _draft.saved_code = lambda nb, run, chars: (_rooms.append((run, chars)), f"code of {run}")[1]
+        _draft.code_of = lambda nb, run, chars: (_rooms.append((run, chars)), f"code of {run}")[1]
         _two = BAMBOO._saved_code({"saved": [_kept_b, {"thread": "7301", "run": "7303", "when": "2026-04-02", "question": "And in April?", "accepted": True}]})
     finally:
-        _mem0.view, _draft.saved_code = _view_was, _code_was
+        _mem0.view, _draft.code_of = _view_was, _code_was
     check("the host's code of the saved analyses a brief builds on (0310): of each one still saved, the cells along its path from the thread's record, under its day and what was asked then - for "
           "the model that drafts the figures; a passage not built on, an analysis saved no more - on its thread's record or not - and a brief that builds on none give nothing. Two analyses "
           "share the room the code may take",
           BAMBOO._saved_code({"saved": [_kept_b, {"thread": "7301", "run": "9999", "question": "gone", "accepted": True}]}) == f'{_kept_m["when"]} "Was B above A in spring?"\n--- cell 1 ---\n```python\ngap = b - a\n```'
           and BAMBOO._saved_code({"saved": [_kept_m]}) == "" and BAMBOO._saved_code({}) == "" and BAMBOO._saved_code(None) == ""
           and BAMBOO._saved_code({"saved": [{"thread": "7301", "run": "9999", "accepted": True}]}) == "" and _unsaved == ""
-          and _rooms == [("7302", _draft.SAVED_CHARS // 2), ("7303", _draft.SAVED_CHARS // 2)] and _draft.SAVED_CHARS == 16000
+          and _rooms == [("7302", _draft.CODE_CHARS // 2), ("7303", _draft.CODE_CHARS // 2)] and _draft.CODE_CHARS == 16000
           and _two == f'{_kept_m["when"]} "Was B above A in spring?"\ncode of 7302\n\n2026-04-02 "And in April?"\ncode of 7303', (BAMBOO._saved_code({"saved": [_kept_b]}), _unsaved, _rooms, _two))
+    # ---- 0395: a reading brings the figures agreed for the analysis it found, off the thread's record, and the Pathfinder reads them under that analysis
+    _brief5 = dict(_nbm.runs["7302"].brief)
+    _nbm.runs["7302"].brief = {**_brief5, "figures": [{"title": "Height of each arm", "kind": "bar", "x": "arm", "y": "height"}]}
+    _NBS3(_su3).save(_nbm)
+    _opf5 = _wac.post("/architect/open", json={"question": "And the heights this autumn?"}).get_json()
+    state["architect"], state["memory"] = [json.dumps({"say": "I am looking in your saved analyses.", "recall": True}), json.dumps({"say": "You drew the heights as bars then."})], _reads()
+    _lnf5 = _say({"thread_id": _opf5["thread_id"], "chain_id": _opf5["chain_id"], "text": "Go on."})[1]
+    _mt5 = _lnf5[-1]["architect"]["framing"]["turns"][-1]
+    _say({"thread_id": _opf5["thread_id"], "chain_id": _opf5["chain_id"]})
+    _seen5f = state["architect_seen"][-1][3]
+    _edge5 = [{"thread": "7301", "run": "9999", "data": {}}]
+    BAMBOO._from_record(_edge5)
+    _nbm.runs["7302"].brief = _brief5
+    _NBS3(_su3).save(_nbm)
+    _mem3.refresh(_su3)
+    check("a reading brings the figures agreed for the analysis it found (0395): the host reads them off the thread's record - the memory view holds a brief as text - in words, as that run's analyst "
+          "was given them; the turn keeps them by the analysis' id, and the Pathfinder's next prompt has them under the analysis: a brief that builds on it can take them over as they were. An "
+          "analysis that had none brings none, nor does one that is not on record",
+          _mt5["who"] == "memory" and _mt5.get("figures") == {"7301/7302": ['"Height of each arm" - bars; x: arm; y: height']}
+          and f'\n[1] {_mt5["found"][0]["when"]} "Was B above A in spring?": in its report "B led A by 3 units" - The same comparison, in spring.\n    Figures agreed with the person:\n'
+              '    1. "Height of each arm" - bars; x: arm; y: height\n' in _seen5f
+          and "figures" not in _mt and _edge5[0]["figures"] == [] and _same3[0]["figures"] == [] and state["architect"] == [], (_mt5, _seen5f[-700:], _edge5))
     _read_was = BAMBOO.memory_read
     def _boom(*a, **kw):
         raise RuntimeError("the executor is away")
@@ -3038,6 +3060,31 @@ try:
           and (state["draft_seen"][-1][0], state["architect_seen"][-1][0]) == ("Figures", "Pathfinder") and "\n\nA SAVED ANALYSIS THE QUESTION BUILDS ON:\n--- cell 9 ---\n\n" in state["draft_seen"][-1][3]
           and _on_disk == [len(_fh2["turns"]) - 1] and _fh2["turns"][-2]["who"] == "architect",
           (_fh1["turns"][-1], _fh2["turns"][-1], _kh, state["draft_seen"][-1][0], _on_disk))
+    # ---- 0395: a question that follows an analysis starts from it - the Pathfinder reads the figures agreed for that analysis and its report, whole; the draft's model reads its code
+    from analyst.notebook import Turn as _Turn5
+    _nb5 = _NB3("7601")
+    _r5 = _add3(_nb5, "7602", "How do the arms compare?", report="# The arms differ\n\nB works more hours than A [cell 1].\n\n## Figures\n\n- [fig 2] hours of each arm",
+                cells=[("hours = df.groupby('arm').hours.sum()", "A 3\nB 5\n", [])], brief={"decision": "which arm to keep", "figures": [dict(_figs[0])], "version": 1})
+    _r5.turns.append(_Turn5(kind="cell", code="fig = go.Figure(go.Bar(x=hours.index, y=hours.values)); fig.show()", cell_no=2, step="figures", figures=[{"plotly": True, "title": "Hours of each arm"}]))
+    _NBS3(_su3).save(_nb5)
+    _op5 = _wac.post("/architect/open", json={"question": "The same for the second half, with the same figure.", "thread_id": "7601", "chain_id": "7602"}).get_json()
+    state["architect"], state["draft"] = [json.dumps({"say": "The same figure, for the second half. A draft is being drawn.", "figures": [dict(_figs[0])]})], ["```python\n" + _cell_f + "\n```"]
+    _nd5 = len(state["draft_seen"])
+    _f5x = _say({"thread_id": "7601", "chain_id": _op5["chain_id"], "text": "Go on."})[1][-1]["architect"]["framing"]
+    _user5x, _draft5x = state["architect_seen"][-1][3], state["draft_seen"][-1][3]
+    _code5x = ("--- cell 1 ---\n```python\nhours = df.groupby('arm').hours.sum()\n```\n\n--- cell 2 (drew its figures) ---\n```python\nfig = go.Figure(go.Bar(x=hours.index, y=hours.values)); fig.show()\n```")
+    check("a question that follows an analysis starts from it (0395), through the host: the Pathfinder's prompt holds that analysis' question, the figures agreed for it - in words, as its analyst "
+          "was given them - and, in a block of its own before the question, its report as it was written up, which is not among what there is to open; the draft's model is given the code of "
+          "that analysis from the thread's record, the cell that drew its figures said so, after the figures to draw - and the model that drafts for a question that follows none was given no such part",
+          '\n[1] Q: How do the arms compare?\n    Found: B works more hours than A [cell 1].\n    Figures agreed with the person:\n    1. "Hours of each arm" - bars; x: arm; y: hours; holds: A, B; '
+          'to make clear: Which arm works more.\n    To open: its cells:\n    [cell 1] ' in _user5x
+          and "\n\nLAST REPORT (of [1] under EARLIER, as written up):\n# The arms differ\n\nB works more hours than A [cell 1].\n\n## Figures\n\n- [fig 2] hours of each arm\n\n" in _user5x
+          and _user5x.index("LAST REPORT (of [1]") < _user5x.index("\n\nQUESTION:\nThe same for the second half, with the same figure.\n")
+          and len(state["draft_seen"]) == _nd5 + 1 and _draft.code_of(BAMBOO.notebook, str(_op5["chain_id"])) == _code5x
+          and _draft5x == _draft.prompt("The same for the second half, with the same figure.", _f5x["versions"][-1]["brief"]["figures"], followed=_code5x)
+          and "\n\nTHE ANALYSES THE QUESTION FOLLOWS:\n--- cell 1 ---\n" in _draft5x and _draft5x.endswith("\n--- cell 2 (drew its figures) ---\n```python\nfig = go.Figure(go.Bar(x=hours.index, y=hours.values)); fig.show()\n```\n\nReply with the cell.")
+          and "THE ANALYSES THE QUESTION FOLLOWS" not in state["draft_seen"][0][3] and [t["who"] for t in _f5x["turns"]] == ["person", "architect", "draft"],
+          (_user5x[:1500], _draft5x, [t["who"] for t in _f5x["turns"]]))
     # ---- the question read as the analyst will read it, before its analysis starts (0313, §2.22)
     from analyst import cold as _cold
     def _ready(payload):
