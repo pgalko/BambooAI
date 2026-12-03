@@ -9,6 +9,7 @@ ships; drive the whole path from a test.
     python3 tools/stack/browse.py --out /tmp/shots --attach     # walk the story, screenshot every state
     python3 tools/stack/stack.py down                  # stop
     python3 tests/e2e/test_stack.py                    # the walk as assertions (22 checks, ~2 min)
+    python3 tests/e2e/test_stack.py draft              # one scene of it, with the scenes it needs (--parts lists them)
 
 On the dev box the app runs at http://127.0.0.1:5001 next to the real service (different port,
 its own working directory, nothing shared). Open it in a browser: the fake sign-in completes on

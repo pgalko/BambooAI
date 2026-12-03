@@ -862,8 +862,10 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]" && python -m playwright install chromium
 
 ./run_battery.sh                                                  # unit suites: analyst, kernel, notebook, report, replay
+python tests/analyst/test_app_path.py synthesis                   # one part of a long suite, with the parts it needs; --parts lists them
 python tests/e2e/test_stack.py --edition local --compute local    # the real app, page and kernel; a scripted model, no network
 python tests/e2e/test_stack.py --edition local --compute direct   # the same against an executor process
+python tests/e2e/test_stack.py --edition local draft              # one scene of that walk, with the scenes it needs; --parts lists them
 python tests/e2e/test_integrations.py                             # the loaders against the fake Intervals.icu and Endura; a routine run on the next window and the next race
 python tests/e2e/test_local_store.py                              # the store survives a server restart
 python tests/e2e/test_date_inputs.py                              # Chromium over the loaders' date inputs

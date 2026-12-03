@@ -1,0 +1,174 @@
+# ---- the failure ceiling: five failed cells in a row force the report ----
+LOOP = ["###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\nundefined_thing + %d\n```" % i for i in range(9)]
+seen_loop = {"n": 0, "halt_seen": False, "prompts": []}
+def loop_llm(system, user, **hints):
+    seen_loop["prompts"].append(user)
+    if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+    if "STOP:" in user and "could not get past this error" in user:
+        seen_loop["halt_seen"] = True
+        return "###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT\n## Answer\nCould not get past the error; nothing established.\n", {"cost": 0.01}
+    i = seen_loop["n"]; seen_loop["n"] += 1
+    return LOOP[min(i, len(LOOP) - 1)], {"cost": 0.01}
+k4 = PersistentKernel(df=df); nb4 = Notebook("t4"); ev4 = []
+try:
+    r4 = Session(k4, nb4, loop_llm, data_description="d", emit=ev4.append).run("q", budget=Budget(turns=15, dollars=1.0))
+finally:
+    k4.cleanup()
+fails_in_row = sum(1 for t in r4.turns if t.kind == "cell" and t.error)
+check("ceiling: after five consecutive failed cells the session stops trying and forces the report (not fifteen attempts)",
+      fails_in_row == 5 and seen_loop["halt_seen"] and r4.status == "answered" and "Could not get past" in r4.report, (fails_in_row, seen_loop["halt_seen"], r4.status))
+_t4 = [(e["type"], e.get("turn")) for e in ev4 if e["type"] in ("turn_start", "turn_end")]
+check("ceiling: the forced report is a turn with a card - turn_start then turn_end, both numbered after the last attempt (2026-10-08)",
+      ("turn_start", 6) in _t4 and ("turn_end", 6) in _t4 and _t4.index(("turn_start", 6)) < _t4.index(("turn_end", 6)), _t4)
+
+# the budget exhausted without a report (2026-10-08): the forced call has a card too - a turn_start before the stream,
+# numbered as its turn_end is - and a reply shaped like the report but without the marker lines, before the report turn,
+# is told what was missing
+ex_prompts, ex_events = [], []
+def exhausted_llm(system, user, **h):
+    if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+    ex_prompts.append(user)
+    if len(ex_prompts) in (1, 3):
+        return "###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\nprint('RESULT: x, 5 units: +1 (95% CI 0 to 2), up')\n```", {"cost": 0.001}
+    if len(ex_prompts) == 2:   # the report written without the scaffold: a lead paragraph, a bare REPORT line, headings
+        return "The data do not identify a stable correction.\n\nREPORT\n\n# Title\n\n## Summary\nNothing [cell 1].", {"cost": 0.001}
+    return "## Summary\n\nTaken whole at the forced call [cell 1].", {"cost": 0.001}
+kex = PersistentKernel(df=df); nbex = Notebook("tex")
+try:
+    rex = Session(kex, nbex, exhausted_llm, data_description="d", emit=ex_events.append).run("q", budget=Budget(turns=3, dollars=1.0, review_every=0))
+finally:
+    kex.cleanup()
+_tex = [(e["type"], e.get("turn"), e.get("kind")) for e in ex_events if e["type"] in ("turn_start", "turn_end")]
+check("a report-shaped reply with no ###ACTION### block loses the turn and is told so precisely - not 'no valid action'",
+      "Your last reply read like the report but had no ###ACTION### block, so it was not taken as one; nothing ran. A report is: ###ACTION### on its own line, REPORT on the next, then the report." in ex_prompts[2]
+      and "no valid action" not in ex_prompts[2] and rex.turns[1].kind == "error", (ex_prompts[2][-400:], [t.kind for t in rex.turns]))
+check("the budget exhausted: the forced report call is turn 4 of 3 with a turn_start before its turn_end, and its text is the report",
+      ("turn_start", 4, None) in _tex and ("turn_end", 4, "report") in _tex and _tex.index(("turn_start", 4, None)) < _tex.index(("turn_end", 4, "report"))
+      and len(ex_prompts) == 4 and "Write REPORT now." in ex_prompts[3] and rex.report.startswith("## Summary") and rex.status == "answered", (_tex, rex.report[:80]))
+# on the report turn itself (2026-10-18, a Sonnet 5.5 run wrote the report there without its marker lines and the forced
+# call had it written again): a reply shaped like the report is the report, from its first heading; a reply cut at the
+# length limit is not, and the forced call asks for it
+def _report_turn_run(cut, name):
+    prompts = []
+    def llm(system, user, **h):
+        if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+        prompts.append(user)
+        if len(prompts) == 1:
+            return "###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\nprint('RESULT: x, 5 units: +1 (95% CI 0 to 2), up')\n```", {"cost": 0.001}
+        if len(prompts) == 2:
+            return ("###STEP###\nThe budget is spent; this turn writes the report.\n###NOTE###\n" + NOTE + "\n\n# Title\n\n## Summary\nUp by 1 [cell 1].",
+                    {"cost": 0.001, "truncated": cut})
+        return "###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT\n## Summary\n\nFrom the forced call [cell 1].", {"cost": 0.001}
+    kk = PersistentKernel(df=df)
+    try:
+        rr = Session(kk, Notebook(name), llm, data_description="d").run("q", budget=Budget(turns=2, dollars=1.0, review_every=0))
+    finally:
+        kk.cleanup()
+    return rr, prompts
+_rt, _rt_p = _report_turn_run(False, "trt")
+_rc, _rc_p = _report_turn_run(True, "trc")
+check("the report turn: a reply shaped like the report without its marker lines is the report, from its first heading - no second call; cut at the length limit it is not, and the forced call writes it",
+      len(_rt_p) == 2 and _rt.status == "answered" and _rt.report.startswith("# Title\n\n## Summary\nUp by 1 [cell 1].") and "###" not in _rt.report.split("> ")[0]
+      and [t.kind for t in _rt.turns][:2] == ["cell", "report"]
+      and len(_rc_p) == 3 and _rc.report.startswith("## Summary\n\nFrom the forced call"), (len(_rt_p), _rt.report[:120], len(_rc_p), _rc.report[:80]))
+_chat = parse_turn("I think the next step should be a within-athlete fit, let me set that up.")
+check("a chatty reply with no headings, citations or fence is not report-shaped: it still reads 'no valid action'",
+      _chat[2].verb == "invalid" and not __import__("analyst.session", fromlist=["_reads_like_report"])._reads_like_report("I think the next step should be a within-athlete fit."))
+
+# an action written as a tool call, in the model's own markup, with no marker lines (2026-10-18: Sonnet 5.5 began three
+# turns of a Deep run so and stopped; there are no tools): read from the call on as the action block
+from analyst.session import TOOL_CALL_TAKEN
+_tc1 = parse_turn('\n<invoke name="SHOW">\n2\n</invoke>\n</invoke>')
+_tc2 = parse_turn('\n<invoke name="x">\n</invoke>\n```python\nprint(1)\n```')
+_tc3 = parse_turn('<invoke name="cell_placeholder">\n</invoke>\n```python\na = 1\n```\n\nWait - that was a tool call. Let me redo it.\n\n###STEP###\n...')
+_tc4 = parse_turn('<function_calls>\n<invoke name="search">\n<parameter name="query">median split</parameter>\n</invoke>\n</function_calls>')
+_tc5 = parse_turn('<invoke name="x">\n</invoke>\n```python\nprint(1)\n')
+_tc6 = parse_turn('<invoke name="x">\n</invoke>\nI will look at the table next.')
+_tc7 = parse_turn('\n<invoke name="cell">\n</invoke>\n```\n\nThe turn itself.\n\n###STEP###\ns\n###NOTE###\nn\n###ACTION###\n```python\nprint(2)\n```')
+check("parse_turn: an action written as a tool call with no marker lines is read from the call on - a call named for an action is that action (SHOW 2), any other gives way to the block after it, parameters and wrappers go; an unclosed block or no action is lost as before; with the marker lines present they rule",
+      (_tc1[2].verb, _tc1[2].arg, _tc1[2].tool_call, _tc1[0], _tc1[1]) == ("show", "2", True, "", "")
+      and (_tc2[2].verb, _tc2[2].arg, _tc2[2].tool_call) == ("cell", "print(1)", True)
+      and (_tc3[2].verb, _tc3[2].arg, _tc3[2].more) == ("cell", "a = 1", ())
+      and (_tc4[2].verb, _tc4[2].arg) == ("search", "median split")
+      and (_tc5[2].verb, _tc5[2].arg) == (_tc6[2].verb, _tc6[2].arg) == ("invalid", "no ###ACTION### block")
+      and (_tc7[2].verb, _tc7[2].arg, _tc7[2].tool_call, _tc7[1]) == ("cell", "print(2)", False, "n"),
+      [_tc1, _tc2[2], _tc3[2], _tc4[2], _tc5[2], _tc6[2], _tc7])
+def _tool_call_run():
+    prompts = []
+    def llm(system, user, **h):
+        if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+        prompts.append((system, user))
+        if len(prompts) == 1:
+            return "\n<invoke name=\"x\">\n</invoke>\n```python\nprint('RESULT: x, 5 units: +1 (95% CI 0 to 2), up')\n```", {"cost": 0.001}
+        return "###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT\n## Summary\n\nUp by 1 [cell 1].", {"cost": 0.001}
+    kk = PersistentKernel(df=df)
+    try:
+        rr = Session(kk, Notebook("ttc"), llm, data_description="d").run("q", budget=Budget(turns=3, dollars=1.0, review_every=0))
+    finally:
+        kk.cleanup()
+    return rr, prompts
+_trc, _trc_p = _tool_call_run()
+check("a run: the cell written as a tool call runs as cell 1, and the next prompt says so without naming any markup; the contract says there are no tools where it sets the reply's form, and carries no markup either",
+      [t.kind for t in _trc.turns][:2] == ["cell", "report"] and _trc.turns[0].cell_no == 1 and _trc.status == "answered"
+      and TOOL_CALL_TAKEN in _trc_p[1][1] and not re.search(r"</?(invoke|parameter|function_calls)\b", _trc_p[1][1] + TOOL_CALL_TAKEN + contract(False, 8))
+      and "## Format\n\nThere are no tools: every reply is plain text with these three sections" in _trc_p[0][0],
+      ([t.kind for t in _trc.turns], _trc_p[1][1][-300:]))
+# the fallback completed (2026-10-18, the next Sonnet 5.5 run): code passed as the call's argument, a call before marker lines
+# filled with filler, and a stray tag line inside a cell followed by a corrected copy
+_tc8 = parse_turn('\n<invoke name="python">\n<parameter name="code">\nx = 1\n# the total\nprint(x)\n</parameter>\n</invoke>\n')
+_tc9 = parse_turn('\n<invoke name="python">\n```python\nprint(3)\n```\n###STEP###\nplaceholder\n###NOTE###\nplaceholder\n###ACTION###\nplaceholder')
+_tc10 = parse_turn("###STEP###\ns\n###NOTE###\nn\n###ACTION###\n```python\na = 1\nprint(a)\n</code>\n```\n\nThe block above has a stray tag; the corrected one:\n\n```python\na = 1\nprint(a)\n```")
+_tc11 = parse_turn("###NOTE###\nn\n###ACTION###\n```python\ns = '''\n</code>\n'''\nprint(s)\n```")
+_tc12 = parse_turn("###NOTE###\nn\n###ACTION###\n```python\nprint(1\n</code>\n```")
+_tc13 = parse_turn('<invoke name="x">\n<parameter name="text">I will look at the table next.</parameter>\n</invoke>')
+check("parse_turn: code passed as a call's argument is the cell; a call before marker lines filled with filler gives its cell, the filler no note; a cell broken only by a stray tag line runs without it (its corrected copy the same action); a tag line in code that compiles stays, and one in code broken anyway is left; prose in a call is no action",
+      (_tc8[2].verb, _tc8[2].arg, _tc8[2].tool_call) == ("cell", "x = 1\n# the total\nprint(x)", True)
+      and (_tc9[2].verb, _tc9[2].arg, _tc9[2].tool_call, _tc9[1]) == ("cell", "print(3)", True, "")
+      and (_tc10[2].verb, _tc10[2].arg, _tc10[2].more, _tc10[2].tool_call) == ("cell", "a = 1\nprint(a)", (), False)
+      and _tc11[2].arg == "s = '''\n</code>\n'''\nprint(s)" and _tc12[2].arg == "print(1\n</code>" and _tc13[2].verb == "invalid",
+      [_tc8[2], _tc9, _tc10[2], _tc11[2], _tc12[2], _tc13[2]])
+
+# REPORT with nothing under it (2026-10-11, from a deepseek-v4.1-flash run log: "this turn = REPORT", the word written and the
+# reply ended; the empty text went through as the answer and the reader saw the figures section alone): not a report - the
+# turn is told what a report is, and the next reply's report is taken whole
+from analyst.session import REPORT_EMPTY
+_er = parse_turn("###STEP###\nThe analysis is complete; I will now write the report.\n###NOTE###\n- Plan: this turn = REPORT\n###ACTION###\nREPORT")
+check("parse_turn: REPORT with nothing under it is not a report - an invalid action naming the reason; the text on the REPORT line counts as the report's first line",
+      _er[2].verb == "invalid" and _er[2].arg == REPORT_EMPTY and parse_turn("###NOTE###\nn\n###ACTION###\nREPORT The answer [cell 1].\n\nMore.")[2].arg == "The answer [cell 1].\n\nMore."
+      and parse_turn("###NOTE###\nn\n###ACTION###\nREPORT\n\n## Answer\n\nx")[2].arg == "## Answer\n\nx", (_er[2], _er[1]))
+em_prompts = []
+def empty_report_llm(system, user, **h):
+    if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+    em_prompts.append(user)
+    if len(em_prompts) == 1:
+        return "###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\nprint('RESULT: x, 5 units: +1 (95% CI 0 to 2), up')\n```", {"cost": 0.001}
+    if len(em_prompts) == 2:
+        return "###STEP###\nThe analysis is complete; I will now write the report.\n###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT", {"cost": 0.001}
+    return "###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT\n## Answer\n\nThe answer is +1 [cell 1].", {"cost": 0.001}
+kem = PersistentKernel(df=df); nbem = Notebook("tem")
+try:
+    rem = Session(kem, nbem, empty_report_llm, data_description="d").run("q", budget=Budget(turns=6, dollars=1.0))
+finally:
+    kem.cleanup()
+check("the loop: an empty REPORT loses its turn and is told the report is the text under REPORT, in the same reply; the next reply's report is the answer, whole",
+      rem.turns[1].kind == "error" and "Your last reply ended at REPORT with no report under it" in em_prompts[2] and "no valid action" not in em_prompts[2]
+      and rem.report.startswith("## Answer\n\nThe answer is +1 [cell 1].") and rem.status == "answered" and len(em_prompts) == 3, (em_prompts[2][-300:], rem.report[:100]))
+
+# ---- the Data tab's page function ----
+import _stubs  # noqa: F401  (the package import pulls the provider SDKs and plotly, which a sandbox may lack)
+from bambooai.utils import page_frame
+import pandas as pd, numpy as np
+pf = pd.DataFrame({"id": [f"s{i:03d}" for i in range(120)], "v": np.arange(120, dtype=float), "cat": pd.Categorical(["a", "b"] * 60),
+                   "when": pd.date_range("2025-01-01", periods=120, freq="h"), "flag": [True, False] * 60})
+pf.loc[5, "v"] = np.nan
+pg = page_frame(pf, 50, 50)
+check("page_frame: a page of 50 at offset 50, the total, columns and dtypes, JSON-safe values (NaN -> None, Timestamp -> text)",
+      pg["total"] == 120 and len(pg["rows"]) == 50 and pg["rows"][0][0] == "s050" and pg["columns"] == ["id", "v", "cat", "when", "flag"]
+      and pg["dtypes"][3].startswith("datetime") and isinstance(pg["rows"][0][3], str) and page_frame(pf, 5, 1)["rows"][0][1] is None)
+last = page_frame(pf, 119, 50); srt = page_frame(pf, 0, 3, order_by="v", ascending=False)
+check("page_frame: the last row is reachable; sorting is server-side on the whole frame; a bad column is ignored",
+      len(last["rows"]) == 1 and last["rows"][0][0] == "s119" and srt["rows"][0][1] == 119.0 and page_frame(pf, 0, 2, order_by="nope")["order_by"] is None)
+check("page_frame: the executor's copy is byte-identical to the app's",
+      (lambda a, b: a[a.index('def page_frame('):a.index("# ---- the Data tab's grid for auxiliary files")].strip() == b[b.index('def page_frame('):b.index("_AUX_FRAMES = {}")].strip())(
+          open(os.path.join(ROOT, 'bambooai', 'utils.py'), 'rb').read().decode('utf-8').replace('\r\n', '\n'),
+          open(os.path.join(ROOT, 'containers', 'executor', 'code_executor_api.py'), 'rb').read().decode('utf-8').replace('\r\n', '\n')))

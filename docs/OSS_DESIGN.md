@@ -316,6 +316,10 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
+- **Status 2026-12-03: after 2.9.6, not yet released (patch 0398).** Nothing of the product is
+  changed yet. The three long test scripts - the engine's, the host's and the walk in a browser -
+  are kept in parts by area (`tests/parts.py`): each is still one script by its name and runs the
+  checks it ran, in the same order, and a part of one can be run with the parts it needs.
 - **Status 2026-12-03: 2.9.6 (patches 0370-0397, of which 0378 takes 0376 and 0377 back
   and 0383 and 0384 are the clean-up of 0379-0381; executor image v79 stands).** Dictation: the
   query box has a microphone beside its send button. What is said is recorded by the browser, written down by the
