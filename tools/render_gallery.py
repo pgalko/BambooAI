@@ -89,6 +89,17 @@ STATES = {
     'architect_saved': ARCHITECT + "galleryArchitect.saved();",        # what they hold: the analyses found, to read, and the one the brief builds on (§2.18)
     'next_questions': ARCHITECT + "galleryArchitect.next();",          # the panel of next questions in a finished analysis' closing card: the five ways to go, one with questions (§2.24)
     'next_shown': ARCHITECT + "galleryArchitect.next(true);",          # the questions of one way in the list's place, one of them run (§2.24)
+    # the investigation pane with a failed cell among its rows (0401): the error's red on the row's mark alone - its border, its cross, its label -, and the turn after it says what went wrong
+    'pane_failed': """(function () {
+        document.querySelector('#streamOutput .sp-stream').innerHTML = '';      // the rows of this state alone
+        const turn = (n, says, code) => { paneTurnStart({turn: n, of: 15, seat: 'Analyst', model: 'provider/model', chain_id: 9001}); paneTurnEnd({turn: n, kind: 'cell', thinking: says, note: '', code: code, elapsed: 9 + n, cost: 0.004}); };
+        turn(1, 'Look at the plots of the trial first: how many there are for each regime and soil type.', 'plots.groupby(["regime", "soil_type"]).size()');
+        paneCell({cell_no: 1, ok: true, peek: 'regime A 40, regime B 40, regime C 40', elapsed: 0.2, chars: 412, figs: 0});
+        turn(2, 'Join the yields to the soil table, so the regimes are compared on the same soil.', 'plots.merge(soils, on="soil")');
+        paneCell({cell_no: null, ok: false, error_line: "KeyError: 'soil'", elapsed: 0.1});
+        turn(3, 'The last cell failed because the column is named soil_type, not soil. The same join with the right name, then the comparison.', 'plots.merge(soils, on="soil_type")');
+        paneCell({cell_no: 2, ok: true, peek: 'B - A within soil: +0.57 t/ha', elapsed: 0.3, chars: 380, figs: 0});
+    })();""",
     'synthesis_pick': PLOTLY + SYNTHESIS + "gallerySynthesis.pick();",          # a thread's synthesis: Pick, the marks suggested, a chain opened - its numbers, its plots
     'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses
     'synthesis_left': PLOTLY + SYNTHESIS + "gallerySynthesis.outline(true);",   # ... and its end, a plot left out (0399): the appendix, and under it the tray the plot stands in, to be dragged back

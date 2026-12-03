@@ -3,7 +3,13 @@ page.evaluate("setMode('deep')")
 page.click("#submitQuery")
 t0 = time.time()
 page.wait_for_selector(".sp-row.fail", timeout=120000)
-check("a failed cell shows as a failed row, rolled back", True)
+# the row's colours as the browser has them (0401): the error's red and an output's colour are read off a row made for it, beside the failed one, and taken away again
+failed_row = page.evaluate("""() => { const r = document.querySelector('#streamOutput .sp-row.fail'), c = e => getComputedStyle(e).color, probe = document.createElement('div');
+    probe.className = 'sp-row'; probe.innerHTML = '<span class="out" style="color: var(--error-color)"></span><span class="out"></span>'; r.parentNode.appendChild(probe);
+    const red = c(probe.children[0]), plain = c(probe.children[1]); probe.remove();
+    return { mark: c(r.firstElementChild) === red, label: c(r.querySelector('.in')) === red, border: getComputedStyle(r).borderLeftColor === red, says: c(r.querySelector('.out')) === plain, apart: red !== plain }; }""")
+check("a failed cell shows as a failed row, rolled back - red on its mark alone (0401): its border, its cross and its label in the error's colour, what the error says in the colour of "
+      "any row's output", failed_row == {"mark": True, "label": True, "border": True, "says": True, "apart": True}, failed_row)
 wait_run_end(page, 1)
 elapsed = time.time() - t0
 done = page.inner_text(".sp-done")

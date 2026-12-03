@@ -316,7 +316,9 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-03: after 2.9.6, not yet released (patches 0398-0400).** A synthesis reads as one
+- **Status 2026-12-03: after 2.9.6, not yet released (patches 0398-0401).** A failed cell's row is
+  red on its mark alone - its border, its cross, its label -, and what the error says stands in an
+  output's colour (0401): the row no longer looks as if the app had failed. A synthesis reads as one
   account of its thread (0400): the outline follows the course of the exploration, each section is
   written as the next part - its call reads what is written so far and what is to come -, a citation
   stands once for a passage, and the limitations are a closing passage. A synthesis' plots follow

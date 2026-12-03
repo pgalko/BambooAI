@@ -102,6 +102,7 @@ w.paneRunEnd({status:'answered', turns:2, of:15, cells:1, failed:1, cost:0.013, 
 const cards = pane.querySelectorAll('.sp-turn');
 check('second turn: reasoning block kept (had content), no think block (empty), peek = code line', cards.length === 2 && cards[1].querySelector('.sp-reasoning') && !cards[1].querySelector('.sp-think') && cards[1].querySelector('summary .peek').textContent === '1/0');
 check('rows: In [1]; a failed row with the exception line; a search row; a dataset pill', pane.querySelector('.sp-row .in').textContent.replace(/\s/g,'') === 'In[1]' && pane.querySelector('.sp-row.fail .out').textContent.startsWith('ZeroDivisionError') && pane.querySelector('.sp-row.tool .in').textContent.startsWith('SEARCH altitude') && pane.querySelector('.sp-pill.ds'));
+const failParts = Array.from(pane.querySelector('.sp-row.fail').querySelectorAll('span')).slice(0, 3).map(s => [s.className, s.textContent.replace(/\s/g, '')]);
 check('strip: settled on the final turn and spend, estimate shown, idle dot', pane.querySelector('.sp-strip').textContent.includes('turn 2 of 15') && pane.querySelector('.sp-strip .est').textContent.includes('ratio 1.06') && pane.querySelector('.sp-strip .live').classList.contains('idle'));
 check('closing card: the run\'s numbers beside its title, the replay line, no link to a tab (0313) - and no dataset pill of its own (the pills ride once, under the REPLAY row; 2026-10-06)',
   pane.querySelector('.sp-done .head .nums').textContent.includes('2 of 15 turns') && pane.querySelector('.sp-done .head .title').textContent === 'Run complete' && pane.querySelector('.sp-done .rep').textContent.includes('Replay reproduced')
@@ -191,6 +192,12 @@ const loadRow = Array.from(pane2.querySelectorAll('.sp-row.tool')).pop();
 const paneCss = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'web_app', 'static', 'css', 'pane.css'), 'utf8');
 check('the LOAD row carries the query whole, no cap; the stylesheet wraps a tool row\'s text (normal white space, a minimum width of nought) where a cell row\'s badge stays on one line',
   loadRow.querySelector('.in').textContent === 'LOAD ' + longLoad && paneCss.includes('#streamOutput .sp-row.tool .in { white-space: normal; min-width: 0; overflow-wrap: anywhere; }') && paneCss.includes("#streamOutput .sp-row .in { font-family: 'Courier New', Courier, monospace; color: var(--yaml-key); white-space: nowrap; }"));
+check('a failed cell\'s row (0401; the product owner: it looked as if the app had failed): the error\'s red is on the row\'s mark alone - its border, the cross that is its first part, its '
+  + 'label -, and no rule colours what the error says: that stands in the colour of any row\'s output',
+  failParts[0][0] === '' && failParts[0][1] === '✗' && failParts[1][0] === 'in' && failParts[2][0] === 'out' && failParts[2][1].startsWith('ZeroDivisionError')
+  && paneCss.includes('#streamOutput .sp-row.fail { border-left-color: var(--error-color); }')
+  && paneCss.includes('#streamOutput .sp-row.fail > span:first-child, #streamOutput .sp-row.fail .in { color: var(--error-color); }')
+  && !/\.sp-row\.fail[^{}]*\.out/.test(paneCss) && /#streamOutput \.sp-row \.out \{[^}]*color: var\(--text-tertiary\); \}/.test(paneCss), JSON.stringify(failParts));
 
 // the figures step after the report (2026-10-11): a quiet 'Figures' card per attempt, a correction named as such, its end line
 // from the session; a cell the analysis did not run as a skipped row
