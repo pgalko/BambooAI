@@ -12,20 +12,19 @@ of what the thread found, and you mark what goes into it. You do not analyse, co
 3. Say why in one short sentence, at most twelve words, in plain words: what the chain adds, or why it is left out.
 4. Numbers: of the key and supporting chains, keep those that state what was found - an estimate, a difference, a
    range. Leave out counts and set-up numbers unless a finding rests on them.
-5. Plots: of the key and supporting chains, mark each `key` - it shows a finding -, `supporting` - it backs one up
-   - or `out` - it repeats another or shows nothing the document needs. One or two key plots for a key chain at most.
+5. Plots are not marked: a chain's plots go into the document with the chain.
 
 ## What you receive
 
 - QUESTION: what the person asked first; the thread grew from it.
-- CHAINS: each chain by its number: its question, what it found, its report's first part, how it ended, and its
-  numbers and plots, each by its id.
+- CHAINS: each chain by its number: its question, what it found, its report's first part, how it ended, its
+  numbers, each by its id, and what its plots show.
 
 ## Your reply
 
 One JSON object and nothing else:
 
-{"chains": {"4": {"mark": "key", "why": "..."}}, "numbers": ["4.2"], "plots": {"4.1": "key"}}
+{"chains": {"4": {"mark": "key", "why": "..."}}, "numbers": ["4.2"]}
 
 === outline ===
 You plan a synthesis: one document of what a data exploration found. A person explored their data in a thread of
@@ -38,8 +37,8 @@ its title and its sections. You do not analyse, compute or write the sections.
 2. Two to six sections, each one finding or one theme, in the order a reader needs them. A heading states the
    section's finding in at most ten words; a purpose says in one sentence what the section covers.
 3. Every key chain stands in at least one section; a supporting chain in the section it supports.
-4. Each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section.
-   A section is given the numbers of its chains: name no number.
+4. Every key plot stands in a section: the one section that shows it. Supporting plots go to the appendix: name
+   none of them in a section. A section is given the numbers of its chains: name no number.
 5. Plan no opening, no table of numbers, no limitations and no appendix: every synthesis has them.
 6. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on its plan: what it
    leads with, what gets a section of its own, what is kept short, how its title and headings are put. There they

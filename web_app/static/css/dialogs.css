@@ -1338,7 +1338,7 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--r-2); color: var(--text-secondary); }
 #synthesisModal .sy-confirm span { display: flex; gap: 8px; }
 /* Pick: a line of the thread, its tick and its tally; a chain's row - its number, its question and what it found, the reason
-   suggested, its numbers and plots counted, how it ended - and its mark; a chain opened: its numbers in or out, its plots marked */
+   suggested, its numbers and plots counted, how it ended - and its mark; a chain opened: its numbers in or out, its plots as pictures with no mark of their own (0399) */
 #synthesisModal .sy-list { padding: 6px 22px 22px; }
 #synthesisModal .sy-bh { display: flex; align-items: baseline; gap: 8px; padding: 14px 4px 7px; border-bottom: 1px solid var(--border-color); font-size: var(--fs-meta); color: var(--text-tertiary); }
 #synthesisModal .sy-bh b { color: var(--text-primary); font-weight: 600; }
@@ -1361,7 +1361,6 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-row .v.stopped, #synthesisModal .sy-row .v.failed, #synthesisModal .sy-row .v.asked { color: var(--text-quaternary); }
 #synthesisModal .sy-chain.out .q, #synthesisModal .sy-chain.out .c, #synthesisModal .sy-chain.out .no { opacity: .5; }
 #synthesisModal .sy-seg > span { padding: 4px 10px; font-size: var(--fs-small); }
-#synthesisModal .sy-seg.sm > span { padding: 3px 7px; font-size: 10.5px; }
 #synthesisModal .sy-seg > span.on.key { background: var(--accent-bg-hover); color: var(--c-model); }
 #synthesisModal .sy-seg > span.on.supporting { background: var(--bg-tertiary); color: var(--text-primary); }
 #synthesisModal .sy-seg > span.on.out { background: var(--bg-tertiary); color: var(--text-tertiary); }
@@ -1379,7 +1378,7 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 /* a plot's thumbnail: the picture of the whole plot, shrunk into the box, its shape kept; a click opens it full size */
 #synthesisModal .sy-plot .th { height: 104px; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-primary); overflow: hidden; cursor: zoom-in; }
 #synthesisModal .sy-plot .th img, #synthesisModal .pt-th img { display: block; width: 100%; height: 100%; object-fit: contain; }
-#synthesisModal .sy-plot .cap { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 4.2em; margin: 5px 0 6px; font-size: var(--fs-small); line-height: 1.4; color: var(--text-secondary); }
+#synthesisModal .sy-plot .cap { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 5px 0 0; font-size: var(--fs-small); line-height: 1.4; color: var(--text-secondary); }
 #synthesisModal .sy-plot.off .th { opacity: .45; }
 #synthesisModal .sy-nofig { display: grid; place-items: center; height: 100%; font-size: var(--fs-small); color: var(--text-quaternary); text-align: center; }
 /* Outline: the title, the parts every synthesis has (dashed), the sections - a name and a purpose to change in place, what each
@@ -1418,7 +1417,7 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #synthesisModal .sy-pt.after::after { bottom: -5px; }
 #synthesisModal .sy-hint { font-size: var(--fs-small); color: var(--text-quaternary); }
 #synthesisModal .sy-add { align-self: flex-start; }
-#synthesisModal .sy-tray { padding: 8px 12px; border: 1px dashed var(--border-color); border-radius: var(--r-3); }
+#synthesisModal .sy-tray, #synthesisModal .sy-left { padding: 8px 12px; border: 1px dashed var(--border-color); border-radius: var(--r-3); }
 /* the document: its contents on the left; the bar - what was added since, Change, PDF -; the text, its chains cited as chips,
    a number not among those kept underlined; the key numbers' table; the figures, wider than the text, one a row */
 #synthesisModal .sy-body.doc { grid-template-columns: 220px minmax(0, 1fr); }

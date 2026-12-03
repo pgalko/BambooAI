@@ -11,15 +11,16 @@ BAMBOO._on_thread("1077")
 _list70 = [{"n": k + 1, "id": r.id, "plots": 1 - k} for k, r in enumerate([r for r in sorted(BAMBOO.notebook.runs.values(), key=lambda r: r.created) if r.status == "answered"][:2])]      # the first chain with a plot the page holds
 _store70 = _sy.SynthesisStore(os.path.join(work, "storage", "u1"))
 _get70 = _wyc.get("/synthesis/1077").get_json()
-state["synthesis_seen"], state["synthesis"] = [], ['{"chains": {"1": {"mark": "key", "why": "The comparison asked for."}, "2": {"mark": "supporting", "why": "A check of it."}}, "numbers": [], "plots": {"1.1": "key"}}']
+state["synthesis_seen"], state["synthesis"] = [], ['{"chains": {"1": {"mark": "key", "why": "The comparison asked for."}, "2": {"mark": "supporting", "why": "A check of it."}}, "numbers": []}']
 BAMBOO.kill_signal = True; BAMBOO._stop_event.set()                       # a run stopped earlier left the signal set
 _n70, _chain70, _charged70, _runs70, _auth["counted"] = len(state["calls"]), BAMBOO.chain_id, list(_charged), len(BAMBOO.notebook.runs), []
 _st70, _ln70 = _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70})
 _seat70, _kw70, _on70, _sys70, _user70 = state["synthesis_seen"][-1]
 _picks70 = (_ln70[-1].get("synthesis") or {}).get("picks")
 check("/synthesis/pick, the first time: the marks are suggested - one call, the suggestion's instructions at a lowered effort on the analyst's seat, logged as the Synthesis's under a chain of "
-      "its own that is no run of the thread -, and the stream ends on the chains as the synthesis reads them, the marks and why. It is authorised as a query is, and not counted; nothing is "
-      "charged yet: the synthesis's chain waits for the writing. The marks and the reasons are kept with the thread",
+      "its own that is no run of the thread -, and the stream ends on the chains as the synthesis reads them, the marks and why - the key chain's plot marked as its chain, the reply "
+      "marking none (0399). It is authorised as a query is, and not counted; nothing is charged yet: the synthesis's chain waits for the writing. The marks and the reasons are kept "
+      "with the thread",
       _get70 == {"synthesis": {}} and _st70 == 200 and len(state["calls"]) == _n70 + 1 and _seat70 == "Investigator" and _kw70.get("label") == "Synthesis" and _kw70.get("reasoning_effort") == _sy.EFFORT
       and _sys70 == _sy.PROMPTS["suggest"] and [c["id"] for c in _ln70[-1]["synthesis"]["chains"]] == [c["id"] for c in _list70]
       and _picks70 == {"chains": {_list70[0]["id"]: "key", _list70[1]["id"]: "supporting"}, "numbers": [], "plots": {_list70[0]["id"] + ":1": "key"}, "off": []}
@@ -203,7 +204,7 @@ check("a step that brings nothing ends on the reason in words: marks asked for a
       and _ln80[-1] == {"synthesis": {"error": "The synthesis was not written: the provider is away"}} and _charged[-1] == _on78 and BAMBOO._synthesising == {}
       and _store70.read("1077")["document"]["opening"] == "Again [chain 1]." and _store70.read("1077")["instructions"] == "Keep the check short.",
       (_ln78[-1], _ln79[-1], _ln80[-1], BAMBOO._synthesising, _store70.read("1077").get("instructions")))
-state["synthesis"] = ['{"chains": {"1": {"mark": "key"}}, "numbers": [], "plots": {}}']
+state["synthesis"] = ['{"chains": {"1": {"mark": "key"}}, "numbers": []}']
 _syn("/synthesis/pick", {"thread_id": "1077", "chains": _list70, "again": True})
 _left70 = BAMBOO._synthesising.get("1077")
 _routes_y = open(os.path.join(ROOT, "web_app", "synthesis_routes.py"), encoding="utf-8").read()

@@ -86,9 +86,14 @@ check("the instructions: one file, five parts - the marks suggested, the outline
 check("... a section and the closing may write a number only as one of the numbers given, and cite the chain a statement comes from as [chain N]; the marks are key, supporting or out",
       all("Every number you write is one of NUMBERS, as written there." in S.PROMPTS[n] and "[chain 4]" in S.PROMPTS[n] for n in ("section", "closing"))
       and all("`" + m + "`" in S.PROMPTS["suggest"] for m in S.MARKS), None)
-check("... the outline places each key plot in the section it shows, and no supporting plot: the appendix holds those. It names no number (0394): a section is given the numbers of its "
-      "chains, and the reply has no place for one",
-      "4. Each key plot in the one section it shows. Supporting plots go to the appendix: name none of them in a section. A section is given the numbers of its chains: name no number."
+_suggest = " ".join(S.PROMPTS["suggest"].split())
+check("... the suggestion marks chains and numbers, and no plot (0399): it is told that a chain's plots go into the document with the chain, reads what they show without an id, and its "
+      "reply has no place for one",
+      "5. Plots are not marked: a chain's plots go into the document with the chain." in _suggest and "its numbers, each by its id, and what its plots show." in _suggest
+      and '{"chains": {"4": {"mark": "key", "why": "..."}}, "numbers": ["4.2"]}' in S.PROMPTS["suggest"] and '"plots"' not in S.PROMPTS["suggest"] and "key plots" not in _suggest, None)
+check("... the outline places every key plot in the section that shows it, and no supporting plot: the appendix holds those. It names no number (0394): a section is given the numbers of "
+      "its chains, and the reply has no place for one",
+      "4. Every key plot stands in a section: the one section that shows it. Supporting plots go to the appendix: name none of them in a section. A section is given the numbers of its chains: name no number."
       in " ".join(S.PROMPTS["outline"].split()) and '{"heading": "...", "purpose": "...", "chains": [4, 11], "plots": ["4.1"]}' in S.PROMPTS["outline"] and '"numbers"' not in S.PROMPTS["outline"]
       and "its numbers chosen, and its plots chosen, each plot by its id." in " ".join(S.PROMPTS["outline"].split())
       and "- NUMBERS: the numbers chosen for the document, those of this section's chains first." in S.PROMPTS["section"], None)
@@ -123,7 +128,7 @@ check("the person's instructions for the document (0386): the outline, a section
 check("... and the rules those texts name are the ones meant. The outline's that the instructions come before: its title, its sections and their order; that stand: where a chain stands, where a plot stands, the parts no outline plans. A section's that "
       "the instructions come before: its length, its plain words; that stand: its numbers, its citations, its figures. The closing's that they come before: the opening's and the "
       "limitations' length, the plain words; that stands: its numbers",
-      all(r in _asks["outline"] for r in ("1. A title that states what was found", "2. Two to six sections, each one finding or one theme, in the order a reader needs them", "3. Every key chain stands in at least one section", "4. Each key plot in the one section it shows", "5. Plan no opening, no table of numbers"))
+      all(r in _asks["outline"] for r in ("1. A title that states what was found", "2. Two to six sections, each one finding or one theme, in the order a reader needs them", "3. Every key chain stands in at least one section", "4. Every key plot stands in a section", "5. Plan no opening, no table of numbers"))
       and all(r in _asks["section"] for r in ("1. Write the section under THIS SECTION, as its purpose says, from its chains: what was found, how sure it is, and what it means. Two or three short paragraphs",
                                               "2. Every number you write is one of NUMBERS", "3. Cite the chain a statement comes from",
                                               "4. The figures under FIGURES stand after the section", "5. Plain words; a term a reader may not know"))
@@ -205,15 +210,17 @@ m = Model("Here they are:\n```json\n" + SUGGESTED + "\n```")
 got = S.suggest(m, MAT, "Does regime B raise yield?")
 system, user, kw = m.seen[0]
 check("suggest: one call - the instructions' first part, at a lowered effort - that reads the first question and every chain by its number: what it found, its report's first part, how "
-      "it ended, its numbers and its plots by their ids for the model",
+      "it ended, its numbers by their ids for the model, and what its plots show - with no id, as the call marks none (0399)",
       len(m.seen) == 1 and system == S.PROMPTS["suggest"] and kw.get("effort") == S.EFFORT and user.startswith("QUESTION:\nDoes regime B raise yield?\n\nCHAINS:\n\n=== chain 1 ===\nQUESTION: Does regime B")
       and "FOUND: Regime B gives more grain than A on the same soil\nIN SHORT: On the same soil" in user and "ENDED: answered; the replay reproduced its numbers\nNUMBERS:\n- 1.2: Plots compared: +120 plots\n- 1.4: B - A within soil" in user
-      and "PLOTS:\n- 1.1: Yield by regime and soil type\n- 1.2: The gap resampled 2,000 times" in user and "=== chain 2 ===" in user and "ENDED: answered; the replay gave other numbers than its report" in user
-      and "- 2.1: (no caption)" in user and "=== chain 3 ===\nQUESTION: Walk through ten small checks, one per turn.\nFOUND: (no title)\nIN SHORT: (no report)\nENDED: stopped before its report\nNUMBERS:\n(none)\nPLOTS:\n(none)" in user
+      and "PLOTS:\n- Yield by regime and soil type\n- The gap resampled 2,000 times" in user and "=== chain 2 ===" in user and "ENDED: answered; the replay gave other numbers than its report" in user
+      and "PLOTS:\n- (no caption)" in user and not re.search(r"(?m)^- \d+\.\d+: (?:Yield by regime|The gap resampled|\(no caption\))", user) and "=== chain 3 ===\nQUESTION: Walk through ten small checks, one per turn.\nFOUND: (no title)\nIN SHORT: (no report)\nENDED: stopped before its report\nNUMBERS:\n(none)\nPLOTS:\n(none)" in user
       and "ENDED: ended on a question to the person" in user, user[:900])
-check("... its reply read back to the ids: every chain marked - one the reply does not mark, or marks with no mark of the three, is left out; why, in a line at most; the numbers and plots it "
-      "names that are a chain's, a plot with a mark of the three; nothing is on a line taken out",
-      got["picks"] == {"chains": {"r1": "key", "r2": "supporting", "r3": "out", "r5": "out"}, "numbers": ["r1:4", "r2:1", "r1:5"], "plots": {"r1:1": "key", "r1:2": "supporting"}, "off": []}
+check("... its reply read back to the ids: every chain marked - one the reply does not mark, or marks with no mark of the three, is left out; why, in a line at most; the numbers it "
+      "names that are a chain's; nothing is on a line taken out. Every plot is marked as its chain (0399): a key chain's key, a supporting chain's supporting, and a chain left out "
+      "has none - marks a reply still gives for plots are not read",
+      got["picks"] == {"chains": {"r1": "key", "r2": "supporting", "r3": "out", "r5": "out"}, "numbers": ["r1:4", "r2:1", "r1:5"], "plots": {"r1:1": "key", "r1:2": "key", "r2:1": "supporting"}, "off": []}
+      and S.follow({"r1": "supporting", "r2": "out", "r3": "key"}, MAT) == {"r1:1": "supporting", "r1:2": "supporting"} and S.follow({}, MAT) == {}
       and got["why"] == {"r1": S._cut(LONG_WHY, S.WHY_CHARS), "r2": "It checks the second regime."} and len(LONG_WHY) > S.WHY_CHARS >= len(got["why"]["r1"]) - 4
       and got["why"]["r1"].endswith(" ...")
       and got["cost"] == 0.002, got)
@@ -252,6 +259,15 @@ check("... the outline held to the marks: a chain or plot that does not go in is
           {"heading": "Untitled", "purpose": "", "chains": ["r2"], "plots": []}], "appendix": []}
       and S.plan(Model(json.dumps(OUTLINED)), MAT, KEYED, "q")["outline"]["sections"][1]["plots"] == ["r2:1"]
       and S.plan(Model(json.dumps(dict(OUTLINED, appendix=["1.2", "2.1"]))), MAT, PICKS, "q")["outline"] == planned["outline"], planned)
+BOTH = dict(PICKS, plots={"r1:1": "key", "r1:2": "key", "r2:1": "supporting"})
+_two = lambda *sections: json.dumps({"title": "T", "sections": [{"heading": h, "purpose": "", "chains": chains, "plots": plots} for h, chains, plots in sections]})      # noqa: E731
+check("... a key plot the model's plan has in no section stands in the first section that holds its chain (0399) - after the plots the plan put there, and a chain's in its own order: "
+      "the plots of a key chain are all in the text. One the plan put in a section stays where it was put; a supporting plot is placed in none; a key plot whose chain stands in no "
+      "section is left for the page to show among the plots in no section. The person's own outline is not added to: a plot they took out of a section stays out of it",
+      [s["plots"] for s in S.plan(Model(json.dumps(OUTLINED)), MAT, BOTH, "q")["outline"]["sections"]] == [["r1:1", "r1:2"], [], []]
+      and [s["plots"] for s in S.plan(Model(_two(("a", [2], []), ("b", [1], ["1.2"]), ("c", [1, 2], []))), MAT, BOTH, "q")["outline"]["sections"]] == [[], ["r1:2", "r1:1"], []]
+      and [s["plots"] for s in S.plan(Model(_two(("a", [2], []))), MAT, BOTH, "q")["outline"]["sections"]] == [[]]
+      and S.held({"sections": [{"heading": "h", "chains": ["r1"], "plots": ["r1:2"]}]}, MAT, BOTH) == {"title": "", "sections": [{"heading": "h", "purpose": "", "chains": ["r1"], "plots": ["r1:2"]}], "appendix": []}, None)
 check("... the page's outline, changed by the person, is held the same way, by ids - a supporting plot in no section -; a section of a chain taken out of the marks since goes, and "
       "the outline has eight sections at most. The numbers an outline made before 0394 names are let go. The appendix's plots keep the order the person gave them (0394): of the plots "
       "kept, those that stand in no section, each once - one that stands in a section, one left out and what is no plot are not among them",

@@ -47,10 +47,14 @@ window.gallerySynthesis = (function () {
       await new Promise(r => setTimeout(r, 400));
       document.querySelector('#synthesisModal .sy-chain[data-chain="9001"] .txt').click();
     },
-    async outline() {        // the Outline the call proposed, a section renamed
+    async outline(left) {    // the Outline the call proposed - or, `left`, its end with a plot of the appendix left out by its × (0399): the tray it then stands in
       thread(); SynthesisUI.records[PAGE.thread] = { record: {} }; SynthesisUI.open();
       await new Promise(r => setTimeout(r, 400));
       document.querySelector('#synthesisModal [data-act="next"]').click();
+      if (!left) return;
+      await new Promise(r => setTimeout(r, 400));
+      document.querySelector('#synthesisModal [data-drop="app"] [data-act="drop-item"][data-id="9006:1"]').click();
+      document.querySelector('#synthesisModal .sy-left').scrollIntoView();
     },
     async doc(saved) {       // the document written: the map's box opens it; its bar offers Save - or reads Saved, the thread saved with it
       thread(saved); SynthesisUI.records[PAGE.thread] = { record: await record() }; SynthesisUI.open();

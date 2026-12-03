@@ -22,8 +22,8 @@ instructions), `analyst/explain.py` (what a question takes of the page, its conv
 
 | Step | The person | The model |
 |---|---|---|
-| **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers and marks its plots; takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
-| **Outline** | renames, reorders, adds and removes sections; drags chains and plots between them, and a plot to its place among the others - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out, × under Not in a section a chain; may say, in the box over Write, what the document is to lead with, stress or play down | one call proposes the title and the sections, and the chains and plots each uses: key plots only, and no numbers |
+| **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers - its plots go where the chain goes (0399); takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
+| **Outline** | renames, reorders, adds and removes sections; drags chains and plots between them, and a plot to its place among the others - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out - into the **Left out** tray under it, from where it is dragged back (0399) -, × under Not in a section a chain; may say, in the box over Write, what the document is to lead with, stress or play down | one call proposes the title and the sections, and the chains and plots each uses: key plots only, and no numbers |
 | **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations, each under the person's instructions |
 
 Then the document is shown, and **Save** - in its bar, after Change and PDF - saves the thread with it
@@ -38,6 +38,22 @@ plots: back to Pick and on again, the person's changes are still there. One of t
 made brings a new one - but not those the outline changes itself (0374): a plot moved into a section or out of the
 sections, an item left out. A number is none of an outline's matter (0394): one ticked or unticked at Pick leaves
 the outline as the person left it, where until then it brought a new one.
+
+**A chain's plots go where the chain goes** (0399). The product owner, with a thread of two chains of two plots each:
+a chain the suggestion had left out, turned to Key at Pick, brought none of its plots into the outline - and 'often
+only 2 or 3 plots are present in the outline rather than all 4'; 'the outline needs to reflect what was submited from
+Pick (automatic or manual)'. Until then every plot had a mark of its own at Pick. The suggestion gave it - told to
+mark one or two key plots for a key chain at most -, and a change of the chain's mark left it as it was. His rule, as
+built: a chain left out has no plot in the document; a supporting chain's plots are all in the appendix; a key chain's
+plots are all in its sections; and whose mark it is makes no difference. So Pick has no switch on a plot. The
+suggestion marks chains and numbers, and each plot is marked as its chain (`follow()`); the page marks a chain's plots
+the same way when the chain's mark is changed (`setMark()`). The outline's call still says which section shows which
+key plot; one it has in no section stands in the first section that holds its chain (`_outline()`), so no plot of a
+key chain is lost between the two steps. The Outline is where a single plot is placed otherwise: into another section,
+into the appendix, or out by its ×. What × took out stands in a tray under the appendix, **Left out**, a row to a plot
+named by its chain; dragged into a section or the appendix it is back in the synthesis. Said to him with the proposal:
+a thread with many plots gives a long document until it is pruned at the Outline. The marks of a synthesis made before
+are read as they were kept - a plot of a key chain that the suggestion had left out shows in the tray.
 
 **An outline holds no numbers** (0394). The product owner: a section's card listed every number of the section as a
 chip; it looked messy, and few would go through them one by one. He thought of dropping them and leaving the plots,
@@ -77,14 +93,15 @@ dropped.
 
 Five, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, else `medium`):
 
-- **suggest** reads the first question and every chain - its numbers and plots by id, how it ended - and replies with
-  a JSON object: every chain's mark and why (a line at most), the numbers kept, the plots' marks. A chain it does not
-  mark is left out.
+- **suggest** reads the first question and every chain - its numbers by id, what its plots show, how it ended - and
+  replies with a JSON object: every chain's mark and why (a line at most), and the numbers kept. It marks no plot
+  (0399): each is marked as its chain. A chain it does not mark is left out.
 - **outline** reads the chains that go in, each with its mark, and only the numbers and plots chosen - a number as
   its line, with no id: the call names none (0394). It replies with the title and two to six sections, each with its
   chains and its key plots. The reply is held to the marks: a section without a chain that goes in is dropped, a key
-  plot stands in the first section that names it - a supporting plot in none -, eight sections at most. A number a
-  reply names all the same, or an outline kept from before 0394, is let go.
+  plot stands in the first section that names it - a supporting plot in none -, and a key plot the reply has in no
+  section in the first that holds its chain (0399); eight sections at most. A number a reply names all the same, or
+  an outline kept from before 0394, is let go.
 - **section** reads the title and every heading (this one marked), its chains, the numbers chosen - those kept of
   its own chains first, chain by chain - and the figures that will stand after it, numbered. It writes two or three
   paragraphs and cites chains as `[chain 4]`.
@@ -311,7 +328,9 @@ share the instance's stream.
   dropped into a section went to its end, and its place there could not be changed. The appendix keeps the order its
   plots are given (the outline's `appendix`, which goes to the writing); a plot taken out of a section by its ×
   stands at the appendix's end. Under *Not in a section* stand the chains that go in and stand in none; with none,
-  it is not there.
+  it is not there. Under the appendix, *Left out* holds the plots its × took out (0399), each a row with its grip and
+  no ×, named by its chain; with none, it is not there either. At Pick a chain's plots are pictures with their
+  captions and no switch; one left out in the outline is dimmed.
 - **The dialog** covers the page past the rail and the top bar, as the code trace does. In the document a chain
   cited is a chip; a click shuts the dialog and the drawer and brings that chain on screen. Change goes back to Pick.
   A bar says how many chains were added since it was written; at its end stand Change, PDF and Save (0382).
@@ -351,4 +370,4 @@ cleanup); `test_explain.js` and `test_selection.js` (the tools lent, the bar's s
 walk writes a synthesis of a thread of four chains in a real browser, under instructions typed into the box, asks
 about it and changes a paragraph of it by hand; the gallery has its states (`synthesis_pick`, `synthesis_outline`,
 `synthesis_doc`, `synthesis_saved`, `synthesis_appendix`, `synthesis_asked`, `synthesis_asking`, `synthesis_editing`,
-`synthesis_edited`, `synthesis_bar`, `synthesis_map`).
+`synthesis_edited`, `synthesis_bar`, `synthesis_map`, and `synthesis_left`: the outline's end with a plot left out).

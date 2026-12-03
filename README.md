@@ -355,10 +355,12 @@ once written, it is a box above the chains. You choose what goes in; the model s
 nothing. No plot is drawn again.
 
 1. **Pick.** Each chain is **Key**, **Supporting** or **Leave out**. The first time, one model call suggests the
-   marks and says why. Open a chain to choose its numbers and plots; a line of the thread can be left out whole.
+   marks and says why. Open a chain to choose its numbers; a line of the thread can be left out whole. A chain's
+   plots go with it: a key chain's into its sections, a supporting chain's into the appendix.
 2. **Outline.** One call proposes a title and sections. Rename, reorder or remove them, and drag chains and plots
    between them. Each plot is a row: drag it to change the order. A plot in a section stands in the text; the
-   appendix lists the others, and × there leaves one out. Under **Custom instructions** you can say what the
+   appendix lists the others, and × there leaves one out. A plot left out waits under **Left out** and can be
+   dragged back. Under **Custom instructions** you can say what the
    document should lead with, stress, play down or give in detail. The box is optional.
 3. **Write.** Each section is written from its own chains, then the opening and the limitations, following your
    instructions. Every number in the text must be one you kept: a section with another is written again, and a

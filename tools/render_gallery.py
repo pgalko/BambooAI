@@ -91,6 +91,7 @@ STATES = {
     'next_shown': ARCHITECT + "galleryArchitect.next(true);",          # the questions of one way in the list's place, one of them run (§2.24)
     'synthesis_pick': PLOTLY + SYNTHESIS + "gallerySynthesis.pick();",          # a thread's synthesis: Pick, the marks suggested, a chain opened - its numbers, its plots
     'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses
+    'synthesis_left': PLOTLY + SYNTHESIS + "gallerySynthesis.outline(true);",   # ... and its end, a plot left out (0399): the appendix, and under it the tray the plot stands in, to be dragged back
     'synthesis_doc': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc();",   # the document: contents, the chains cited, the figures; its bar offers Save
     'synthesis_saved': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.doc(true);",      # ... and of a thread saved with it: the bar reads Saved (0382)
     'synthesis_appendix': PLOTLY + MARKED + SYNTHESIS + "gallerySynthesis.appendix();", # ... and its end (0393): the limitations, then the appendix - the key numbers' table, the supporting plots

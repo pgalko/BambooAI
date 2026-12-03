@@ -26,7 +26,7 @@ def synthesis_on_screen(page):
                  appendix: all('.sy-sec.fixed [data-drop="app"] [data-drag="pt"]').map(c => c.dataset.id),
                  parts: all('.sy-outline .sy-sec').map(s => (s.classList.contains('fixed') ? t(s.querySelector('.h')) : 'a section')),
                  kinds: [...new Set(all('.sy-outline [data-drag]').map(i => i.dataset.drag))].sort(),
-                 plots: all('.sy-outline .sy-pt').map(r => [r.closest('[data-drop]').dataset.drop, r.dataset.id, t(r.querySelector('.t b'))]),
+                 plots: all('.sy-outline .sy-pt').map(r => [(d => (d ? d.dataset.drop : 'left'))(r.closest('[data-drop]')), r.dataset.id, t(r.querySelector('.t b'))]),      // 'left': in the tray of the plots left out (0399)
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
                                                      toc: all('.sy-toc a').map(t), above: (n => (n ? n.getBoundingClientRect().top : null))(m.querySelector('.sy-doc .sy-numbers')),
                                                      under: (n => (n ? n.getBoundingClientRect().bottom : null))(m.querySelector('.sy-doc #sy-limits + ul')),
@@ -109,15 +109,19 @@ def walk_synthesis(page, mod, wa, edition, user):
     # a card holds its chains and its plots, and no number (0394); a row is dragged with the mouse to where it is to stand
     cards = synthesis_on_screen(page)
     was = cards["appendix"]
+    # the key chain's plots (0399): the stand-in's outline names the first alone, and the engine puts the others in the section after it
+    of_key = page.evaluate("() => SynthesisUI.state.chains.find(c => SynthesisUI.state.picks.chains[c.id] === 'key').plots.map(p => p.id)")
     drag_row(page, was[0], was[-1], lower=True)
     page.wait_for_function("() => (SynthesisUI.state.outline.appendix || []).length > 0", timeout=15000)      # the row was let go: the appendix has an order of the person's
     moved = synthesis_on_screen(page)
     check("... a section's card holds its chains and its plots, and no number (0394): what can be dragged in the outline is a section, a chain or a plot. The plots are rows, each named as "
-          "the document will name it - the section's key plot Figure 1, the appendix's A1 on. A row dragged with the mouse onto the lower half of the appendix's last row stands after "
-          "it, and the rows are named again in the order they now stand",
-          cards["kinds"] == ["ch", "pt", "sec"] and len(was) >= 2 and cards["plots"][0][0] == "0" and cards["plots"][0][2] == "Figure 1"
-          and cards["plots"][1:] == [["app", p, f"A{k + 1}"] for k, p in enumerate(was)]
-          and moved["appendix"] == was[1:] + was[:1] and moved["plots"][1:] == [["app", p, f"A{k + 1}"] for k, p in enumerate(was[1:] + was[:1])]
+          "the document will name it - the section's Figure 1 on: every plot of its key chain, in the chain's order (0399: a chain's plots go where the chain goes) -, the appendix's "
+          "A1 on: the plots of the supporting chains. A row dragged with the mouse onto the lower half of the appendix's last row stands after it, and the rows are named again in the "
+          "order they now stand",
+          cards["kinds"] == ["ch", "pt", "sec"] and len(was) >= 2 and len(of_key) >= 2 and not set(was) & set(of_key)
+          and cards["plots"][:len(of_key)] == [["0", p, f"Figure {k + 1}"] for k, p in enumerate(of_key)]
+          and cards["plots"][len(of_key):] == [["app", p, f"A{k + 1}"] for k, p in enumerate(was)]
+          and moved["appendix"] == was[1:] + was[:1] and moved["plots"][len(of_key):] == [["app", p, f"A{k + 1}"] for k, p in enumerate(was[1:] + was[:1])]
           and page.evaluate("() => SynthesisUI.state.outline.appendix") == was[1:] + was[:1], (cards["kinds"], cards["plots"], moved["plots"]))
     left = outline["appendix"][-1:]
     for p in left:                                         # a plot of the appendix left out by its ×: the synthesis goes on without it (0374)
@@ -127,6 +131,20 @@ def walk_synthesis(page, mod, wa, edition, user):
     check("... the outline's appendix lists the plots kept that stand in no section - the supporting ones; × on one leaves it out of the synthesis: it is gone from the appendix and marked "
           "Leave out (0374); the others keep the order they were given",
           len(outline["appendix"]) >= 2 and was == outline["appendix"] and after == [p for p in moved["appendix"] if p not in left] and left_mark == "out", (outline["appendix"], after, left_mark))
+    # a plot left out stands in the tray under the appendix (0399) and is dragged back with the mouse - then left out again: the walk goes on without it
+    tray = [p for p in synthesis_on_screen(page)["plots"] if p[0] == "left"]
+    tray_says = page.evaluate("() => (e => [e.querySelector('.sy-lbl').textContent, !!e.querySelector('.sy-pt i'), e.querySelectorAll('.sy-pt .grip').length])(document.querySelector('#synthesisModal .sy-left'))")
+    drag_row(page, left[0], after[-1], lower=True)
+    page.wait_for_function("(p) => SynthesisUI.state.picks.plots[p] === 'supporting'", arg=left[0], timeout=15000)
+    back = synthesis_on_screen(page)
+    page.click(f"#synthesisModal [data-drop='app'] [data-act='drop-item'][data-id='{left[0]}']")
+    again = synthesis_on_screen(page)
+    check("... a plot left out stands in a tray under the appendix (0399), Left out: a row named by its chain, with its grip and no ×. Dragged with the mouse onto the appendix's last "
+          "row it is back in the synthesis - supporting, after that row, and the tray is gone -; × leaves it out again",
+          len(tray) == 1 and tray[0][1] == left[0] and bool(re.fullmatch(r"chain \d+", tray[0][2])) and tray_says == ["Left out", False, 1]
+          and back["appendix"] == after + left and not [p for p in back["plots"] if p[0] == "left"]
+          and again["appendix"] == after and [p[1] for p in again["plots"] if p[0] == "left"] == left
+          and page.evaluate("(p) => SynthesisUI.state.picks.plots[p]", left[0]) == "out", (tray, tray_says, back["appendix"], again["appendix"]))
     check("Next: the outline the call proposed - its title, one section for the key chain with the supporting chains in it, its chips -; a section renamed in place, and kept; the side says "
           "what the writing takes" + (" - one query, on the hosted edition" if edition == "hosted" else " - and, on the self-hosted edition, no word of a query"),
           outline["title"] == mod.SYNTHESIS_TITLE and len(outline["sections"]) == 1 and outline["sections"][0][0] == "What chain 1 found"

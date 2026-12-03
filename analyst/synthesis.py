@@ -4,12 +4,14 @@
 A thread grows as the person asks: chains that establish something, chains that check or explain it, first tries.
 The synthesis is made in three steps, and nothing in it is computed or drawn again:
 
-  Pick     every chain of the thread is Key, Supporting or Left out; of a chain, each of its numbers - the RESULT
-           records its cells kept - is in or out, and each plot Key, Supporting or Left out. One model call suggests
-           every mark and says why (suggest()); the person changes any.
+  Pick     every chain of the thread is Key, Supporting or Left out, and of a chain each of its numbers - the
+           RESULT records its cells kept - is in or out. One model call suggests these marks and says why
+           (suggest()); the person changes any. A chain's plots go where the chain goes (0399, follow()): a key
+           chain's into its sections, a supporting chain's into the appendix, and a chain left out has none.
   Outline  one call proposes the document's title and sections, and the chains and plots each section uses
-           (plan()); the person renames, reorders, moves and removes before anything is written. An outline holds
-           no numbers (0394): a section's are those kept of its chains.
+           (plan()); a key plot it has in no section stands in the first that holds its chain. The person
+           renames, reorders, moves and removes before anything is written - a single plot is placed otherwise
+           here, or left out. An outline holds no numbers (0394): a section's are those kept of its chains.
   Write    each section is written from its own material, then the opening and the limitations from the sections
            (write()). Every number in the text is one of the numbers kept: a text with another is written once more,
            told which; a number that stays is marked on the page (the document's `flags`).
@@ -232,6 +234,14 @@ def kept(picks: dict, chains: List[dict]) -> Dict[str, str]:
     return {c["id"]: picks["chains"][c["id"]] for c in chains if picks["chains"].get(c["id"]) in ("key", "supporting") and c["id"] not in off}
 
 
+def follow(marks: Dict[str, str], chains: List[dict]) -> Dict[str, str]:
+    """plot -> its mark, as its chain's (0399): the plots of a key chain are key - they stand in its sections -, those
+    of a supporting chain supporting - the appendix's -, and a chain left out has none. `marks`: run -> its mark.
+    The person places a single plot otherwise in the outline alone; the page marks a chain's plots the same way
+    when its mark is changed (synthesis.js, setMark)."""
+    return {x["id"]: marks[c["id"]] for c in chains for x in c["plots"] if marks.get(c["id"]) in ("key", "supporting")}
+
+
 def fingerprint(picks: dict) -> str:
     """The marks an outline is made from, in a few characters: the chains and the plots. An outline is made again
     only where they changed since it was made. The numbers are none of its matter (0394): one ticked or unticked
@@ -253,14 +263,16 @@ def _head(c: dict, role: str = "") -> List[str]:
             f"IN SHORT: {c['short'] or '(no report)'}"]
 
 
-def _block(c: dict, role: str = "", nums: Optional[list] = None, plots: Optional[list] = None, ended: bool = True, number_ids: bool = True) -> str:
-    """A chain as the marks and the outline are made from: _head, how it ended, and its numbers and plots by id - the
-    numbers without one (`number_ids`) for the call that names none: the outline's (0394)."""
+def _block(c: dict, ids: str, role: str = "", nums: Optional[list] = None, plots: Optional[list] = None, ended: bool = True) -> str:
+    """A chain as the marks and the outline are made from: _head, how it ended, and its numbers and plots. `ids`:
+    which of the two the call names in its reply, and so reads by id - the suggestion the numbers (a chain's plots
+    go with the chain, 0399), the outline the plots (it names no number, 0394)."""
     nums = c["numbers"] if nums is None else nums
     plots = c["plots"] if plots is None else plots
+    line = lambda kind, x, text: f"- {x['at']}: {text}" if kind == ids else f"- {text}"          # noqa: E731
     lines = _head(c, role) + ([f"ENDED: {_ended(c)}"] if ended else [])
-    lines += ["NUMBERS:"] + ([f"- {x['at']}: {x['text']}" if number_ids else f"- {x['text']}" for x in nums] or ["(none)"])
-    lines += ["PLOTS:"] + ([f"- {x['at']}: {x['caption'] or '(no caption)'}" for x in plots] or ["(none)"])
+    lines += ["NUMBERS:"] + ([line("numbers", x, x["text"]) for x in nums] or ["(none)"])
+    lines += ["PLOTS:"] + ([line("plots", x, x["caption"] or "(no caption)") for x in plots] or ["(none)"])
     return "\n".join(lines)
 
 
@@ -277,12 +289,12 @@ def _ask(llm: Callable, name: str, user: str, read: Callable, what: str) -> tupl
 
 
 def suggest(llm: Callable, chains: List[dict], question: str) -> dict:
-    """Every chain marked and why, and of each its numbers in or out and its plots marked - one call (suggest in
-    synthesis.md). A chain the reply does not mark is left out; a number or a plot it does not name is out.
-    Returns {"picks", "why", "cost"}; raises architect.Failed with the reason."""
+    """Every chain marked and why, and of each its numbers in or out - one call (suggest in synthesis.md). A chain
+    the reply does not mark is left out; a number it does not name is out. The call marks no plot: each is marked
+    as its chain (follow()). Returns {"picks", "why", "cost"}; raises architect.Failed with the reason."""
     if not chains:
         raise architect.Failed(NO_CHAINS)
-    user = f"QUESTION:\n{question}\n\nCHAINS:\n\n" + "\n\n".join(_block(c) for c in chains)
+    user = f"QUESTION:\n{question}\n\nCHAINS:\n\n" + "\n\n".join(_block(c, "numbers") for c in chains)
 
     def read(reply):
         obj = architect.reply_object(reply)
@@ -302,12 +314,9 @@ def suggest(llm: Callable, chains: List[dict], question: str) -> dict:
         if isinstance(v, dict) and _said(v.get("why"), WHY_CHARS):
             why[c["id"]] = _said(v["why"], WHY_CHARS)
     at_num = {x["at"]: x["id"] for c in chains for x in c["numbers"]}
-    at_plot = {x["at"]: x["id"] for c in chains for x in c["plots"]}
     nums = obj.get("numbers") if isinstance(obj.get("numbers"), list) else []
-    plots = obj.get("plots") if isinstance(obj.get("plots"), dict) else {}
-    picks = {"chains": {c["id"]: marks.get(c["id"], "out") for c in chains},
-             "numbers": list(dict.fromkeys(at_num[str(a)] for a in nums if str(a) in at_num)),
-             "plots": {at_plot[str(a)]: m for a, m in plots.items() if str(a) in at_plot and m in MARKS}, "off": []}
+    marked = {c["id"]: marks.get(c["id"], "out") for c in chains}
+    picks = {"chains": marked, "numbers": list(dict.fromkeys(at_num[str(a)] for a in nums if str(a) in at_num)), "plots": follow(marked, chains), "off": []}
     return {"picks": picks, "why": why, "cost": round(cost, 4)}
 
 
@@ -317,7 +326,9 @@ def _outline(obj: dict, chains: List[dict], picks: dict, by_model: bool) -> dict
     appendix's -, a section without a chain dropped, SECTIONS at most; and `appendix`, the plots kept that stand in
     no section in the order the person gave them - a model plans no appendix. It holds no numbers (0394): a
     section's are those kept of its chains (write()), so one that an outline made before names is let go. `by_model`:
-    the items are named as the model reads them (4, '4.2'), else by their ids."""
+    the items are named as the model reads them (4, '4.2'), else by their ids; and a key plot the model's plan has
+    in no section stands in the first that holds its chain (0399) - the plots of a key chain are all in the text,
+    until the person places one otherwise."""
     use = kept(picks, chains)
     if by_model:
         chain_of = {c["n"]: c["id"] for c in chains}
@@ -339,8 +350,15 @@ def _outline(obj: dict, chains: List[dict], picks: dict, by_model: bool) -> dict
         seen |= set(plots)
         sections.append({"heading": _said(s.get("heading"), HEADING_CHARS) or "Untitled", "purpose": _said(s.get("purpose"), PURPOSE_CHARS),
                          "chains": runs, "plots": plots})
+    sections = sections[:SECTIONS]
+    if by_model:
+        placed = {i for s in sections for i in s["plots"]}
+        for i in (x["id"] for c in chains for x in c["plots"] if marks.get(x["id"]) == "key" and x["id"] not in placed):
+            home = next((s for s in sections if owner[i] in s["chains"]), None)
+            if home is not None:
+                home["plots"].append(i)
     appendix = [] if by_model else [i for i in dict.fromkeys(map(plot_ref, items(obj, "appendix"))) if i in marks and i not in seen]
-    return {"title": _said(obj.get("title"), TITLE_CHARS), "sections": sections[:SECTIONS], "appendix": appendix}
+    return {"title": _said(obj.get("title"), TITLE_CHARS), "sections": sections, "appendix": appendix}
 
 
 def held(outline, chains: List[dict], picks: dict) -> dict:
@@ -356,8 +374,8 @@ def plan(llm: Callable, chains: List[dict], picks: dict, question: str, instruct
     if not use:
         raise architect.Failed(NOTHING_KEPT)
     plots_in = {i for i, m in picks["plots"].items() if m in ("key", "supporting")}
-    blocks = [_block(c, role=use[c["id"]], nums=[x for x in c["numbers"] if x["id"] in picks["numbers"]],
-                     plots=[dict(x, caption=f"{x['caption'] or '(no caption)'} [{picks['plots'][x['id']]}]") for x in c["plots"] if x["id"] in plots_in], ended=False, number_ids=False)
+    blocks = [_block(c, "plots", role=use[c["id"]], nums=[x for x in c["numbers"] if x["id"] in picks["numbers"]],
+                     plots=[dict(x, caption=f"{x['caption'] or '(no caption)'} [{picks['plots'][x['id']]}]") for x in c["plots"] if x["id"] in plots_in], ended=False)
               for c in chains if c["id"] in use]
     user = f"QUESTION:\n{question}\n\nCHAINS:\n\n" + "\n\n".join(blocks) + _instructions(instructions)
 

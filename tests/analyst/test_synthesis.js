@@ -124,23 +124,32 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same($$('#synthesisModal .sy-tally span').map(text), ['1 key chains', '2 supporting', '1 left out', '2 numbers', '1 key plots', '3 supporting plots']), [lines(), rows(), $$('#synthesisModal .sy-tally span').map(text)]);
   click($('#synthesisModal .sy-chain[data-chain="101"] .txt'));
   const opened = { nums: $$('#synthesisModal .sy-chain[data-chain="101"] .sy-num').map(n => [n.querySelector('input').hasAttribute('checked'), text(n)]),
-                   plots: $$('#synthesisModal .sy-chain[data-chain="101"] .sy-plot').map(p => [text(p.querySelector('.cap')), (p.querySelector('.sy-seg .on') || {}).textContent]) };
+                   plots: $$('#synthesisModal .sy-chain[data-chain="101"] .sy-plot').map(p => [text(p.querySelector('.cap')), p.className, !!p.querySelector('.sy-seg')]) };
   click($('#synthesisModal .sy-chain[data-chain="103"] [data-mark="key"]'));
   const keyed = rows()[2];
+  S.state.picks.plots['101:2'] = 'out';      // as a plot the person left out in an outline made before: at Pick a plot has no mark to click (0399)
   const box = $('#synthesisModal .sy-num input[data-id="101:2"]'); box.checked = true; $('#synthesisModal').dispatch('change', box);
-  click($('#synthesisModal .sy-plot [data-id="101:2"][data-mark="out"]'));
-  check('a chain opened shows its numbers - each its estimate, its range, its unit and what it is, ticked where it is in - and its plots, each with its caption and its mark; a mark changed, a '
-    + 'number ticked, a plot left out: the tallies follow',
-    same(opened.nums, [[true, '+0.57 (+0.38 to +0.76) t/ha B - A within soil'], [false, '+120 t/ha Plots compared']]) && same(opened.plots, [['Yield by regime', 'Key'], ['Plot 2', 'Supporting']])
-    && same(keyed, ['103', 'chain 3', 'Key', 'key']) && same(S.state.picks.numbers, ['101:1', '102:1', '101:2']) && S.state.picks.plots['101:2'] === 'out'
-    && same($$('#synthesisModal .sy-tally span').map(text), ['2 key chains', '2 supporting', '0 left out', '3 numbers', '1 key plots', '2 supporting plots']), [opened, keyed, S.state.picks, $$('#synthesisModal .sy-tally span').map(text)]);
+  const dimmed = $$('#synthesisModal .sy-chain[data-chain="101"] .sy-plot').map(p => p.className);
+  check('a chain opened shows its numbers - each its estimate, its range, its unit and what it is, ticked where it is in - and its plots, each with its caption and no switch of its own '
+    + '(0399): a plot goes where its chain goes, and one left out in the outline is dimmed here; a mark changed, a number ticked: the tallies follow',
+    same(opened.nums, [[true, '+0.57 (+0.38 to +0.76) t/ha B - A within soil'], [false, '+120 t/ha Plots compared']])
+    && same(opened.plots, [['Yield by regime', 'sy-plot', false], ['Plot 2', 'sy-plot', false]]) && same(dimmed, ['sy-plot', 'sy-plot off'])
+    && same(keyed, ['103', 'chain 3', 'Key', 'key']) && same(S.state.picks.numbers, ['101:1', '102:1', '101:2'])
+    && same($$('#synthesisModal .sy-tally span').map(text), ['2 key chains', '2 supporting', '0 left out', '3 numbers', '1 key plots', '2 supporting plots']), [opened, dimmed, keyed, S.state.picks, $$('#synthesisModal .sy-tally span').map(text)]);
+  // a chain's mark gives its plots theirs (0399)
+  const marks102 = ['key', 'out', 'supporting'].map(m => { click($('#synthesisModal .sy-chain[data-chain="102"] [data-mark="' + m + '"]')); return [S.state.picks.chains['102'], S.state.picks.plots['102:1']]; });
+  click($('#synthesisModal .sy-chain[data-chain="101"] [data-mark="key"]'));
+  check('a chain\'s mark gives its plots theirs (0399): Key - they stand in its sections -, Leave out - none goes in -, Supporting - the appendix\'s; as the suggestion marks them. The mark a '
+    + 'chain has, clicked again, changes nothing: a plot placed otherwise in the outline stays as it was put',
+    same(marks102, [['key', 'key'], ['out', 'out'], ['supporting', 'supporting']]) && S.state.picks.plots['101:1'] === 'key' && S.state.picks.plots['101:2'] === 'out'
+    && same($$('#synthesisModal .sy-tally span').map(text), ['2 key chains', '2 supporting', '0 left out', '3 numbers', '1 key plots', '2 supporting plots']), [marks102, S.state.picks.plots]);
   await tick();
   const pic = el => { const i = el && el.querySelector('img'); return i ? [i.getAttribute('src'), i.getAttribute('width')] : null; };
   const thumbs = $$('#synthesisModal .sy-chain[data-chain="101"] .sy-plot').map(p => [p.querySelector('.th').getAttribute('data-act'), pic(p.querySelector('.th')), p.querySelector('.cap').getAttribute('title')]);
   const drawnAs = images.map(([f, o]) => [f.layout.title.text, f.layout.width, f.layout.height, o.width, o.height, o.scale, o.format]);
-  click($('#synthesisModal .sy-chain[data-chain="101"] [data-act="mark"][data-mark="supporting"]')); await tick();
+  click($('#synthesisModal .sy-chain[data-chain="103"] [data-act="mark"][data-mark="supporting"]')); await tick();
   const again = [images.length, pic($('#synthesisModal .sy-chain[data-chain="101"] .sy-plot .th'))];
-  click($('#synthesisModal .sy-chain[data-chain="101"] [data-act="mark"][data-mark="key"]'));
+  click($('#synthesisModal .sy-chain[data-chain="103"] [data-act="mark"][data-mark="key"]'));
   click($('#synthesisModal .sy-chain[data-chain="104"] .txt')); await tick();
   const png = pic($('#synthesisModal .sy-chain[data-chain="104"] .sy-plot .th'));
   click($('#synthesisModal .sy-chain[data-chain="101"] .sy-plot .th')); click($('#synthesisModal .sy-chain[data-chain="104"] .sy-plot .th'));
@@ -250,6 +259,23 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     same(leftOut, ['out', ['104:1']]) && same(toAppendix, ['supporting', [], ['101:1', '104:1'], false])
     && S.state.picks.plots['101:1'] === 'key' && same(S.state.outline.sections[0].plots, ['101:1']) && same(appendix(), ['104:1']) && same(S.state.outline.sections[0].chains, ['101', '102'])
     && !$('#synthesisModal .sy-tray'), [leftOut, toAppendix, S.state.picks.plots, appendix()]);
+  // ---- 0399: the plots left out stand in a tray under the appendix, and are dragged back
+  const leftRows = () => $$('#synthesisModal .sy-left .sy-pt').map(r => [r.querySelector('.t b').textContent, r.getAttribute('data-id'), !!r.querySelector('i')]);
+  const leftAt = [text($('#synthesisModal .sy-left .sy-lbl')), leftRows()];
+  M.dispatch('dragstart', $('#synthesisModal .sy-left [data-drag="pt"][data-id="101:2"]'));
+  M.dispatch('drop', $('#synthesisModal .sy-sec[data-sec="0"] .items'));
+  const backIn = [S.state.picks.plots['101:2'], S.state.outline.sections[0].plots.slice(), leftRows().map(r => r[1])];
+  M.dispatch('dragstart', $('#synthesisModal .sy-left [data-drag="pt"][data-id="102:1"]'));
+  M.dispatch('drop', $('#synthesisModal [data-drop="app"]'));
+  const backApp = [S.state.picks.plots['102:1'], appendix(), !!$('#synthesisModal .sy-left')];
+  click($('#synthesisModal .sy-sec[data-sec="0"] [data-act="drop-item"][data-kind="pt"][data-id="101:2"]'));      // and out again, as they were: out of the section to the appendix, then out of that
+  click($('#synthesisModal [data-drop="app"] [data-act="drop-item"][data-id="101:2"]'));
+  click($('#synthesisModal [data-drop="app"] [data-act="drop-item"][data-id="102:1"]'));
+  check('the plots left out (0399): under the appendix a tray, Left out, holds the plots that × took out, of the chains that go in - each a row named by its chain, with its grip and '
+    + 'no × -; dragged into a section a plot is key and stands in the text, dragged into the appendix it is supporting, and the tray is gone when it holds none. × leaves a plot out again',
+    same(leftAt, ['Left out', [['chain 1', '101:2', false], ['chain 2', '102:1', false]]]) && same(backIn, ['key', ['101:1', '101:2'], ['102:1']])
+    && same(backApp, ['supporting', ['104:1', '102:1'], false]) && same(leftRows().map(r => r[1]), ['101:2', '102:1']) && same(appendix(), ['104:1'])
+    && same(S.state.outline.sections[0].plots, ['101:1']), [leftAt, backIn, backApp, leftRows()]);
   // ---- 0394: a plot is dragged to its place. A row here is sixty pixels high and stands a hundred from the top: 110 is over its upper half, 150 over its lower
   const labelled = sel => $$(sel).map(r => r.querySelector('.t b').textContent + ' ' + r.getAttribute('data-id'));
   const rowsOf = k => labelled('#synthesisModal .sy-sec[data-sec="' + k + '"] .sy-rows .sy-pt'), appRows = () => labelled('#synthesisModal [data-drop="app"] .sy-pt');
@@ -303,13 +329,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same(home, [['Figure 1 101:1'], ['A1 104:1'], ['104:1'], 'key']), [inAppendix, turned, home]);
   click($('#synthesisModal [data-act="drop-sec"][data-sec="2"]'));
   click($('#synthesisModal [data-act="back"]'));
-  const pickShows = (c, p) => ($('#synthesisModal .sy-chain[data-chain="' + c + '"] .sy-plot [data-id="' + p + '"].on') || {}).textContent;
   click($('#synthesisModal .sy-chain[data-chain="102"] .txt'));
-  const marked = pickShows('102', '102:1');
+  const marked = $('#synthesisModal .sy-chain[data-chain="102"] .sy-plot').className;
   click($('#synthesisModal .sy-chain[data-chain="102"] .txt')); calls.length = 0;
   click($('#synthesisModal [data-act="next"]')); await tick();
-  check('back to Pick and on again with the marks as they were - those the outline changed among them: Pick shows a plot left out there as Leave out -: the outline as the person left it, '
-    + 'and no call', calls.length === 0 && S.state.step === 'outline' && S.state.outline.title === 'B leads; C does not' && marked === 'Leave out', [calls, marked]);
+  check('back to Pick and on again with the marks as they were - those the outline changed among them: Pick shows a plot left out there dimmed (0399: it has no mark of its own to '
+    + 'show) -: the outline as the person left it, and no call', calls.length === 0 && S.state.step === 'outline' && S.state.outline.title === 'B leads; C does not' && marked === 'sy-plot off', [calls.length, marked]);
   // 0394: a number is none of an outline's matter
   click($('#synthesisModal [data-act="back"]'));
   const numberBox = () => $('#synthesisModal .sy-chain[data-chain="101"] [data-act="num"][data-id="101:2"]'), folded101 = !numberBox();
@@ -1039,12 +1064,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same(chainShows, [['102', 'chain 2', 'Leave out', 'out'], ['104', 'chain 4', 'Leave out', 'out']]) && calls.length === 0 && S.state.step === 'outline',
     [chainOut, chainShows, calls]);
   click($('#synthesisModal [data-act="back"]'));
-  const plotOut = () => $('#synthesisModal .sy-plot [data-id="101:2"][data-mark="out"]');
-  if (!plotOut()) click($('#synthesisModal .sy-chain[data-chain="101"] .txt'));
-  click(plotOut());
+  click($('#synthesisModal .sy-chain[data-chain="101"] [data-mark="supporting"]'));
   calls.length = 0; click($('#synthesisModal [data-act="next"]')); await tick();
-  check('... a plot\'s mark changed at Pick brings a new outline, by a call: a plot is the outline\'s matter, as a chain is (0394)',
-    calls.length === 1 && calls[0][0] === '/synthesis/outline' && calls[0][1].picks.plots['101:2'] === 'out' && S.state.step === 'outline', calls.map(c => c[0]));
+  check('... a chain\'s mark changed at Pick gives its plots theirs (0399) and brings a new outline, by a call: the plots are the outline\'s matter, as the chains are (0394). A chain left '
+    + 'out by its × in the outline has its plots left out with it',
+    calls.length === 1 && calls[0][0] === '/synthesis/outline' && same(calls[0][1].picks.plots, { '101:1': 'supporting', '101:2': 'supporting', '102:1': 'out', '104:1': 'out' })
+    && S.state.step === 'outline', calls.map(c => [c[0], c[1].picks]));
   doc.dispatch('keydown', doc.body, { key: 'Escape' });
 
   // ---- the lines of a thread

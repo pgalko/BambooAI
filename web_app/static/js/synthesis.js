@@ -2,9 +2,11 @@
 //
 // The chains of a thread put together into one document the person keeps, in three steps, and nothing computed or
 // drawn again. Pick: every chain Key, Supporting or Left out - a model's suggestion, the first time, says why -, of
-// each its numbers in or out and its plots marked; a line of the thread is taken out whole by its tick. Outline: the
-// document's title and its sections, and the chains and plots each uses - a plot a row, dragged to its place; no
-// number stands there (0394) -, changed as the person likes before anything is written -
+// each its numbers in or out; its plots go where the chain goes (0399: a key chain's into its sections, a supporting
+// chain's into the appendix, none of a chain left out); a line of the thread is taken out whole by its tick. Outline:
+// the document's title and its sections, and the chains and plots each uses - a plot a row, dragged to its place, a
+// plot left out in a tray under the appendix to be dragged back; no number stands there (0394) -, changed as the
+// person likes before anything is written -
 // and, in a box over Write, the person's instructions for the document (0386): what to lead with, what to stress or
 // play down. They go with the writing, and with an outline made again, and are kept with the synthesis.
 // Write: the document, a section at a time; then it is shown: the opening, the sections, the limitations, and an
@@ -51,14 +53,14 @@
         count: (n, w) => n + ' ' + w + (n === 1 ? '' : 's'), nothing: 'nothing recorded', noCaption: n => 'Plot ' + n,
         verdict: { reproduced: 'reproduced', differed: 'differed', failed: 'replay failed', stopped: 'stopped', asked: 'asked a question' },
         inIt: 'In the synthesis', tallies: ['key chains', 'supporting', 'left out', 'numbers', 'key plots', 'supporting plots'],
-        next: 'Next: outline', again: 'Suggest again', pickHelp: 'Suggest marks every chain with one model call, and says why. Change any mark.',
+        next: 'Next: outline', again: 'Suggest again', pickHelp: 'Suggest marks every chain with one model call, and says why. Change any mark. A chain\'s plots go with it.',
         noFigure: 'This plot is not on the page.', plotOf: (n, k) => 'chain ' + n + ' · plot ' + k,
         // what the outline says of the parts every synthesis has, each under the heading the document gives it (openingHead, limitsHead, keyNumbers, appendix)
         opening: 'The answer, in a few sentences. Written last, from the sections.',
         table: n => 'A table of the ' + WORDS.count(n, 'number') + ' you kept, each with its chain.',
         limits: 'From the chains\' own limitations and next steps.',
         appendixPart: 'The plots kept that stand in no section. × leaves one out of the synthesis.', appendixNone: 'No plot goes to the appendix.',
-        addSection: '+ Section', newSection: 'New section', notPlaced: 'Not in a section', dropHere: 'Drag a chain here: a section without one is not written.',
+        addSection: '+ Section', newSection: 'New section', notPlaced: 'Not in a section', leftOut: 'Left out', dropHere: 'Drag a chain here: a section without one is not written.',
         unwritten: 'Nothing is written yet', outlineHelp: 'Click a name to change it. Drag sections, or the chains and plots between them. In a section × takes an item out of it; elsewhere × leaves it out of the synthesis.',
         write: 'Write', minute: 'About a minute.', query: ' Counts as one query.', outlineAgain: 'Outline again', back: 'Back to pick',
         instructions: { name: 'Custom instructions', optional: '— optional', hint: 'What to lead with, what to stress or play down, what to give in detail.' },
@@ -161,6 +163,14 @@
 
     // ------------------------------------------------------------ the marks
     function mark(id) { return st.picks.chains[id] || 'out'; }
+    // A chain's mark given, and with it its plots' (0399): a key chain's stand in its sections, a supporting chain's in the appendix, a chain left out has
+    // none - as the suggestion marks them (analyst/synthesis.py, follow). The mark a chain has, given again, changes nothing: a plot placed otherwise in the
+    // outline stays where it was put
+    function setMark(id, m) {
+        if (mark(id) === m) return;
+        st.picks.chains[id] = m;
+        ((st.chains.find(c => c.id === id) || {}).plots || []).forEach(p => { st.picks.plots[p.id] = m; });
+    }
     function lineOff(mine) { return mine.every(c => st.picks.off.includes(c.id)); }
     function inUse(c) { return mark(c.id) !== 'out' && !st.picks.off.includes(c.id); }
     function tallies() {
@@ -172,8 +182,8 @@
 
     // ------------------------------------------------------------ the pieces drawn
     const build = {
-        seg(on, act, id, small) {
-            return '<span class="ui-seg sy-seg' + (small ? ' sm' : '') + '">' + MARKS.map(m => '<span data-act="' + act + '" data-id="' + esc(id) + '" data-mark="' + m + '"' +
+        seg(on, id) {
+            return '<span class="ui-seg sy-seg">' + MARKS.map(m => '<span data-act="mark" data-id="' + esc(id) + '" data-mark="' + m + '"' +
                 (m === on ? ' class="on ' + m + '"' : '') + '>' + WORDS.marks[m] + '</span>').join('') + '</span>';
         },
         head(sub) {
@@ -198,7 +208,7 @@
                 const nums = c.numbers.map(x => '<label class="sy-num' + (st.picks.numbers.includes(x.id) ? '' : ' off') + '"><input type="checkbox" data-act="num" data-id="' + esc(x.id) + '"' +
                     (st.picks.numbers.includes(x.id) ? ' checked' : '') + '><span class="est">' + build.value(x) + '</span><span class="t">' + esc(x.what) + '</span></label>').join('');
                 const plots = c.plots.map((p, k) => '<div class="sy-plot' + ((st.picks.plots[p.id] || 'out') === 'out' ? ' off' : '') + '"><div class="th" data-act="zoom" data-plot="' + esc(p.id) + '"></div>' +
-                    '<div class="cap"' + build.whole(p.caption) + '>' + esc(p.caption || WORDS.noCaption(k + 1)) + '</div>' + build.seg(st.picks.plots[p.id] || 'out', 'plot', p.id, true) + '</div>').join('');
+                    '<div class="cap"' + build.whole(p.caption) + '>' + esc(p.caption || WORDS.noCaption(k + 1)) + '</div></div>').join('');
                 body = '<div class="sy-open">' + (nums ? '<div class="sy-lbl">' + WORDS.numbers + '</div><div class="sy-nums">' + nums + '</div>' : '') +
                     (plots ? '<div class="sy-lbl">' + WORDS.plots + '</div><div class="sy-plots">' + plots + '</div>' : '') + '</div>';
             }
@@ -206,7 +216,7 @@
                 '<span class="no">' + WORDS.chain(c.n) + '</span><div class="txt" data-act="unfold" data-id="' + esc(c.id) + '"><div class="q">' + esc(c.question) + '</div>' +
                 (c.found ? '<div class="c">' + esc(c.found) + '</div>' : '') + (st.why[c.id] ? '<div class="why">' + WORDS.suggested + esc(st.why[c.id]) + '</div>' : '') + '</div>' +
                 '<div class="meta"><span>' + esc(meta) + '</span>' + (WORDS.verdict[verdict] ? '<span class="v ' + esc(verdict) + '">' + WORDS.verdict[verdict] + '</span>' : '') + '</div>' +
-                build.seg(m, 'mark', c.id) + '</div>' + body + '</div>';
+                build.seg(m, c.id) + '</div>' + body + '</div>';
         },
         pick() {
             const by = {}; st.chains.forEach(c => { by[c.id] = c; });
@@ -235,12 +245,13 @@
             return c ? '<span class="sy-ch ' + (mark(id) === 'key' ? 'key' : 'sup') + '" draggable="true" data-drag="ch" data-id="' + esc(id) + '">' + WORDS.chain(c.n) +
                 '<i data-act="drop-item" data-kind="ch" data-id="' + esc(id) + '">×</i></span>' : '';
         },
-        // ... and a plot a row (0394): its grip, its picture, what the document will call it - `label` - over its caption, cut to two lines and whole under the pointer
-        row(id, label) {
+        // ... and a plot a row (0394): its grip, its picture, what the document will call it - `label` - over its caption, cut to two lines and whole under the pointer.
+        // One left out (`out`, 0399) has no ×: it is dragged back
+        row(id, label, out) {
             const p = plotOf(id);
             return p ? '<div class="sy-pt" draggable="true" data-drag="pt" data-id="' + esc(id) + '"><span class="grip">⋮⋮</span><span class="pt-th" data-act="zoom" data-plot="' + esc(id) + '"></span>' +
                 '<span class="t"><b>' + label + '</b><span class="c"' + build.whole(p.caption) + '>' + esc(p.caption || WORDS.noCaption(id.split(':')[1])) + '</span></span>' +
-                '<i data-act="drop-item" data-kind="pt" data-id="' + esc(id) + '">×</i></div>' : '';
+                (out ? '' : '<i data-act="drop-item" data-kind="pt" data-id="' + esc(id) + '">×</i>') + '</div>' : '';
         },
         outline() {
             const o = st.outline, nKept = st.picks.numbers.filter(i => inUse({ id: i.split(':')[0] })).length;
@@ -260,10 +271,14 @@
                 '</div><span class="x" data-act="drop-sec" data-sec="' + k + '">×</span></div>').join('');
             const loose = unplaced();
             const tray = loose.length ? '<div class="sy-tray"><div class="sy-lbl">' + WORDS.notPlaced + '</div><div class="items" data-drop="-1">' + loose.map(build.chain).join('') + '</div></div>' : '';
+            // the plots left out stand in a tray under the appendix (0399), each named by its chain: dragged into a section or the appendix, one is back in the synthesis
+            const gone = plotsIn(true).filter(plotOf);
+            const left = gone.length ? '<div class="sy-left"><div class="sy-lbl">' + WORDS.leftOut + '</div><div class="sy-rows">' +
+                gone.map(id => build.row(id, WORDS.chain(st.chains.find(c => c.id === id.split(':')[0]).n), true)).join('') + '</div></div>' : '';
             // in the document's order (parts()): the appendix is the table of the numbers kept - where any is kept: the document has no table of none - and then the plots
             const body = '<div class="sy-outline"><input class="ui-input sy-title" data-edit="title" value="' + esc(o.title) + '">' + fixed(WORDS.openingHead, WORDS.opening) + cards +
                 '<button class="ui-btn ghost sm sy-add" data-act="add-sec">' + WORDS.addSection + '</button>' + tray + fixed(WORDS.limitsHead, WORDS.limits) +
-                (nKept ? fixed(WORDS.keyNumbers, WORDS.table(nKept)) : '') + fixed(WORDS.appendix, WORDS.appendixPart, named(appendixPlots(), k => WORDS.appendixNo(k + 1))) + '</div>';
+                (nKept ? fixed(WORDS.keyNumbers, WORDS.table(nKept)) : '') + fixed(WORDS.appendix, WORDS.appendixPart, named(appendixPlots(), k => WORDS.appendixNo(k + 1))) + left + '</div>';
             const when = st.record && st.record.document ? day(st.record.document.when) : '';
             const ask = st.confirm ? '<div class="sy-confirm">' + esc(WORDS.replace(when, !!st.record.document.edited, (st.record.asked || []).length > 0)) + '<span><button class="ui-btn primary sm" data-act="replace">' + WORDS.replaceYes + '</button>' +
                 '<button class="ui-btn sm" data-act="keep">' + WORDS.replaceNo + '</button></span></div>' : '';
@@ -355,11 +370,13 @@
         const placed = new Set(st.outline.sections.flatMap(s => s.chains));
         return st.chains.filter(inUse).map(c => c.id).filter(id => !placed.has(id));
     }
+    // The plots of the chains that go in: those kept, or - `left` - those left out
+    function plotsIn(left) { return st.chains.filter(inUse).flatMap(c => c.plots.map(p => p.id)).filter(p => ((st.picks.plots[p] || 'out') === 'out') === left); }
     // The plots the appendix will hold: those kept that stand in no section - first the ones the person put in an order
     // (the outline's `appendix`, 0394), then the rest in the order of their chains (synthesis.py, write)
     function appendixPlots() {
         const inSec = new Set(st.outline.sections.flatMap(s => s.plots));
-        const all = st.chains.filter(inUse).flatMap(c => c.plots.map(p => p.id)).filter(p => (st.picks.plots[p] || 'out') !== 'out' && !inSec.has(p));
+        const all = plotsIn(false).filter(p => !inSec.has(p));
         const ordered = (st.outline.appendix || []).filter(p => all.includes(p));
         return ordered.concat(all.filter(p => !ordered.includes(p)));
     }
@@ -778,8 +795,7 @@
         if (!b || b.hasAttribute('disabled')) return;
         const act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
         if (act === 'close') close();
-        else if (act === 'mark') { st.picks.chains[id] = b.getAttribute('data-mark'); draw(); }
-        else if (act === 'plot') { st.picks.plots[id] = b.getAttribute('data-mark'); draw(); }
+        else if (act === 'mark') { setMark(id, b.getAttribute('data-mark')); draw(); }
         else if (act === 'unfold') { st.opened[id] = !st.opened[id]; draw(); }
         else if (act === 'fold') { st.folded[id] = !st.folded[id]; draw(); }
         else if (act === 'next') toOutline(false);
@@ -835,7 +851,7 @@
         take(kind, id);
         if (kind === 'pt') { place(id, inSection ? 'supporting' : 'out'); return; }
         if (inSection) return;
-        st.picks.chains[id] = 'out';
+        setMark(id, 'out');
         st.outline.sections.forEach(s => { s.plots = s.plots.filter(x => x.split(':')[0] !== id); });
         st.outlineFor = planned();
     }

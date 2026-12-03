@@ -478,8 +478,9 @@ class Scenario:
     def synthesis(self, system, user):
         """The four calls of a thread's synthesis, read off their prompts. The marks: the first chain that answered with
         numbers is key, the other chains that answered supporting, the rest out (SYNTHESIS_WHY says why); every number of
-        the key and supporting chains, the key chain's first plot key and the other plots supporting. The outline: a
-        section for each key chain, with the supporting chains in the first - it names no number (0394) -; the supporting
+        the key and supporting chains, and no plot - a chain's plots are marked as the chain (0399). The outline: a
+        section for each key chain, with the supporting chains in the first - it names no number (0394) - and of the
+        chain's key plots the first alone: the others are left for the engine to place there; the supporting
         plots in none, so they go to the appendix. A section says what each of its chains asked - its digits left out, a chain
         named only in its citation - and the first of its numbers as NUMBERS gives it, and refers to its figures. The opening is the first section's first
         sentence; the limitations, a line for each chain that gave some, and one more. Where a call carries the person's INSTRUCTIONS
@@ -491,7 +492,7 @@ class Scenario:
         for n, role, body in re.findall(r"^=== chain (\d+)(?: \((\w+)\))? ===\n(.*?)(?=^=== chain |\n\n[A-Z]+:\n|\Z)", user, re.S | re.M):
             part = lambda key: re.findall(r"^- (\d+\.\d+): ", (re.search(r"^" + key + r":\n((?:- .*\n?)*)", body, re.M) or [None, ""])[1], re.M)
             chains.append({"n": int(n), "role": role, "question": (re.search(r"^QUESTION: (.*)$", body, re.M) or [None, ""])[1],
-                           "ended": (re.search(r"^ENDED: (.*)$", body, re.M) or [None, ""])[1], "numbers": part("NUMBERS"), "plots": part("PLOTS"),
+                           "ended": (re.search(r"^ENDED: (.*)$", body, re.M) or [None, ""])[1], "numbers": part("NUMBERS"),
                            "key": [a for a in re.findall(r"^- (\d+\.\d+): .*\[key\]$", body, re.M)]})
         if system.startswith("You mark the chains"):
             answered = [c for c in chains if c["ended"].startswith("answered")]
@@ -499,13 +500,12 @@ class Scenario:
             mark = lambda c: "key" if c["n"] == key else ("supporting" if c in answered else "out")
             kept = [c for c in chains if mark(c) != "out"]
             return json.dumps({"chains": {str(c["n"]): {"mark": mark(c), "why": SYNTHESIS_WHY[mark(c)]} for c in chains},
-                               "numbers": [a for c in kept for a in c["numbers"]],
-                               "plots": {a: ("key" if mark(c) == "key" and k == 0 else "supporting") for c in kept for k, a in enumerate(c["plots"])}})
+                               "numbers": [a for c in kept for a in c["numbers"]]})
         if system.startswith("You plan a synthesis"):
             keys, others = [c for c in chains if c["role"] == "key"], [c for c in chains if c["role"] != "key"]
             return json.dumps({"title": SYNTHESIS_TITLE, "sections": [
                 {"heading": f"What chain {c['n']} found", "purpose": f"The finding of chain {c['n']}, and how sure it is." + follows,
-                 "chains": [c["n"]] + ([o["n"] for o in others] if k == 0 else []), "plots": c["key"]} for k, c in enumerate(keys)]})
+                 "chains": [c["n"]] + ([o["n"] for o in others] if k == 0 else []), "plots": c["key"][:1]} for k, c in enumerate(keys)]})
         if system.startswith("You write one section"):
             mine = user.split("\n\nNUMBERS:\n", 1)[1].split("\nOther numbers chosen:", 1)[0].split("\n\nFIGURES:", 1)[0]
             first = re.search(r"^- (.*) \(chain (\d+)\)$", mine, re.M)
