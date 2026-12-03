@@ -51,7 +51,7 @@ def cell(no, *results):
 
 REPORT1 = ("# Regime B gives more grain than A on the same soil\n\n"
            "On the same soil, regime B gives 0.55 t/ha more grain than regime A, with a range from 0.36 to 0.74.\n\n"
-           "## What was done\n\nThe plots were averaged first.\n\n"
+           "## How it was established\n\nThe plots were averaged first [cell 3], season by season (cells 1, 2).\n\n"
            "## Limitations\n\nSix seasons on one site.\n\n## Next steps\n\nRepeat on a second site.\n\n"
            "## Figures\n\n- [fig 1] Yield by regime and soil type\n- [fig 2] The gap resampled 2,000 times\n")
 TAIL = "\n\n---\nWhat the session adds under a report."
@@ -86,6 +86,34 @@ check("the instructions: one file, five parts - the marks suggested, the outline
 check("... a section and the closing may write a number only as one of the numbers given, and cite the chain a statement comes from as [chain N]; the marks are key, supporting or out",
       all("Every number you write is one of NUMBERS, as written there." in S.PROMPTS[n] and "[chain 4]" in S.PROMPTS[n] for n in ("section", "closing"))
       and all("`" + m + "`" in S.PROMPTS["suggest"] for m in S.MARKS), None)
+ACCOUNT = ("The document is one account of the exploration, from its first question to where it ended: what was asked, what that showed, and what it led to ask next. It is for a reader who "
+           "knows the subject and was not there. It is factual and in plain words, and it gives the method and the numbers where the reader needs them to follow it.")
+_said = {n: " ".join(S.PROMPTS[n].split()) for n in S.PROMPTS}
+check("the account (0400): what the document is - one account of the exploration from its first question to where it ended, for a reader who knows the subject and was not there, "
+      "factual, in plain words, with the method and the numbers where the reader needs them - is said once, in a part of the instructions that is no call's, and stands whole in the "
+      "calls that plan and write the document: the outline's, the section's, the closing's - after what the call is, before its rules -, and in no other; it names no reader's trade",
+      all(_said[n].count(ACCOUNT) == 1 and _said[n].index(ACCOUNT) < _said[n].index("## Rules") for n in ("outline", "section", "closing"))
+      and all(ACCOUNT not in _said[n] for n in ("suggest", "ask")) and not any("{ACCOUNT}" in t for t in S.PROMPTS.values()) and "account" not in S.PROMPTS, None)
+check("... the outline follows the course of the exploration (0400): its sections in the order it went, each taking up what the one before left open, a chain that followed another "
+      "after it, a purpose saying how the section follows. A section is the next part of the account: it goes on from what is written so far and ends where what is to come can take "
+      "over - what led to its question, how it was looked at, what it showed and how sure that is -, and does not say again what stands there; the shape every section had is gone. "
+      "A citation stands once for a passage, after the last sentence that rests on the same chain, and a sentence that only leads on has none. The opening says what the "
+      "exploration set out to find and what it found; the limitations are one or two paragraphs, and no list",
+      "2. Two to six sections, in the order the exploration went: each takes up what the one before it left open, and a chain that followed another comes after it." in _said["outline"]
+      and "a purpose says in one sentence what the section covers and how it follows from the one before." in _said["outline"]
+      and "1. Write the section under THIS SECTION, as its purpose says, as the next part of that account. SO FAR is the document up to here; NEXT is what the sections after this one cover. "
+          "Go on from where SO FAR stops: say what led to this section's question, how it was looked at, what it showed and how sure that is, and end where NEXT can take over. Do not say "
+          "again what SO FAR has said, and leave to NEXT what is NEXT's. Two to four short paragraphs as a rule; a short list only where items are listed." in _said["section"]
+      and "3. Cite once for a passage: sentences that rest on the same chain carry one citation, as [chain 4], after the last of them. Cite again where the source changes; a passage that "
+          "rests on two chains ends [chain 4] [chain 6]. A sentence that only leads from one passage to the next, and states no finding, carries none." in _said["section"]
+      and "what it means. Two or three short paragraphs" not in _said["section"] and "nothing of the other sections" not in _said["section"]
+      and "1. OPENING: how the account begins - what the exploration set out to find and, at once, what it found: three to five sentences a reader could stop after, from the sections. "
+          "Cite once for a passage, as [chain 4]: after the last of the sentences that rest on the same chain." in _said["closing"]
+      and "2. LIMITATIONS: how the account ends - one or two short paragraphs, not a list:" in _said["closing"] and S.PROMPTS["closing"].endswith("LIMITATIONS:\nthe paragraphs")
+      and "- SO FAR: the sections before this one, as they are written; none, where this is the first." in _said["section"]
+      and "- NEXT: the sections after this one, each with its purpose; none, where this is the last." in _said["section"]
+      and "under METHOD, how its result was established, where its report says." in _said["section"]
+      and all("the chain it followed, where it followed one" in _said[n] for n in ("suggest", "outline", "section", "ask")), None)
 _suggest = " ".join(S.PROMPTS["suggest"].split())
 check("... the suggestion marks chains and numbers, and no plot (0399): it is told that a chain's plots go into the document with the chain, reads what they show without an id, and its "
       "reply has no place for one",
@@ -128,11 +156,11 @@ check("the person's instructions for the document (0386): the outline, a section
 check("... and the rules those texts name are the ones meant. The outline's that the instructions come before: its title, its sections and their order; that stand: where a chain stands, where a plot stands, the parts no outline plans. A section's that "
       "the instructions come before: its length, its plain words; that stand: its numbers, its citations, its figures. The closing's that they come before: the opening's and the "
       "limitations' length, the plain words; that stands: its numbers",
-      all(r in _asks["outline"] for r in ("1. A title that states what was found", "2. Two to six sections, each one finding or one theme, in the order a reader needs them", "3. Every key chain stands in at least one section", "4. Every key plot stands in a section", "5. Plan no opening, no table of numbers"))
-      and all(r in _asks["section"] for r in ("1. Write the section under THIS SECTION, as its purpose says, from its chains: what was found, how sure it is, and what it means. Two or three short paragraphs",
-                                              "2. Every number you write is one of NUMBERS", "3. Cite the chain a statement comes from",
+      all(r in _asks["outline"] for r in ("1. A title that states what was found", "2. Two to six sections, in the order the exploration went", "3. Every key chain stands in at least one section", "4. Every key plot stands in a section", "5. Plan no opening, no table of numbers"))
+      and all(r in _asks["section"] for r in ("1. Write the section under THIS SECTION, as its purpose says, as the next part of that account.",
+                                              "2. Every number you write is one of NUMBERS", "3. Cite once for a passage",
                                               "4. The figures under FIGURES stand after the section", "5. Plain words; a term a reader may not know"))
-      and all(r in _asks["closing"] for r in ("1. OPENING: the answer first - what the exploration found, in three to five sentences", "2. LIMITATIONS: three to six short points",
+      and all(r in _asks["closing"] for r in ("1. OPENING: how the account begins", "2. LIMITATIONS: how the account ends - one or two short paragraphs",
                                               "3. Every number you write is one of NUMBERS", "4. Plain words. 5. INSTRUCTIONS")), None)
 check("the instructions as the calls carry them and the record keeps them: the person's text as typed - its lines, and the space within them -, without the space around it, a thousand "
       "characters at most; what is no text, or holds none, says nothing",
@@ -147,6 +175,10 @@ check("a report's first part: the paragraph under its title - not the lines the 
 check("its limitations and next steps, as one text; its plots' captions, in the order its Figures part gives them",
       S.limits(RUN1) == "Six seasons on one site.\n\nRepeat on a second site." and S.limits(RUN2) == ""
       and S.captions(RUN1) == ["Yield by regime and soil type", "The gap resampled 2,000 times"] and S.captions(RUN2) == [], (S.limits(RUN1), S.captions(RUN1)))
+check("how its result was established (0400): the report's parts of that name - its method, its approach, what was done -, as one text, without the report's citations of its own "
+      "cells; a report with no such part gives none",
+      S.method(RUN1) == "The plots were averaged first, season by season." and S.method(RUN2) == "" and S.METHOD_CHARS == 900
+      and S.method(Run(id="x", parent=None, question="q", report="# T\n\nFirst.\n\n## Method\n\nBy plot.\n\n## What was done\n\nTwice [cells 2, 3].\n\n## Limits\n\nFew.")) == "By plot.\n\nTwice.", S.method(RUN1))
 n1 = S.numbers(RUN1, 4)
 check("its numbers: the RESULT records of its cells in order, each with its id - the run and its place among them - and its id for the model - the chain's number and that place -; "
       "a line typed into the call and a line a later cell corrected are left out; the tags the kernel puts before a line are not part of its text",
@@ -173,6 +205,10 @@ check("... a chain as every call reads it: its number, its question on one line,
                                                                                        RUN1.title, "reproduced", S.short(RUN1), "Six seasons on one site. Repeat on a second site.")
       and c1["numbers"] == S.numbers(RUN1, 1) and c1["plots"] == [{"id": "r1:1", "at": "1.1", "caption": "Yield by regime and soil type"}, {"id": "r1:2", "at": "1.2", "caption": "The gap resampled 2,000 times"}]
       and MAT[1]["plots"] == [{"id": "r2:1", "at": "2.1", "caption": ""}] and MAT[2]["plots"] == [], (c1, MAT[1]["plots"]))
+check("... and what the writing reads of it beside (0400): the number of the chain it followed - none for the thread's first, and none where that chain is not among those listed -, "
+      "and how its result was established",
+      [c["after"] for c in MAT] == [None, 1, 2, 1] and [c["after"] for c in S.material(NB, S.listed(LIST[1:]))] == [None, 2, None]
+      and c1["method"] == "The plots were averaged first, season by season." and MAT[1]["method"] == "", [(c["n"], c["after"], c["method"]) for c in MAT])
 
 # ------------------------------------------------------------------------------- the person's marks
 dirty = {"chains": {"r1": "key", "r2": "supporting", "r3": "maybe", "zz": "key", 5: "out"}, "numbers": ["r1:4", "r1:4", "r1:3", "r2:1", "zz:1", 7], "plots": {"r1:1": "key", "r1:9": "key", "r2:1": "bold"},
@@ -214,7 +250,8 @@ check("suggest: one call - the instructions' first part, at a lowered effort - t
       len(m.seen) == 1 and system == S.PROMPTS["suggest"] and kw.get("effort") == S.EFFORT and user.startswith("QUESTION:\nDoes regime B raise yield?\n\nCHAINS:\n\n=== chain 1 ===\nQUESTION: Does regime B")
       and "FOUND: Regime B gives more grain than A on the same soil\nIN SHORT: On the same soil" in user and "ENDED: answered; the replay reproduced its numbers\nNUMBERS:\n- 1.2: Plots compared: +120 plots\n- 1.4: B - A within soil" in user
       and "PLOTS:\n- Yield by regime and soil type\n- The gap resampled 2,000 times" in user and "=== chain 2 ===" in user and "ENDED: answered; the replay gave other numbers than its report" in user
-      and "PLOTS:\n- (no caption)" in user and not re.search(r"(?m)^- \d+\.\d+: (?:Yield by regime|The gap resampled|\(no caption\))", user) and "=== chain 3 ===\nQUESTION: Walk through ten small checks, one per turn.\nFOUND: (no title)\nIN SHORT: (no report)\nENDED: stopped before its report\nNUMBERS:\n(none)\nPLOTS:\n(none)" in user
+      and "PLOTS:\n- (no caption)" in user and not re.search(r"(?m)^- \d+\.\d+: (?:Yield by regime|The gap resampled|\(no caption\))", user) and "=== chain 3 ===\nFOLLOWS: chain 2\nQUESTION: Walk through ten small checks, one per turn.\nFOUND: (no title)\nIN SHORT: (no report)\nENDED: stopped before its report\nNUMBERS:\n(none)\nPLOTS:\n(none)" in user
+      and "=== chain 2 ===\nFOLLOWS: chain 1\nQUESTION: And how" in user and "FOLLOWS" not in user.split("=== chain 2 ===")[0]
       and "ENDED: ended on a question to the person" in user, user[:900])
 check("... its reply read back to the ids: every chain marked - one the reply does not mark, or marks with no mark of the three, is left out; why, in a line at most; the numbers it "
       "names that are a chain's; nothing is on a line taken out. Every plot is marked as its chain (0399): a key chain's key, a supporting chain's supporting, and a chain left out "
@@ -298,17 +335,23 @@ OUTLINE = {"title": "Regime B ahead of A; C level with A", "sections": [
 SEC1 = "## B is ahead of A\n\nOn the same soil B gives more: B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha [chain 1] (Figure 1). A gap of 0.61 would have been larger."
 SEC1B = "On the same soil B gives more: +0.55 t/ha, from +0.36 to +0.74 [chain 1] (Figure 1)."
 SEC2 = "C is level with A: +0.04 t/ha, with a range from -0.15 to +0.23 [chain 2]. The lead of 0.97 stands [chain 1]."
-CLOSING = "OPENING:\nB is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2].\n\nLIMITATIONS:\n- Six seasons on one site [chain 1].\n* The replay of chain 2 gave other numbers.\n• Not every soil was sampled alike.\n\nnot a point"
+CLOSING = ("OPENING:\nB is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2].\n\nLIMITATIONS:\nSix seasons on one site\nare all there is [chain 1].\n\n"
+           "What stays open is the second site.\n\n- The replay of chain 2 gave other numbers.\n* Not every soil was sampled alike.")
 m6 = Model(SEC1, SEC1B, SEC2, SEC2, CLOSING)
 steps = []
 doc = S.write(m6, MAT, PICKS, OUTLINE, lambda done, of: steps.append((done, of)))
 sec_users = [u for s, u, k in m6.seen if s == S.PROMPTS["section"]]
 check("write: a section at a time - each its own call on the section's instructions at a lowered effort - and then one for the opening and the limitations; the page is told after each",
       [s for s, u, k in m6.seen] == [S.PROMPTS["section"]] * 4 + [S.PROMPTS["closing"]] and all(k.get("effort") == S.EFFORT for s, u, k in m6.seen) and steps == [(1, 3), (2, 3), (3, 3)], steps)
-check("... a section reads the title and every heading, this one marked; its heading and purpose; its chains, each with its mark, what it found and its report's first part; the numbers "
+check("... a section reads the title and every heading, this one marked; what is written so far and what is to come (0400); its heading and purpose; its chains, each with its mark, "
+      "the chain it followed, what it found, its report's first part and how its result was established; the numbers "
       "chosen, each with its chain - those kept of its own chains first, chain by chain (0394: until then the ones the outline had handed it), the others under a line of their own, "
       "which a section of every chain does not have -; and the figures that stand after it, numbered",
-      sec_users[0].startswith("TITLE: Regime B ahead of A; C level with A\n\nSECTIONS:\n1. B is ahead of A   <- this one\n2. C is level with A\n\nTHIS SECTION:\nB is ahead of A\nThe main comparison.\n\nCHAINS:\n\n=== chain 1 (key) ===\nQUESTION: Does regime B")
+      sec_users[0].startswith("TITLE: Regime B ahead of A; C level with A\n\nSECTIONS:\n1. B is ahead of A   <- this one\n2. C is level with A\n\nSO FAR:\n(nothing yet: this section begins the account)\n\n"
+                              "NEXT:\n- C is level with A: The second regime.\n\nTHIS SECTION:\nB is ahead of A\nThe main comparison.\n\nCHAINS:\n\n=== chain 1 (key) ===\nQUESTION: Does regime B")
+      and "IN SHORT: On the same soil, regime B gives 0.55 t/ha more grain than regime A, with a range from 0.36 to 0.74.\nMETHOD: The plots were averaged first, season by season.\n\nNUMBERS:" in sec_users[0]
+      and "\n\nSO FAR:\n## B is ahead of A\n" + SEC1B + "\n\nNEXT:\n(nothing: this section is the last)\n\nTHIS SECTION:\nC is level with A\nThe second regime.\n\nCHAINS:\n\n=== chain 2 (supporting) ===\nFOLLOWS: chain 1\nQUESTION: And how" in sec_users[2]
+      and "METHOD" not in sec_users[2].split("=== chain 1 (key) ===")[0] and sec_users[2].count("METHOD: ") == 1
       and "\n\nNUMBERS:\n- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\nOther numbers chosen:\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n\nFIGURES:\n- Figure 1: Yield by regime and soil type (chain 1)" in sec_users[0]
       and "=== chain 2 (supporting) ===" in sec_users[2] and "=== chain 1 (key) ===" in sec_users[2] and sec_users[2].endswith("FIGURES:\n(none)")
       and "\n\nNUMBERS:\n- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)\n- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\n\nFIGURES:" in sec_users[2]
@@ -331,12 +374,13 @@ check("... a key plot stands after the first section that names it, numbered in 
       and doc["numbers"] == ["r1:4", "r1:5", "r2:1"] and doc["facts"]["r2:1"] == {"n": 2, "text": "C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha", "what": "C - A within soil", "value": "+0.04",
                                                                                    "low": "-0.15", "high": "+0.23", "interval": "95% CI", "unit": "t/ha"}, doc)
 closing_user = m6.seen[4][1]
-check("... the closing reads the title, every section's heading and text, the limits the chains' reports give, and the numbers kept; its reply is the opening and the points of its "
-      "limitations - a line that is no point is not one",
+check("... the closing reads the title, every section's heading and text, the limits the chains' reports give, and the numbers kept; its reply is the opening and the limitations - a "
+      "passage (0400), kept a paragraph to an item, each on one line; where a reply lists points all the same, a point to an item",
       closing_user.startswith("TITLE: Regime B ahead of A; C level with A\n\nSECTIONS:\n\n## B is ahead of A\n" + SEC1B + "\n\n## C is level with A\n" + SEC2)
       and "\n\nLIMITS:\n\n=== chain 1 ===\nSix seasons on one site. Repeat on a second site.\n\nNUMBERS:\n- B - A within soil" in closing_user
       and doc["opening"] == "B is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2]."
-      and doc["limitations"] == ["Six seasons on one site [chain 1].", "The replay of chain 2 gave other numbers.", "Not every soil was sampled alike."], closing_user[-600:])
+      and doc["limitations"] == ["Six seasons on one site are all there is [chain 1].", "What stays open is the second site.", "The replay of chain 2 gave other numbers.", "Not every soil was sampled alike."]
+      and S.POINT_CHARS == 1500, closing_user[-600:])
 check("... the document holds what the page draws it from: the title, the chains by their numbers for its citations, the chains it is written from by their marks, how many chains the "
       "thread had, when, and what its calls cost",
       doc["title"] == OUTLINE["title"] and doc["cites"] == {"1": "r1", "2": "r2", "3": "r3", "5": "r5"} and doc["kept"] == {"key": ["r1"], "supporting": ["r2"]} and doc["chains"] == 4
@@ -386,18 +430,18 @@ check("questioned (0387): what the page asks about a passage of the document, as
       and why_value(S.questioned, None) == explain.NO_PLACE, asked1)
 RECORD = {"picks": PICKS, "document": doc}
 DOC_READ = ("# Regime B ahead of A; C level with A\n\nB is ahead of A by +0.55 t/ha [chain 1]; C is level with A [chain 2].\n\n## 1. B is ahead of A\n" + SEC1B + "\n\n## 2. C is level with A\n" + SEC2
-            + "\n\n## Limitations and open questions\n- Six seasons on one site [chain 1].\n- The replay of chain 2 gave other numbers.\n- Not every soil was sampled alike.")
+            + "\n\n## Limitations and open questions\nSix seasons on one site are all there is [chain 1].\n\nWhat stays open is the second site.\n\nThe replay of chain 2 gave other numbers.\n\nNot every soil was sampled alike.")
 NUMS_READ = ("- B - A within soil: +0.55 (95% CI +0.36 to +0.74) t/ha (chain 1)\n- B - A on clay: +0.81 (95% CI +0.49 to +1.13) t/ha (chain 1)\n"
              "- C - A within soil: +0.04 (95% CI -0.15 to +0.23) t/ha (chain 2)")
 CHAINS_READ = ("=== chain 1 (key) ===\nQUESTION: Does regime B raise yield over regime A once soil type is taken into account?\nFOUND: Regime B gives more grain than A on the same soil\n"
                "IN SHORT: On the same soil, regime B gives 0.55 t/ha more grain than regime A, with a range from 0.36 to 0.74.\nLIMITS: Six seasons on one site. Repeat on a second site.\n\n"
-               "=== chain 2 (supporting) ===\nQUESTION: And how does regime C compare with A on the same footing?\nFOUND: Regime C is level with regime A\n"
+               "=== chain 2 (supporting) ===\nFOLLOWS: chain 1\nQUESTION: And how does regime C compare with A on the same footing?\nFOUND: Regime C is level with regime A\n"
                "IN SHORT: The gap is 0.04 t/ha; its range takes in zero.")
 m10 = Model(("It means the gap takes in zero [chain 2].", {"cost": 0.0031}))
 said1 = S.answer(m10, MAT, RECORD, asked1)
 sys10, user10, kw10 = m10.seen[0]
 check("answer: one call - the ask part of the instructions, at a lowered effort - that reads the document as its reader has it - the title, the opening, the sections under their numbers, "
-      "the limitations under the page's own heading -, the numbers it keeps each with its chain, the chains it is written from - key, then supporting: each its question, what it found, "
+      "the limitations under the page's own heading, a paragraph each -, the numbers it keeps each with its chain, the chains it is written from - key, then supporting: each the chain it followed, its question, what it found, "
       "its report's first part and, where it gave any, its limits -, where the passage stands, the words selected and the question. The exchange as it is kept: what was asked, the "
       "answer, what the call cost, when",
       len(m10.seen) == 1 and sys10 == S.PROMPTS["ask"] and kw10.get("effort") == S.EFFORT and S.LIMITS_HEAD == "Limitations and open questions"

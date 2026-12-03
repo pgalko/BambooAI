@@ -44,7 +44,7 @@ check("... asked again, the marks come back as kept, with no call and nothing as
       and _store70.read("1077")["outline"] == _outline70 and _store70.read("1077")["made_for"] == _sy.fingerprint(_picks70)
       and _st73 == 200 and _ln73[-1]["synthesis"]["outline"] == _outline70 and len(state["calls"]) == _calls72 and _charged == _charged70, (_ln71[-1:], _ln72[-1:], _counted72, _ln73[-1:]))
 _renamed = {"title": "B is above A, and the check agrees", "sections": [dict(_outline70["sections"][0], heading="B leads")]}
-state["synthesis"] = ["B is above A [chain 1] (Figure 1), and the check agrees [chain 2].", "OPENING:\nB is above A [chain 1].\n\nLIMITATIONS:\n- One trial only [chain 1]."]
+state["synthesis"] = ["B is above A [chain 1] (Figure 1), and the check agrees [chain 2].", "OPENING:\nB is above A [chain 1].\n\nLIMITATIONS:\nOne trial only\nstands behind this [chain 1].\n\nA second would tell more."]
 _auth["counted"] = []
 _fig70 = {"json": '{"data": [], "layout": {}}'}
 _st74, _ln74 = _syn("/synthesis/write", {"thread_id": "1077", "chains": _list70, "picks": _picks70, "outline": _renamed, "figures": {_list70[0]["id"] + ":1": _fig70, "x:1": {"json": "{}"}}})
@@ -52,10 +52,14 @@ _doc74 = ((_ln74[-1].get("synthesis") or {}).get("document")) or {}
 check("/synthesis/write: a section at a time and then the opening, each one call under the same chain; the stream tells the page how far it is, then ends on the record with the document "
       "written from the outline as the person left it, its plot after its section; the plots it shows are kept with it, and only those. The writing is the synthesis's query: counted, "
       "and its chain charged now - the calls of the marks and the outline with it -, once; the instance holds no chain for the thread any more. Nothing was asked of the document: no "
-      "call of the synthesis so far reads instructions, and the record keeps none (0386)",
+      "call of the synthesis so far reads instructions, and the record keeps none (0386). The section is written as the next part of one account (0400): its call reads what is "
+      "written so far - nothing yet - and what is to come - nothing: it is the last -, and of its chains which chain each followed; the limitations come as a passage, a paragraph "
+      "to an item",
       _st74 == 200 and [ln for ln in _ln74 if ln.get("type") == "synthesis_progress"] == [{"type": "synthesis_progress", "done": 1, "of": 2}, {"type": "synthesis_progress", "done": 2, "of": 2}]
       and _doc74.get("title") == "B is above A, and the check agrees" and [s["heading"] for s in _doc74.get("sections", [])] == ["B leads"] and _doc74.get("opening") == "B is above A [chain 1]."
-      and _doc74.get("limitations") == ["One trial only [chain 1]."] and _doc74.get("kept") == {"key": [_list70[0]["id"]], "supporting": [_list70[1]["id"]]}
+      and _doc74.get("limitations") == ["One trial only stands behind this [chain 1].", "A second would tell more."] and _doc74.get("kept") == {"key": [_list70[0]["id"]], "supporting": [_list70[1]["id"]]}
+      and "\n\nSO FAR:\n(nothing yet: this section begins the account)\n\nNEXT:\n(nothing: this section is the last)\n\nTHIS SECTION:\nB leads\n" in state["synthesis_seen"][-2][4]
+      and "=== chain 2 (supporting) ===\nFOLLOWS: chain 1\n" in state["synthesis_seen"][-2][4] and _sy.PROMPTS["section"].count("one account of the exploration") == 1
       and [s["figures"] for s in _doc74.get("sections", [])] == [[_list70[0]["id"] + ":1"]]
       and [x[3] for x in state["synthesis_seen"][-2:]] == [_sy.PROMPTS["section"], _sy.PROMPTS["closing"]] and all(x[2] == _on70 for x in state["synthesis_seen"])
       and _logged(_on70) == ["Synthesis"] * 4 and _auth["counted"] == [True] and _charged == _charged70 + [_on70] and _on70 not in BAMBOO._unsettled and BAMBOO._synthesising == {}
@@ -105,7 +109,7 @@ check("/synthesis/ask (0387): a question about a passage of the document - one c
       _st84 == 200 and len(state["calls"]) == _n84 + 2 and _sys84 == _sy.PROMPTS["ask"] and _seat84 == "Investigator" and _kw84.get("reasoning_effort") == _sy.EFFORT
       and len(_asked84) == 1 and {k: _asked84[0][k] for k in ("tab", "view", "passage", "at", "quote", "question", "answer")}
       == {"tab": "synthesis", "view": "", "passage": "Again", "at": 0, "quote": "Again", "question": "What does this rest on?", "answer": "It rests on chain 1."}
-      and _user84.startswith("DOCUMENT:\n# B is above A, and the check agrees\n\nAgain [chain 1].\n\n## 1. B leads\nAgain [chain 1].\n\n## Limitations and open questions\n- Still one trial [chain 1].")
+      and _user84.startswith("DOCUMENT:\n# B is above A, and the check agrees\n\nAgain [chain 1].\n\n## 1. B leads\nAgain [chain 1].\n\n## Limitations and open questions\nStill one trial [chain 1].")
       and _user84.endswith("\n\nWHERE: in the synthesis\n\nPASSAGE:\nAgain\n\nASKED:\nWhat does this rest on?") and "CONVERSATION" not in _user84,
       (_st84, _ln84[-1:], _user84[-200:]))
 check("... the call is logged as the Explainer's, as a question about an analysis is", _kw84.get("label") == "Explainer" and _logged(_on84) == ["Explainer"] and _logged(_on85) == ["Explainer"],

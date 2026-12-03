@@ -24,7 +24,7 @@ instructions), `analyst/explain.py` (what a question takes of the page, its conv
 |---|---|---|
 | **Pick** | marks every chain **Key**, **Supporting** or **Leave out**; of a chain, ticks its numbers - its plots go where the chain goes (0399); takes a line of the thread out with its tick | one call suggests every mark and says why, the first time Pick opens; **Suggest again** asks once more |
 | **Outline** | renames, reorders, adds and removes sections; drags chains and plots between them, and a plot to its place among the others - a plot in a section is key, in the appendix supporting; × in the appendix leaves a plot out - into the **Left out** tray under it, from where it is dragged back (0399) -, × under Not in a section a chain; may say, in the box over Write, what the document is to lead with, stress or play down | one call proposes the title and the sections, and the chains and plots each uses: key plots only, and no numbers |
-| **Write** | presses Write; a synthesis already written is replaced after asking | one call a section, then one for the opening and the limitations, each under the person's instructions |
+| **Write** | presses Write; a synthesis already written is replaced after asking | one call a section - each written as the next part of one account (0400) -, then one for the opening and the limitations, each under the person's instructions |
 
 Then the document is shown, and **Save** - in its bar, after Change and PDF - saves the thread with it
 (*The document and where it is kept*).
@@ -71,11 +71,37 @@ places them. The table stood right under the opening until 0393. The product own
 key numbers, and they clutter the beginning of the document. It stands in the appendix however many there are: one
 place, to be found there every time. A synthesis with no number kept has no table, and its outline promises none.
 
+**The document is one account** (0400). The product owner: the synthesis 'has a very mechanical feel'; 'it should have
+a nicer flow in a form of a narrative, including all technical information where necessary. It needs to read from top
+to bottom as a story of the Thread. The tone is factual suitable for the audience, but should not feel mechanical.'
+Causes: each section was written alone - its call was given its own chains and told to write nothing of the other
+sections -, to one shape (what was found, how sure it is, what it means; two or three paragraphs), with a citation
+after every statement; the outline put the sections in the order 'a reader needs them', whatever way the thread had
+gone; the opening was a summary and the limitations a list. As built, each point agreed with him. The three calls that
+plan and write the document are told what it is, in the same sentences - the part `account` of `synthesis.md`, which
+the engine puts into each: one account of the exploration from its first question to where it ended - what was asked,
+what that showed, what it led to ask next -, for a reader who knows the subject and was not there, factual and in
+plain words, with the method and the numbers where the reader needs them. It names no reader's trade: the person's
+instructions do that, document by document, and come on top. The outline follows the course of the exploration: every
+call reads which chain a chain followed (`FOLLOWS`), the sections stand in the order the thread went, and a section's
+purpose says how it follows from the one before. A section is written as the next part: its call reads the sections
+written so far, whole (`SO FAR`), the headings and purposes of those to come (`NEXT`), and of each of its chains how
+its result was established (`METHOD`: the report's part of that name, without its citations of its own cells). It goes
+on from where the text stops - what led to its question, how it was looked at, what it showed and how sure that is -
+and ends where the next section can take over; the one shape is gone. A citation stands once for a passage: after the
+last of the sentences that rest on the same chain; a sentence that only leads on has none. He was shown one text cited
+three ways and chose this. The opening says what the exploration set out to find and what it found. The limitations
+are a closing passage of one or two paragraphs, kept a paragraph to an item; the page draws them, and a person changes
+them by hand, as the paragraphs of any text - and the points of a document written before stand as paragraphs too. No
+call is added: the sections were written one after another before. Every number written is held to the numbers kept,
+as it was.
+
 ## A chain, as the synthesis reads it
 
-From the run's record (`material()`): its question, what it found (the report's title), the report's first part, its
-limitations and next steps, how it ended (answered and how its replay went, stopped, failed, or ended on a question),
-its numbers and its plots. A brief not yet run, and a chain still running, are none of it.
+From the run's record (`material()`): the chain it followed, its question, what it found (the report's title), the
+report's first part, how its result was established, its limitations and next steps, how it ended (answered and how
+its replay went, stopped, failed, or ended on a question), its numbers and its plots. A brief not yet run, and a
+chain still running, are none of it.
 
 - **Numbers** are the RESULT records of its cells, less a line a later cell corrected and a line whose number was
   typed into the call. Each keeps its parts - what it measures, the estimate, the range and what the range is, the
@@ -102,11 +128,14 @@ Five, each with its part of `analyst/synthesis.md`, at a lowered effort (`low`, 
   plot stands in the first section that names it - a supporting plot in none -, and a key plot the reply has in no
   section in the first that holds its chain (0399); eight sections at most. A number a reply names all the same, or
   an outline kept from before 0394, is let go.
-- **section** reads the title and every heading (this one marked), its chains, the numbers chosen - those kept of
-  its own chains first, chain by chain - and the figures that will stand after it, numbered. It writes two or three
-  paragraphs and cites chains as `[chain 4]`.
+- **section** reads the title and every heading (this one marked), what is written so far and what is to come
+  (0400), its chains - each with the chain it followed and how its result was established -, the numbers chosen -
+  those kept of its own chains first, chain by chain - and the figures that will stand after it, numbered. It writes
+  the next part of the account, two to four paragraphs as a rule, and cites a chain once for a passage, as
+  `[chain 4]`.
 - **closing** reads the sections, the chains' own limitations and the numbers, and writes the opening (three to five
-  sentences, the answer first) and three to six points of limitations.
+  sentences: what the exploration set out to find, and what it found) and the limitations, a passage of one or two
+  paragraphs.
 - **ask** (0387) answers a question about a passage of the written document, in a few plain sentences (*Asking about
   the document*).
 

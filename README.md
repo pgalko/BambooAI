@@ -362,7 +362,8 @@ nothing. No plot is drawn again.
    appendix lists the others, and × there leaves one out. A plot left out waits under **Left out** and can be
    dragged back. Under **Custom instructions** you can say what the
    document should lead with, stress, play down or give in detail. The box is optional.
-3. **Write.** Each section is written from its own chains, then the opening and the limitations, following your
+3. **Write.** The document is written as one account of the thread, from its first question to where it ended:
+   each section goes on from the one before it; then come the opening and the limitations. All follow your
    instructions. Every number in the text must be one you kept: a section with another is written again, and a
    number that stays is underlined. Instructions shape the text; they add no facts.
 

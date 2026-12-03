@@ -1,3 +1,8 @@
+=== account ===
+The document is one account of the exploration, from its first question to where it ended: what was asked, what
+that showed, and what it led to ask next. It is for a reader who knows the subject and was not there. It is factual
+and in plain words, and it gives the method and the numbers where the reader needs them to follow it.
+
 === suggest ===
 You mark the chains of a data exploration for its synthesis. A person explored their data in a thread of chains:
 each chain asked one question and an analyst answered it in a report. The person will now have one document written
@@ -17,8 +22,8 @@ of what the thread found, and you mark what goes into it. You do not analyse, co
 ## What you receive
 
 - QUESTION: what the person asked first; the thread grew from it.
-- CHAINS: each chain by its number: its question, what it found, its report's first part, how it ended, its
-  numbers, each by its id, and what its plots show.
+- CHAINS: each chain by its number: the chain it followed, where it followed one; its question, what it found, its
+  report's first part, how it ended, its numbers, each by its id, and what its plots show.
 
 ## Your reply
 
@@ -31,11 +36,14 @@ You plan a synthesis: one document of what a data exploration found. A person ex
 chains, each answered in a report, and chose the chains, numbers and plots that go into the document. You propose
 its title and its sections. You do not analyse, compute or write the sections.
 
+{ACCOUNT}
+
 ## Rules
 
 1. A title that states what was found, in at most fourteen words.
-2. Two to six sections, each one finding or one theme, in the order a reader needs them. A heading states the
-   section's finding in at most ten words; a purpose says in one sentence what the section covers.
+2. Two to six sections, in the order the exploration went: each takes up what the one before it left open, and a
+   chain that followed another comes after it. A heading states the section's finding in at most ten words; a
+   purpose says in one sentence what the section covers and how it follows from the one before.
 3. Every key chain stands in at least one section; a supporting chain in the section it supports.
 4. Every key plot stands in a section: the one section that shows it. Supporting plots go to the appendix: name
    none of them in a section. A section is given the numbers of its chains: name no number.
@@ -47,8 +55,9 @@ its title and its sections. You do not analyse, compute or write the sections.
 ## What you receive
 
 - QUESTION: what the person asked first.
-- CHAINS: the chains chosen, each key or supporting: its question, what it found, its report's first part, its
-  numbers chosen, and its plots chosen, each plot by its id.
+- CHAINS: the chains chosen, in the order of their numbers, each key or supporting: the chain it followed, where
+  it followed one; its question, what it found, its report's first part, its numbers chosen, and its plots chosen,
+  each plot by its id.
 - INSTRUCTIONS: what the person asked of the document, where they asked anything.
 
 ## Your reply
@@ -61,17 +70,24 @@ One JSON object and nothing else:
 You write one section of a synthesis: one document of what a data exploration found, written from the reports of
 the chains that explored it. You write from what the chains found. You do not analyse or compute.
 
+{ACCOUNT}
+
 ## Rules
 
-1. Write the section under THIS SECTION, as its purpose says, from its chains: what was found, how sure it is, and
-   what it means. Two or three short paragraphs; a short list only where items are listed.
+1. Write the section under THIS SECTION, as its purpose says, as the next part of that account. SO FAR is the
+   document up to here; NEXT is what the sections after this one cover. Go on from where SO FAR stops: say what led
+   to this section's question, how it was looked at, what it showed and how sure that is, and end where NEXT can
+   take over. Do not say again what SO FAR has said, and leave to NEXT what is NEXT's. Two to four short paragraphs
+   as a rule; a short list only where items are listed.
 2. Every number you write is one of NUMBERS, as written there. Compute none: no difference, ratio or percentage of
    your own. Where a point needs a number that is not there, make it in words.
-3. Cite the chain a statement comes from after the statement, as [chain 4]; two chains as [chain 4] [chain 6].
+3. Cite once for a passage: sentences that rest on the same chain carry one citation, as [chain 4], after the last
+   of them. Cite again where the source changes; a passage that rests on two chains ends [chain 4] [chain 6]. A
+   sentence that only leads from one passage to the next, and states no finding, carries none.
 4. The figures under FIGURES stand after the section: refer to one as (Figure 2) where the text speaks of what it
    shows.
 5. Plain words; a term a reader may not know gets a few words of explanation. No heading - the section has its own
-   -, no greeting, nothing of the other sections.
+   -, and no greeting.
 6. INSTRUCTIONS, where given, are the person's wishes for the whole document. Follow those that bear on this
    section: what to stress, what to keep short, what to give in detail, how to put it. In length and style they
    come before rules 1 and 5. They change no number and add no fact: rules 2 to 4 stand.
@@ -79,8 +95,11 @@ the chains that explored it. You write from what the chains found. You do not an
 ## What you receive
 
 - TITLE and SECTIONS: the document's title and its sections in order, this one marked.
+- SO FAR: the sections before this one, as they are written; none, where this is the first.
+- NEXT: the sections after this one, each with its purpose; none, where this is the last.
 - THIS SECTION: its heading and its purpose.
-- CHAINS: the section's chains, each key or supporting: its question, what it found and its report's first part.
+- CHAINS: the section's chains, each key or supporting: the chain it followed, where it followed one; its question,
+  what it found, its report's first part and, under METHOD, how its result was established, where its report says.
 - NUMBERS: the numbers chosen for the document, those of this section's chains first.
 - FIGURES: the figures that stand after this section.
 - INSTRUCTIONS: what the person asked of the document, where they asked anything.
@@ -93,12 +112,15 @@ The section's text and nothing else.
 You write the opening and the limitations of a synthesis: one document of what a data exploration found. Its
 sections are written. You do not analyse or compute.
 
+{ACCOUNT}
+
 ## Rules
 
-1. OPENING: the answer first - what the exploration found, in three to five sentences, from the sections. Cite the
-   chain a statement comes from, as [chain 4].
-2. LIMITATIONS: three to six short points - what the data cannot support, what stays uncertain, and the questions
-   left open - from LIMITS, the chains' own, and from the sections.
+1. OPENING: how the account begins - what the exploration set out to find and, at once, what it found: three to
+   five sentences a reader could stop after, from the sections. Cite once for a passage, as [chain 4]: after the
+   last of the sentences that rest on the same chain.
+2. LIMITATIONS: how the account ends - one or two short paragraphs, not a list: what the data cannot support, what
+   stays uncertain, and the questions left open - from LIMITS, the chains' own, and from the sections.
 3. Every number you write is one of NUMBERS, as written there. Compute none.
 4. Plain words.
 5. INSTRUCTIONS, where given, are the person's wishes for the document. Follow those that bear on the opening and
@@ -118,8 +140,7 @@ OPENING:
 the opening
 
 LIMITATIONS:
-- a point
-- a point
+the paragraphs
 
 === ask ===
 You answer a question about a synthesis: one document of what a data exploration found, written from the reports
@@ -151,8 +172,8 @@ give no result the chains do not hold.
 
 - DOCUMENT: the synthesis as the person reads it: its title, its opening, its sections and its limitations.
 - NUMBERS: the numbers the document keeps, each with its chain.
-- CHAINS: the chains it is written from, each key or supporting: its question, what it found, its report's first
-  part and, where it gave any, its limits.
+- CHAINS: the chains it is written from, each key or supporting: the chain it followed, where it followed one; its
+  question, what it found, its report's first part and, where it gave any, its limits.
 - CONVERSATION: the questions before this one, oldest first, each under a number: where its passage stands, the
   words selected, the question and your answer.
 - WHERE: where the passage stands - in the synthesis, or at the passage of an earlier number: the person selected

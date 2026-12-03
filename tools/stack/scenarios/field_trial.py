@@ -483,9 +483,9 @@ class Scenario:
         chain's key plots the first alone: the others are left for the engine to place there; the supporting
         plots in none, so they go to the appendix. A section says what each of its chains asked - its digits left out, a chain
         named only in its citation - and the first of its numbers as NUMBERS gives it, and refers to its figures. The opening is the first section's first
-        sentence; the limitations, a line for each chain that gave some, and one more. Where a call carries the person's INSTRUCTIONS
-        (0386) it takes up their first line, as asked: a section's purpose in the outline ends on it, a section's text ends on it, and
-        the limitations hold it as a point."""
+        sentence; the limitations, a passage (0400): a paragraph with a sentence for each chain that gave some, and one more. Where a call
+        carries the person's INSTRUCTIONS (0386) it takes up their first line, as asked: a section's purpose in the outline ends on it, a
+        section's text ends on it, and the limitations hold it as a paragraph of its own."""
         wish = (re.search(r"\n\nINSTRUCTIONS:\n(.+)", user) or [None, ""])[1]
         follows = f" As asked: {wish}" if wish else ""
         chains = []
@@ -519,7 +519,7 @@ class Scenario:
             limited = re.findall(r"^=== chain (\d+) ===$", user.split("\n\nLIMITS:\n", 1)[1], re.M)
             points = [f"A chain names limits of its own; they stand as it wrote them [chain {n}]." for n in limited]
             return ("OPENING:\n" + opening + "\n\nLIMITATIONS:\n"
-                    + "\n".join(f"- {p}" for p in points + ([f"Written as asked: {wish}"] if wish else []) + ["The synthesis computes nothing: every number in it is a chain's own."]))
+                    + "\n\n".join([" ".join(points)] * bool(points) + ([f"Written as asked: {wish}"] if wish else []) + ["The synthesis computes nothing: every number in it is a chain's own."]))
         return "OK"
 
     # ------------------------------------------------------------ the question's check (docs/ARCHITECT_DESIGN.md §2.22)

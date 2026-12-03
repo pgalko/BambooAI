@@ -29,7 +29,7 @@ def synthesis_on_screen(page):
                  plots: all('.sy-outline .sy-pt').map(r => [(d => (d ? d.dataset.drop : 'left'))(r.closest('[data-drop]')), r.dataset.id, t(r.querySelector('.t b'))]),      // 'left': in the tray of the plots left out (0399)
                  doc: m.querySelector('.sy-doc') ? { h1: t(m.querySelector('.sy-doc h1')), by: t(m.querySelector('.sy-doc .sy-by')), h2: all('.sy-doc h2').map(t), cites: all('.sy-doc .sy-cite').map(c => c.dataset.n),
                                                      toc: all('.sy-toc a').map(t), above: (n => (n ? n.getBoundingClientRect().top : null))(m.querySelector('.sy-doc .sy-numbers')),
-                                                     under: (n => (n ? n.getBoundingClientRect().bottom : null))(m.querySelector('.sy-doc #sy-limits + ul')),
+                                                     under: (ns => (ns.length ? ns[ns.length - 1].getBoundingClientRect().bottom : null))(m.querySelectorAll('.sy-doc [data-part="limitations"]')),
                                                      figures: all('.sy-doc figure').map(f => [t(f.querySelector('figcaption')), (i => !!(i && i.complete && i.naturalWidth > 0))(f.querySelector('.pl img'))]),
                                                      numbers: all('.sy-doc .sy-numbers tr').length - 1, ways: all('.sy-docbar .ui-btn').map(t) } : null,
                  working: t(m.querySelector('.sy-working')), error: t(m.querySelector('.sy-error')), steps: !!m.querySelector('.sy-steps') }; }""")
@@ -182,7 +182,7 @@ def walk_synthesis(page, mod, wa, edition, user):
           and not stored and unsaved["marks"] == [None] * 4 and unsaved["box"] is False and unsaved["pill"] == ["Save", False, "Save this chain"]
           and len(unsaved["tall"]) == 3 and len(set(unsaved["tall"])) == 1, (doc, sorted(shown), stored, unsaved))
     first = wish.splitlines()[0]
-    check("... written under the person's instructions (0386): each call of the writing read them - the section ends on their first line, as asked, and the limitations hold it as a point - "
+    check("... written under the person's instructions (0386): each call of the writing read them - the section ends on their first line, as asked, and the limitations hold it as a paragraph of theirs (0400: they are a passage, and no list) - "
           "and the record keeps them with the document, as typed",
           kept.get("instructions") == wish and kept["document"]["sections"][0]["text"].endswith(" As asked: " + first) and ("Written as asked: " + first) in kept["document"]["limitations"],
           (kept.get("instructions"), kept["document"]["sections"][0]["text"][-140:], kept["document"]["limitations"]))

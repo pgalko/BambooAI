@@ -428,7 +428,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && found393.every((at, k) => at > (k ? found393[k - 1] : -1))
     && !/sy-cite|sy-fig|data-act|data-part/.test(printed393) && printed393.includes('<figure class="pdf-chart">') && printed393.includes('<td><span class="cite fig">chain 1</span></td>')
     && same(led, [['sy-top', 'div'], ['sy-s0', 'h2'], ['sy-s1', 'h2'], ['sy-limits', 'h2'], ['sy-numbers', 'h2'], ['sy-appendix', 'h2']])
-    && art.querySelector('#sy-numbers').previousElementSibling.tag === 'ul' && art.querySelector('.sy-numbers').nextElementSibling.id === 'sy-appendix'
+    && art.querySelector('#sy-numbers').previousElementSibling.getAttribute('data-part') === 'limitations' && !art.querySelector('ul') && art.querySelector('.sy-numbers').nextElementSibling.id === 'sy-appendix'
     && art.querySelector('.sy-block[data-part="opening"]').nextElementSibling.id === 'sy-s0'
     && odd.includes('<a data-act="toc" data-to="sy-s0">1. A &lt;b&gt;bold&lt;/b&gt; &amp; &quot;B&quot;</a>') && !odd.includes('<b>bold</b>') && S.state.record.document === written393,
     [named(written393), found393, led]);
@@ -547,7 +547,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     + 'selection below it, and the bar went as it came',
     across && across.quote === 'sentence.1. B is' && across.passage === 'sentence.1. B is' && same(acrossRead, [[[false, 'hidden']]]) && same(shownAgain, [[false, '']])
     && below && below.quote === 'B leads by' && same(belowRead, [[[false, '']]]) && same(withinRead, [[[false, '']]]), [across, acrossRead, shownAgain, below, belowRead, withinRead]);
-  // a second passage, in a list: the line and the note stand at the end of its item; a question being typed stays when the dialog is drawn again
+  // a second passage, in the limitations - a passage of paragraphs (0400), no list: the line and the note stand under its paragraph, as under one of any text; a question being typed stays when the dialog is drawn again
   const P3 = 'Six seasons only';
   S.asks.start(S.asks.place(sel.pick(article(), P3)));
   const inItem = [askLine().parent.tag, passageMarks()];
@@ -557,10 +557,10 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   answers['/synthesis/ask'] = () => ({ lines: [{ synthesis: { asked: [X1, X2, X3] } }] });
   modalEl.dispatch('submit', askLine()); await tick();
   const second = { note: notesIn().map(foldsOf), within: notesIn()[0].parent.tag, marks: passageMarks() };
-  check('... a passage in a list is asked about at the end of its item - the line, then the note. A question being typed stays, and the cursor with it, when the dialog is drawn again - '
-    + 'here by another note shut. One note is open at a time: the newest asked',
-    same(inItem, ['li', ['0:' + P1, '1:' + P3]]) && same(redrawn, ['Only six?', true, 0])
-    && same(second, { note: [[['Only six?', true, false, 'Yes: the trial ran six seasons.']]], within: 'li', marks: ['0:' + P1, '1:' + P3] }), [inItem, redrawn, second]);
+  check('... a passage of the limitations is asked about as one of any text is (0400: they are paragraphs, each in its box) - the line, then the note, under the paragraph. A '
+    + 'question being typed stays, and the cursor with it, when the dialog is drawn again - here by another note shut. One note is open at a time: the newest asked',
+    same(inItem, ['article', ['0:' + P1, '1:' + P3]]) && same(redrawn, ['Only six?', true, 0])
+    && same(second, { note: [[['Only six?', true, false, 'Yes: the trial ran six seasons.']]], within: 'article', marks: ['0:' + P1, '1:' + P3] }), [inItem, redrawn, second]);
   // no answer: the reason is said, and the question goes
   const tryAsk = async (answer, words) => { answers['/synthesis/ask'] = answer; toasts.length = 0; S.asks.start(S.asks.place(sel.pick(article(), 'A third sentence'))); type(words); modalEl.dispatch('submit', askLine()); await tick();
     return [toasts.slice(), passageMarks().length, !!askLine(), S.state.record.asked.length, S.holds(), S.state.busy]; };
@@ -700,19 +700,19 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const fromHeading = [partOf(article(), raw(h0).slice(-1) + raw(b0)), partOf(article(), raw(h0) + raw(b0)), partOf(article(), raw(h0) + 'B leads')];
   const tableToo = partOf(article(), 'One site.' + raw(article().querySelector('.sy-numbers').previousElementSibling) + raw(article().querySelector('.sy-numbers')).slice(0, 30));
   sel.clear(); click($('#synthesisModal .sy-doc .xp-mark[data-k="1"]')); await wait();
-  const inNote = [notesIn()[0].parent.getAttribute('data-part'), partOf(notesIn()[0], 'ran six')];
+  const inNote = [notesIn()[0].parent.tag, notesIn()[0].previousElementSibling.getAttribute('data-part'), partOf(notesIn()[0], 'ran six')];
   check('the document\'s texts as Edit finds them (0389): the title, each section\'s heading, each block of the opening and of a section\'s text - what stands between blank lines, in a box of '
-    + 'its own -, each point of the limitations. A selection in one has a place: which text, of which section, which block, and the words selected. One that runs through several texts '
+    + 'its own -, each paragraph of the limitations, a block as those (0400). A selection in one has a place: which text, of which section, which block, and the words selected. One that runs through several texts '
     + 'is the text\'s that holds most of it (0391), with the words it holds of that text: a paragraph selected from its end to the line above - which begins at the heading\'s last '
     + 'letter, or takes the heading whole - is the paragraph\'s, where until then it was the heading\'s; what it holds of the numbers\' table counts for no text. None in the numbers\' table, under a '
-    + 'figure, in the line under the title, in a heading every synthesis has, in the line of a passage the document lost - nor in what was asked, though its note stands in the item of '
-    + 'its passage',
+    + 'figure, in the line under the title, in a heading every synthesis has, in the line of a passage the document lost - nor in what was asked: its note stands under the paragraph of '
+    + 'its passage, in the article and in no text\'s box (0400)',
     same(drawn388, [['h1', 'title', null, null], ['div.sy-block', 'opening', null, '0'], ['h2', 'heading', '0', null], ['div.sy-block', 'section', '0', '0'], ['div.sy-block', 'section', '0', '1'],
-                    ['h2', 'heading', '1', null], ['div.sy-block', 'section', '1', '0'], ['li', 'limitations', null, '0'], ['li', 'limitations', null, '1']])
+                    ['h2', 'heading', '1', null], ['div.sy-block', 'section', '1', '0'], ['div.sy-block', 'limitations', null, '0'], ['div.sy-block', 'limitations', null, '1']])
     && !article().querySelector('[hidden]') && !article().querySelector('.xp-edit')
     && same(places, [{ part: 'title', sec: null, block: null, quote: 'ahead of A' }, { part: 'opening', sec: null, block: 0, quote: 'gives more' }, { part: 'heading', sec: 1, block: null, quote: 'is level' },
                      { part: 'section', sec: 0, block: 0, quote: 'B leads by' }, { part: 'section', sec: 0, block: 1, quote: 'every soil' }, { part: 'limitations', sec: null, block: 1, quote: 'One site' }])
-    && same(twoBlocks, { part: 'section', sec: 0, block: 1, quote: 'It holds' }) && same(noPlace, [null, null, null, null, null]) && same(inNote, ['limitations', null])
+    && same(twoBlocks, { part: 'section', sec: 0, block: 1, quote: 'It holds' }) && same(noPlace, [null, null, null, null, null]) && same(inNote, ['article', 'limitations', null])
     && same(fromHeading, [{ part: 'section', sec: 0, block: 0, quote: shownAs }, { part: 'section', sec: 0, block: 0, quote: shownAs }, { part: 'heading', sec: 0, block: null, quote: raw(h0) }])
     && shownAs === 'B leads by +0.57 t/ha chain 1 (Figure 1), not 0.61.'
     && raw(article().querySelector('.sy-numbers').previousElementSibling) === 'Appendix: key numbers' && same(tableToo, { part: 'limitations', sec: null, block: 1, quote: 'One site.' }),
@@ -804,13 +804,13 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   const split = await sendsOf(blockAt('section', '0', '0'), 'B leads by', 'One.\nStill one.\n\n\nTwo.');
   const gone = await sendsOf(blockAt('section', '0', '2'), 'every soil', '');
   S.edits.start(partOf(article(), 'One site'));
-  const inItem388 = [editBox().parent.tag, editBox().parent.className, editBox().parent.previousElementSibling.getAttribute('data-part'), editBox().parent.previousElementSibling.hasAttribute('hidden')];
+  const inItem388 = (held => [held.tag, held.className, held.getAttribute('data-part'), held.hasAttribute('hidden'), editBox().parent === held.parent])(editBox().previousElementSibling);
   click(editBox().querySelector('[data-act="unedit"]'));
   const points = await sendsOf(article(), 'One site', 'One site only.\n\n- A second farm would tell more.');
   const pointGone = await sendsOf(article(), 'Six seasons', ' ');
   const titleSent = await sendsOf(article().querySelector('h1'), 'ahead of A', 'B leads; C does not', 'Enter');
   const headingSent = await sendsOf(article().querySelector('#sy-s1'), 'is level', 'C matches A', 'Enter');
-  const after388 = { toc: $$('#synthesisModal .sy-toc a').map(text), h1: text(article().querySelector('h1')), sec: article().querySelectorAll('[data-part="section"]').map(text), points: article().querySelectorAll('li').map(text),
+  const after388 = { toc: $$('#synthesisModal .sy-toc a').map(text), h1: text(article().querySelector('h1')), sec: article().querySelectorAll('[data-part="section"]').map(text), points: article().querySelectorAll('[data-part="limitations"]').map(text),
                      marks: passageMarks(), entered, box: !!editBox() };
   S.edits.start(partOf(article().querySelector('h1'), 'B leads')); retype(' ');
   modalEl.dispatch('keydown', editText(), { key: 'Enter', preventDefault() { entered += 1; } }); await tick();
@@ -820,8 +820,8 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
   modalEl.dispatch('keydown', editText(), { key: 'Enter', preventDefault() { entered += 1; } }); await tick();
   const newLine = [calls.length, entered, !!editBox()];
   click(editBox().querySelector('[data-act="unedit"]'));
-  check('... a blank line typed in a block makes two of it - a line end alone does not -; a block emptied goes, where its text has another; each line of a point\'s box is a point, in a box that stands in the list where the point stood, and a point emptied goes; a title and a '
-    + 'heading are one line: Enter saves them - not an empty one -, and in a block or a point Enter is a new line. Each edit says when the document was last edited, as the server said it. '
+  check('... a blank line typed in a block makes two of it - a line end alone does not -; a block emptied goes, where its text has another; each line of a box of the limitations is a paragraph of theirs (0400) - a list\'s mark before it dropped -, the box right after the paragraph it hides, and a paragraph emptied goes; a title and a '
+    + 'heading are one line: Enter saves them - not an empty one -, and in a block or a paragraph of the limitations Enter is a new line. Each edit says when the document was last edited, as the server said it. '
     + 'The contents on the left follow a heading; a passage asked about that the document has no more keeps its line at the foot',
     same(split, [['section', 0, 'One.\nStill one.\n\nTwo.\n\n' + B2, 1796040000]]) && same(gone, [['section', 0, 'One.\nStill one.\n\nTwo.', 1796040001]])
     && same(points, [['limitations', null, 'Six seasons only [chain 1].\nOne site only.\n- A second farm would tell more.', 1796040002]])
@@ -830,7 +830,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && same(after388, { toc: ['Opening', '1. B is ahead of A', '2. C matches A', 'Limitations and open questions', 'Appendix: key numbers', 'Appendix: supporting plots'], h1: 'B leads; C does not',
                         sec: ['One. Still one.', 'Two.', 'C is level chain 2 chain 4 .'], points: ['One site only.', 'A second farm would tell more.'],
                         marks: ['0:' + P1, '1:' + P3 + ' (lost)', '2:A third sentence (lost)'], entered: 2, box: false })
-    && same(noTitle, [true, 6, 'xp-edit title', 3]) && same(newLine, [6, 3, true]) && same(inItem388, ['li', 'sy-editing', 'limitations', true]),
+    && same(noTitle, [true, 6, 'xp-edit title', 3]) && same(newLine, [6, 3, true]) && same(inItem388, ['div', 'sy-block', 'limitations', true, true]),
     [split, gone, points, pointGone, titleSent, headingSent, after388, noTitle, newLine, inItem388]);
   // nothing kept: the reason said, the box as typed
   const tryEdit = async answer => { answers['/synthesis/edit'] = answer; toasts.length = 0; const n = calls.length; S.edits.start(partOf(article(), 'C is level')); retype('C is level with A [chains 2, 4].'); await saveEdit();
@@ -870,7 +870,7 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && R('3 Dec 2026', true, false) === 'This replaces the synthesis written on 3 Dec 2026, and your edits to it.'
     && R('3 Dec 2026', true, true) === 'This replaces the synthesis written on 3 Dec 2026, your edits to it and what was asked about it.'
     && R('3 Dec 2026', false, true) === 'This replaces the synthesis written on 3 Dec 2026, and what was asked about it.'
-    && offPrint && !/data-part|sy-block|xp-edit| hidden/.test(printed388) && printed388.includes('<p>One.\nStill one.</p>\n<p>Two.</p>') && printed388.includes('<li>One site only.</li>')
+    && offPrint && !/data-part|sy-block|xp-edit| hidden/.test(printed388) && printed388.includes('<p>One.\nStill one.</p>\n<p>Two.</p>') && printed388.includes('<p>One site only.</p>') && !printed388.includes('<li>')
     && / · written .+ · edited .+$/.test(S.build.by(edited388)) && !/edited/.test(S.build.by(whole)), [left388, confirm388, printed388.slice(0, 300)]);
   S.records.t1.record.document = whole; S.records.t1.record.asked = [X1, X2, X3];
   await reopen();
@@ -1117,12 +1117,12 @@ const DOC = { title: 'B ahead of A; C level', opening: 'B gives more grain than 
     && engine.includes('\nLIMITS_HEAD = "Limitations and open questions" ') && S.WORDS.limitsHead === 'Limitations and open questions', null);
   check('a text changed by hand, from the sources (0389): a text is as long as the engine keeps one - a title, a heading, a text -; the form\'s own sending is a question\'s or a text\'s; '
     + 'Escape takes a text being changed away before it shuts the dialog; the document is offered to the page as a place whose texts can be changed; what a passage is found in holds '
-    + 'nothing of a text\'s box; the box is plain text in the text\'s own letters, as wide as the text, and a point\'s box stands where the point stood',
+    + 'nothing of a text\'s box; the box is plain text in the text\'s own letters, as wide as the text; no rule is left of a point\'s box in a list (0400)',
     src.includes('const TEXT = { title: 200, heading: 140, opening: 12000, section: 12000, limitations: 12000 };') && engine.includes('\nTITLE_CHARS, HEADING_CHARS, PURPOSE_CHARS = 200, 140, 400\n')
     && engine.includes('\nTEXT_CHARS = 12_000 ') && src.includes('edits: { part: partAt, start: edit } };')
     && js('explain.js').includes("const OURS = '.xp-note, .xp-lost, .xp-edit';")
     && /:is\(#contentOutput, #synthesisModal\) \.xp-edit textarea \{ display: block; width: 100%; box-sizing: border-box;[^}]*font: inherit; resize: none; overflow: hidden; \}/.test(fs.readFileSync(path.join(web, 'static', 'css', 'tabs.css'), 'utf8'))
-    && dlgCss.includes('#synthesisModal .xp-edit.title textarea { font-size: 20px; font-weight: 600; line-height: 1.3; }') && dlgCss.includes('#synthesisModal .sy-doc li.sy-editing { margin-left: -20px; list-style: none; }'), null);
+    && dlgCss.includes('#synthesisModal .xp-edit.title textarea { font-size: 20px; font-weight: 600; line-height: 1.3; }') && !dlgCss.includes('li.sy-editing'), null);
   const kitCss = fs.readFileSync(path.join(web, 'static', 'css', 'components.css'), 'utf8');
   check('the instructions\' box, from the sources (0386): what is typed is taken as it is typed; the box is a field of the kit, whose rule puts the note beside a field\'s name in plain case - '
     + 'the routine dialog has such a note too, and its own copy of the rule is gone -; the box\'s height, and its look while it is held, are the dialog\'s',

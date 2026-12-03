@@ -12,7 +12,9 @@ The synthesis is made in three steps, and nothing in it is computed or drawn aga
            (plan()); a key plot it has in no section stands in the first that holds its chain. The person
            renames, reorders, moves and removes before anything is written - a single plot is placed otherwise
            here, or left out. An outline holds no numbers (0394): a section's are those kept of its chains.
-  Write    each section is written from its own material, then the opening and the limitations from the sections
+  Write    the document is one account of the exploration, from its first question to where it ended (0400). Each
+           section is written as its next part - from its own material, the sections written so far and what the
+           later ones will cover -, then the opening and the limitations, a closing passage, from the sections
            (write()). Every number in the text is one of the numbers kept: a text with another is written once more,
            told which; a number that stays is marked on the page (the document's `flags`).
 
@@ -31,8 +33,9 @@ to give in detail (instructed(), 0386). Their instructions are the last part of 
 writing, and of the outline's when it is made under them. They shape the text and add nothing to it: a number
 written is held to the numbers kept all the same.
 
-A chain is read from its record (material()): its question, what it found - the report's title -, the report's first
-part, its limitations and next steps, how it ended, its numbers and the captions of its plots. The plots themselves
+A chain is read from its record (material()): the chain it followed, its question, what it found - the report's
+title -, the report's first part, how its result was established, its limitations and next steps, how it ended, its
+numbers and the captions of its plots. The plots themselves
 are the page's - a chain's figures are what its replay drew - and the page sends those the document shows when it is
 written; they are kept with it (SynthesisStore). A thread has one synthesis, kept until another is written in its
 place.
@@ -58,9 +61,13 @@ from analyst.routines import corrected_by, parse_result_line
 
 
 def _prompts() -> Dict[str, str]:
+    """The instructions of the calls, by name. The part `account` is no call's: it says what the document is, once,
+    and stands in every call that names it - {ACCOUNT} -: the outline's, the section's, the closing's (0400)."""
     with open(os.path.join(os.path.dirname(__file__), "synthesis.md"), encoding="utf-8") as fh:
         parts = re.split(r"^=== (\w+) ===\n", fh.read(), flags=re.M)
-    return {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
+    texts = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts), 2)}
+    account = texts.pop("account")
+    return {name: text.replace("{ACCOUNT}", account) for name, text in texts.items()}
 
 
 PROMPTS = _prompts()             # the instructions of the five calls: suggest, outline, section, closing, ask
@@ -69,12 +76,13 @@ ENDED = ("answered", "stopped", "failed", "asked")      # a chain that ended; a 
 EFFORT = ("low", "medium")       # judgement and prose over a given record, not long thought: the seat's effort is lowered to this
 SHORT_CHARS = 900                # of a report's first part, as the prompts carry it
 LIMITS_CHARS = 1500              # of a report's limitations and next steps
+METHOD_CHARS = 900               # of a report's part on how its result was established
 WHY_CHARS = 160                  # a reason a suggestion gives, at most
 SECTIONS = 8                     # sections of an outline, at most
 TITLE_CHARS, HEADING_CHARS, PURPOSE_CHARS = 200, 140, 400
 TEXT_CHARS = 12_000              # a section's text, or the opening, as it is kept
 INSTRUCTIONS_CHARS = 1_000       # the person's instructions for the document, at most (0386)
-POINTS, POINT_CHARS = 8, 500     # the limitations, at most
+POINTS, POINT_CHARS = 8, 1_500   # the limitations, at most: their paragraphs - points, in a document written before 0400
 FIGURES_CHARS = 40_000_000       # the plots the page sends with the writing, all of them, at most
 AGAIN = "Your last reply could not be read: {problem}. Reply with the JSON object and nothing else."
 AGAIN_TEXT = "Your last reply could not be read: {problem}. Reply as asked, and with nothing else."
@@ -95,6 +103,7 @@ _BULLET_RE = re.compile(r"^\s*[-*•]\s+")           # the mark before a point, 
 _TAGS_RE = re.compile(r"^(?:\((?:test|corrects)[^)]*\)\s*)+")      # a RESULT line's own tags: whose test it is, what it corrects
 _CITE_RE = re.compile(r"\[chains?\s+[^\]]*\]|\(?\b(?:Figures?|Fig\.)\s+A?\d+(?:\s*(?:,|and|&)\s*A?\d+)*\)?", re.I)
 _ID_RE = re.compile(r"[A-Za-z0-9_-]{1,40}")
+_CELLS_RE = re.compile(r"\s*[\[(]cells?\s+[^\])]*[\])]", re.I)      # a report's citation of its own cells: none of a synthesis' matter
 
 
 # ------------------------------------------------------------------ a chain, as the synthesis reads it
@@ -153,6 +162,12 @@ def limits(run: Run) -> str:
     return "\n\n".join(b for h, b in _parts(_body(run)) if b and re.search(r"limit|next step|open question|caveat|uncertain", h, re.I))
 
 
+def method(run: Run) -> str:
+    """How a report says its result was established: its parts of that name, as one text, without the report's
+    citations of its own cells - [cell 3], (cells 1, 2)."""
+    return _CELLS_RE.sub("", "\n\n".join(b for h, b in _parts(_body(run)) if b and re.search(r"establish|method|approach|procedure|what was done|how (?:it|this|that) was", h, re.I)))
+
+
 def captions(run: Run) -> List[str]:
     """The captions of a chain's plots, in the order its figures step drew them: its report's Figures part."""
     for h, b in _parts(_body(run)):
@@ -196,15 +211,16 @@ def listed(value) -> List[dict]:
 def material(nb: Notebook, chains: List[dict]) -> List[dict]:
     """The thread's chains as the synthesis reads them, in the page's order (`chains`: listed()). A run not on record,
     or one that has not ended, is left out. A chain's plots are as many as its report names or the page holds, the
-    larger; one its report names none for has no caption."""
-    out = []
+    larger; one its report names none for has no caption. `after`: the number of the chain it followed, where that is
+    one of the chains listed (0400)."""
+    out, n_of = [], {item["id"]: item["n"] for item in chains}
     for item in chains:
         run = nb.runs.get(item["id"])
         if run is None or run.status not in ENDED:
             continue
         n, caps = item["n"], captions(run)
-        out.append({"n": n, "id": run.id, "question": " ".join(run.question.split()), "found": run.title or "", "status": run.status,
-                    "replay": run.replay_status, "short": _cut(short(run), SHORT_CHARS), "limits": _cut(limits(run), LIMITS_CHARS),
+        out.append({"n": n, "id": run.id, "after": n_of.get(run.parent), "question": " ".join(run.question.split()), "found": run.title or "", "status": run.status,
+                    "replay": run.replay_status, "short": _cut(short(run), SHORT_CHARS), "method": _cut(method(run), METHOD_CHARS), "limits": _cut(limits(run), LIMITS_CHARS),
                     "numbers": numbers(run, n),
                     "plots": [{"id": f"{run.id}:{k}", "at": f"{n}.{k}", "caption": caps[k - 1] if k <= len(caps) else ""}
                               for k in range(1, max(len(caps), item["plots"]) + 1)]})
@@ -258,9 +274,10 @@ def _ended(c: dict) -> str:
 
 
 def _head(c: dict, role: str = "") -> List[str]:
-    """A chain as every call reads it: its number, its question, what it found and its report's first part."""
-    return [f"=== chain {c['n']}{f' ({role})' if role else ''} ===", f"QUESTION: {c['question']}", f"FOUND: {c['found'] or '(no title)'}",
-            f"IN SHORT: {c['short'] or '(no report)'}"]
+    """A chain as every call reads it: its number, the chain it followed - where it followed one (0400) -, its
+    question, what it found and its report's first part."""
+    return [f"=== chain {c['n']}{f' ({role})' if role else ''} ===", *([f"FOLLOWS: chain {c['after']}"] if c["after"] else []), f"QUESTION: {c['question']}",
+            f"FOUND: {c['found'] or '(no title)'}", f"IN SHORT: {c['short'] or '(no report)'}"]
 
 
 def _block(c: dict, ids: str, role: str = "", nums: Optional[list] = None, plots: Optional[list] = None, ended: bool = True) -> str:
@@ -409,15 +426,20 @@ def _section_text(reply: str) -> str:
 
 
 def _closing(reply: str) -> dict:
-    """The opening and the limitations as the model wrote them. Raises Unreadable where either part is missing."""
+    """The opening and the limitations as the model wrote them - the limitations a passage (0400), kept a paragraph
+    to an item, each on one line; where a reply lists points all the same, a point to an item. Raises Unreadable
+    where either part is missing."""
     m = re.search(r"OPENING:\s*(.*?)\s*LIMITATIONS:\s*(.*)$", (reply or "").strip(), re.S | re.I)
     if not m:
         raise architect.Unreadable("it has no OPENING: and LIMITATIONS: parts")
-    opening = m.group(1).strip()
-    points = [p for p in (_BULLET_RE.sub("", ln).strip() for ln in m.group(2).splitlines() if _BULLET_RE.match(ln)) if p]
-    if not opening or not points:
+    opening, items = m.group(1).strip(), []
+    for block in re.split(r"\n\s*\n", m.group(2)):
+        lines = [ln for ln in block.splitlines() if ln.strip()]
+        items += [_BULLET_RE.sub("", ln) for ln in lines] if all(_BULLET_RE.match(ln) for ln in lines) else [" ".join(lines)]
+    items = [p for p in (" ".join(x.split()) for x in items) if p]
+    if not opening or not items:
         raise architect.Unreadable("its opening or its limitations are empty")
-    return {"opening": opening[:TEXT_CHARS], "limitations": [p[:POINT_CHARS] for p in points[:POINTS]]}
+    return {"opening": opening[:TEXT_CHARS], "limitations": [p[:POINT_CHARS] for p in items[:POINTS]]}
 
 
 def _written(llm: Callable, name: str, user: str, read: Callable, said: Callable, allowed: List[str], what: str) -> tuple:
@@ -463,7 +485,9 @@ def flagged(doc: dict) -> dict:
 
 def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progress: Optional[Callable] = None, instructions: str = "") -> dict:
     """The document, written from the marks and the outline as the person left them: a section at a time, then the
-    opening and the limitations (section and closing in synthesis.md). A key plot stands after the section that names
+    opening and the limitations (section and closing in synthesis.md). A section is written as the next part of one
+    account (0400): its call reads the sections written so far, whole, and the headings and purposes of those to
+    come, and of each of its chains the chain it followed and how its result was established. A key plot stands after the section that names
     it, numbered in order; the other plots kept are the appendix - in the order the person gave them in the outline,
     then the rest by their chains. A section's numbers are those kept of its chains (0394: until then the outline
     handed each number to a section); the numbers kept make the document's table, in the order the sections take
@@ -499,8 +523,10 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
     for k, s in enumerate(outline["sections"]):
         mine = its(s)
         heads = "\n".join(f"{j}. {x['heading']}" + ("   <- this one" if j == k + 1 else "") for j, x in enumerate(outline["sections"], 1))
-        user = (f"TITLE: {outline['title']}\n\nSECTIONS:\n{heads}\n\nTHIS SECTION:\n{s['heading']}\n{s['purpose']}\n\nCHAINS:\n\n"
-                + "\n\n".join("\n".join(_head(by_id[r], use[r])) for r in s["chains"])
+        so_far = "\n\n".join(f"## {x['heading']}\n{x['text']}" for x in sections) or "(nothing yet: this section begins the account)"
+        to_come = "\n".join(f"- {x['heading']}" + (f": {x['purpose']}" if x["purpose"] else "") for x in outline["sections"][k + 1:]) or "(nothing: this section is the last)"
+        user = (f"TITLE: {outline['title']}\n\nSECTIONS:\n{heads}\n\nSO FAR:\n{so_far}\n\nNEXT:\n{to_come}\n\nTHIS SECTION:\n{s['heading']}\n{s['purpose']}\n\nCHAINS:\n\n"
+                + "\n\n".join("\n".join(_head(by_id[r], use[r]) + ([f"METHOD: {by_id[r]['method']}"] if by_id[r]["method"] else [])) for r in s["chains"])
                 + "\n\nNUMBERS:\n" + ("\n".join(number_line(i) for i in mine) or "(none for this section)")
                 + ("\nOther numbers chosen:\n" + "\n".join(number_line(i) for i in order if i not in mine) if len(mine) < len(order) else "")
                 + "\n\nFIGURES:\n" + ("\n".join(f"- Figure {label[p]}: {plots[p][1]['caption'] or '(no caption)'} (chain {plots[p][0]['n']})" for p in figures[k]) or "(none)")
@@ -527,7 +553,7 @@ def write(llm: Callable, chains: List[dict], picks: dict, outline: dict, progres
 # ------------------------------------------------------------------ a text changed by hand
 def edited(doc, part, section, text, as_of) -> dict:
     """The document with one of its texts as the person changed it by hand (0389). `part`, one of EDITED: the title;
-    the opening; a section's heading or its text - `section` says which -; the limitations, a point a line. `text`: the
+    the opening; a section's heading or its text - `section` says which -; the limitations, a paragraph a line. `text`: the
     text whole, as the page sends it. `as_of`: when the document the page shows was written, or last edited: a text
     is not laid over a document that has changed since. A text is kept as a written one is - a title and a heading on
     one line, each cut at its bound - and none is left empty. The numbers that are none of the numbers kept are marked
@@ -567,7 +593,7 @@ def questioned(data) -> dict:
 def _read(doc: dict) -> str:
     """The document as its reader has it: its title, its opening, its sections under their numbers, its limitations."""
     sections = "\n\n".join(f"## {k + 1}. {s['heading']}\n{s['text']}" for k, s in enumerate(doc["sections"]))
-    return f"# {doc['title']}\n\n{doc['opening']}\n\n{sections}\n\n## {LIMITS_HEAD}\n" + "\n".join(f"- {p}" for p in doc["limitations"])
+    return f"# {doc['title']}\n\n{doc['opening']}\n\n{sections}\n\n## {LIMITS_HEAD}\n" + "\n\n".join(doc["limitations"])
 
 
 def answer(llm: Callable, chains: List[dict], record: dict, asked: dict) -> dict:

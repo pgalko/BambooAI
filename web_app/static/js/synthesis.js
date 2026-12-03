@@ -20,7 +20,7 @@
 // with the synthesis, and goes when the document is written again.
 //
 // The document's texts can be changed by hand (0389): the bar's Edit opens the text the selection stands in - the
-// title, a heading, a paragraph, a point of the limitations - where it stands, as plain text; Save keeps it with the
+// title, a heading, a paragraph - of the limitations too: they are a passage (0400) - where it stands, as plain text; Save keeps it with the
 // synthesis, Cancel leaves it as it was. No call is made. The line under the title says the document was edited;
 // written again it is another, and the question before replacing says that the edits go. The box is the one the
 // Answer tab's report is changed in (edit.js, EditUI.box).
@@ -307,8 +307,7 @@
         own(open, rest, print, part, sec = null, block = null) {
             if (print) return open + rest;
             const e = st.edit, mine = !!e && e.part === part && e.sec === sec && e.block === block, box = mine ? build.editor(e) : '';
-            return open + ' data-part="' + part + '"' + (sec == null ? '' : ' data-sec="' + sec + '"') + (block == null ? '' : ' data-block="' + block + '"') + (mine ? ' hidden' : '') + rest +
-                (box && part === 'limitations' ? '<li class="sy-editing">' + box + '</li>' : box);
+            return open + ' data-part="' + part + '"' + (sec == null ? '' : ' data-sec="' + sec + '"') + (block == null ? '' : ' data-block="' + block + '"') + (mine ? ' hidden' : '') + rest + box;
         },
         // a text of the document block by block (blocks()): on the page each in a box of its own, which Edit opens; in print as it is
         part(md, flags, print, part, sec = null) {
@@ -336,8 +335,8 @@
             const flags = doc.flags || {};
             const section = (s, k) => build.own('<h2 id="sy-s' + k + '"', '>' + (k + 1) + '. ' + esc(s.heading) + '</h2>', print, 'heading', k) +
                 build.part(s.text, flags[String(k)], print, 'section', k) + s.figures.map(f => build.figure(f, doc, true, print)).join('');
-            const limits = '<h2 id="sy-limits">' + WORDS.limitsHead + '</h2><ul>' +
-                doc.limitations.map((p, k) => build.own('<li', '>' + build.text(p, flags.closing, print).replace(/^<p>|<\/p>\s*$/g, '') + '</li>', print, 'limitations', null, k)).join('') + '</ul>';
+            // the limitations: a passage (0400), a paragraph to an item - the points of a document written before stand as paragraphs too
+            const limits = '<h2 id="sy-limits">' + WORDS.limitsHead + '</h2>' + build.part(doc.limitations.join('\n\n'), flags.closing, print, 'limitations');
             const table = () => '<h2 id="sy-numbers">' + WORDS.keyNumbers + '</h2><table class="ui-table sy-numbers"><tr><th>' + WORDS.numberCol + '</th><th>' + WORDS.what + '</th><th>' + WORDS.chainCol + '</th></tr>' +
                 doc.numbers.map(i => { const x = doc.facts[i]; return '<tr><td>' + build.value(x) + '</td><td>' + esc(x.what) + '</td><td>' + build.cite(x.n, print) + '</td></tr>'; }).join('') + '</table>';
             const plots = () => '<h2 id="sy-appendix">' + WORDS.appendix + '</h2>' + doc.appendix.map(f => build.figure(f, doc, false, print)).join('');
@@ -722,7 +721,7 @@
 
     // ------------------------------------------------------------ a text of the document changed by hand (0389)
     // Edit on a selection (selection.js) opens the text the selection stands in, where it stands: the title, a section's
-    // heading, a block of the opening or of a section's text, a point of the limitations - not the numbers' table, a
+    // heading, a block of the opening or of a section's text, a paragraph of the limitations - not the numbers' table, a
     // figure, or what was asked. The box holds the text as it was written. Save sends the text whole - its other blocks
     // as they are - and the server keeps it (analyst/synthesis.py, edited()): what comes back is what the document is
     // drawn with. A block emptied goes; a blank line in one makes two; each line of a point's box is a point. One text
