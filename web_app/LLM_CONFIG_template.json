@@ -119,6 +119,8 @@
     "glm-5.3:cloud": {"capability": "reasoning", "multimodal": "false", "templ_formating": "text", "prompt_tokens": 0.0, "completion_tokens": 0.0},
     "qwen3.8:27b-mlx": {"capability": "reasoning", "multimodal": "false", "templ_formating": "text", "prompt_tokens": 0.0, "completion_tokens": 0.0, "context_window": 65536},
     "qwen3.8-27b": {"capability": "reasoning", "multimodal": "false", "templ_formating": "text", "prompt_tokens": 0.0, "completion_tokens": 0.0, "context_window": 65536, "reasoning_efforts": ["low", "medium", "xhigh"]},
+    "qwen4": {"capability": "reasoning", "multimodal": "false", "templ_formating": "text", "prompt_tokens": 0.0, "completion_tokens": 0.0, "context_window": 65536},
+    "qwen4-35b-a3b": {"capability": "reasoning", "multimodal": "false", "templ_formating": "text", "prompt_tokens": 0.0, "completion_tokens": 0.0, "context_window": 65536, "reasoning_efforts": ["low", "high", "xhigh"]},
     "inkling-2-mini": {"capability": "reasoning", "multimodal": "false", "templ_formating": "text", "prompt_tokens": 0.0, "completion_tokens": 0.0, "context_window": 65536, "reasoning_efforts": ["none", "minimal", "low", "medium", "xhigh", "max"]}
   }
 }

@@ -316,6 +316,9 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
+- **Status 2026-12-04: after 2.9.7, not yet released (patch 0403).** The template has Qwen4-35B-A3B,
+  served by vLLM (`qwen4-35b-a3b`, its levels low, high and xhigh) and by Ollama (`qwen4`). No code
+  is changed.
 - **Status 2026-12-03: 2.9.7 (patches 0398-0402).** A failed cell's row is red on its mark alone -
   its border, its cross, its label -, and what the error says stands in an output's colour (0401):
   the row no longer looks as if the app had failed. A synthesis reads as one account of its thread

@@ -180,6 +180,17 @@ check("inkling-2-mini, served by vLLM, as the template has it: a reasoning model
       (INK["capability"], INK["multimodal"], INK["context_window"], INK["prompt_tokens"], INK["completion_tokens"]) == ("reasoning", "false", 65536, 0.0, 0.0) and req.get("model") == "inkling-2-mini"
       and sent == {"none": "off", "minimal": "minimal", "low": "low", "medium": "medium", "high": "xhigh", "xhigh": "xhigh", "max": "max"}
       and all(len(v.get("reasoning_efforts", [])) == len(set(v.get("reasoning_efforts", []))) for v in TPL.values()), (INK, sent))
+# Qwen4-35B-A3B (0403, the product owner's): its levels are low, high - its default - and xhigh; it has no medium
+Q4, sent4 = TPL["qwen4-35b-a3b"], {}
+for e in ("none", "minimal", "low", "medium", "high", "xhigh", "max"):
+    out, pane, req = stream(MSGS, e, Q4, SCRIPT, reasoning_models=("qwen4-35b-a3b",), model="qwen4-35b-a3b")
+    sent4[e] = "off" if req.get("extra_body") == {"chat_template_kwargs": {"enable_thinking": False}} and "reasoning_effort" not in req else req.get("reasoning_effort")
+check("qwen4-35b-a3b, served by vLLM, as the template has it (0403): a reasoning model of text with 65,536 tokens, free, its levels low, high and xhigh; each seat's effort reaches "
+      "the server - none switches thinking off; medium, which it does not have, goes up to high, its default; minimal goes as low and max as xhigh. The same model from Ollama, "
+      "qwen4, lists no level: there a seat's effort turns thinking on or off",
+      (Q4["capability"], Q4["multimodal"], Q4["context_window"], Q4["prompt_tokens"], Q4["completion_tokens"], Q4["reasoning_efforts"]) == ("reasoning", "false", 65536, 0.0, 0.0, ["low", "high", "xhigh"])
+      and req.get("model") == "qwen4-35b-a3b" and sent4 == {"none": "off", "minimal": "low", "low": "low", "medium": "high", "high": "high", "xhigh": "xhigh", "max": "xhigh"}
+      and TPL["qwen4"] == {"capability": "reasoning", "multimodal": "false", "templ_formating": "text", "prompt_tokens": 0.0, "completion_tokens": 0.0, "context_window": 65536}, (Q4, sent4, TPL.get("qwen4")))
 
 # ---- no usage chunk (an older server): the estimate stands
 out, pane, req = stream(MSGS, "high", {}, [chunk(content="x y z", finish="stop")])

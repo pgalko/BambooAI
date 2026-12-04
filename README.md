@@ -656,7 +656,8 @@ Configure the seat and matching model properties:
 
 Set `context_window` to match the server's `--max-model-len`. Unlike Ollama, vLLM refuses requests that
 exceed the configured context; BambooAI can warn before sending them. With `--reasoning-parser`, effort
-levels come from `reasoning_efforts` (Qwen3.8 uses `low`, `medium`, `xhigh`); unsupported choices are
+levels come from `reasoning_efforts` (Qwen3.8 uses `low`, `medium`, `xhigh`; Qwen4 `low`, `high`, `xhigh`);
+unsupported choices are
 mapped to a supported level, and `none` disables thinking. Use `0.0` token prices for a self-hosted
 server.
 
