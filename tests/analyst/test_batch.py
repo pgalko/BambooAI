@@ -148,7 +148,7 @@ check("the result folder says how it was made: BambooAI's version and commit, th
       sorted(os.listdir(NEW)) == [runner.INDEX, runner.CONFIG, "episodes", runner.SETUP] and read(os.path.join(NEW, runner.CONFIG)) == SETUP
       and setup["bambooai"] == training.build() and setup["tasks"] == {"file": LIST, "sha256": training.fingerprint(LIST), "count": 3}
       and setup["config"] == {"file": runner.CONFIG, "sha256": training.fingerprint(CONFIG)} and setup["meta"] == {"policy_version": "17", "split": "dev"}
-      and setup["options"] == {"repeats": 1, "workers": 2, "only": [], "limit": None, "time_limit": 3600, "compute": "local"} and "resumed_at_utc" not in setup, setup)
+      and setup["options"] == {"repeats": 1, "workers": 2, "only": [], "limit": None, "time_limit": 3600, "compute": "local", "tokens": False} and "resumed_at_utc" not in setup, setup)
 check("the batch says a line for each episode as it ends, and one for the whole: how many ended by themselves, how many are to be run again, where the results are",
       len(lines) == 4 and sorted(ln.split("] ", 1)[1] for ln in lines[:3]) == ["ft-001, attempt 0: completed", "ft-002, attempt 0: completed",
                                                                               "ft-003, attempt 0: infra_error - dataset_changed, to be run again"]
@@ -269,14 +269,19 @@ ended, printed = command(LIST, "--out", BY, "--config", CONFIG, "--data-root", D
 check("with training mode off `bambooai run` stops with one line that says how to turn it on, and runs nothing",
       isinstance(ended, str) and "training mode is off" in ended and "BAMBOO_TRAINING=on" in ended and not os.path.exists(BY), ended)
 ended, printed = command(LIST, "--out", BY, "--config", CONFIG, "--data-root", DATA_ROOT, "--compute", "local", "--only", "ft-002,ft-003", "--repeats", "2", "--workers", "2",
-                         "--meta", "policy_version=18", "--time-limit", "900")
+                         "--meta", "policy_version=18", "--time-limit", "900", "--tokens")
 by = read(os.path.join(BY, runner.SETUP)) if ended == 0 else {}
 check("`bambooai run` runs the tasks it is given, each as often as asked, several at once, and ends with 0 where every episode reached an ending of its own",
       ended == 0 and len(read(os.path.join(BY, runner.INDEX))) == 4 and by["options"] == {"repeats": 2, "workers": 2, "only": ["ft-002", "ft-003"], "limit": None, "time_limit": 900,
-                                                                                      "compute": "local"}
+                                                                                      "compute": "local", "tokens": True}
       and by["meta"] == {"policy_version": "18"} and episode(BY, "ft-003", 1)[0]["external_metadata"] == {"policy_version": "18"}
       and [process.args[process.args.index("--time-limit") + 1] for process in started] == ["900"] * 4 and max(beside) == 1
       and f"4 episode(s) ended, 4 by themselves. The results: {BY}" in printed, (ended, printed[-300:]))
+check("--tokens is handed to every episode the command starts (docs/TRAINING_DESIGN.md, section 14): each line of the Analyst's replies then carries its tokens, and each "
+      "summary says they were asked for",
+      ended == 0 and len(started) == 4 and all("--tokens" in process.args for process in started)
+      and all(len(episode(BY, name, 1)[1]) >= 1 and all((ln["token_capture"] or {}).get("capture_complete") is True for ln in episode(BY, name, 1)[1]) for name in ("ft-002", "ft-003"))
+      and episode(BY, "ft-002", 0)[0]["config_snapshot"]["switches"]["tokens"] is True, [process.args[-5:] for process in started])
 cannot = [command(LIST, "--out", BY, "--config", CONFIG, "--data-root", DATA_ROOT, "--compute", "local")[0],
           command(LIST, "--out", os.path.join(BASE, "runs", "x"), "--compute", "local")[0],
           command(LIST, "--out", os.path.join(BASE, "runs", "x"), "--config", CONFIG, "--data-root", DATA_ROOT, "--compute", "local", "--only", "ft-404")[0]]

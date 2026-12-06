@@ -1,7 +1,7 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-steps 1 to 6 of section 18 (patches 0405 to 0410). Where a step settled more than this text said, it stands
+steps 1 to 7 of section 18 (patches 0405 to 0411). Where a step settled more than this text said, it stands
 under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
@@ -451,6 +451,7 @@ runs/new/
 ```
 bambooai episode TASKS --out DIR [--task ID] [--attempt N] [--config FILE] [--data-root DIR]
                  [--meta KEY=VALUE] [--time-limit SECONDS] [--compute docker|local] [--home DIR]
+                 [--tokens]
 ```
 
 - **`--task`** names the task where the file holds more than one. The record goes to
@@ -476,7 +477,7 @@ bambooai episode TASKS --out DIR [--task ID] [--attempt N] [--config FILE] [--da
 ```
 bambooai run TASKS --out DIR [--repeats K] [--workers N] [--resume] [--only ID,ID] [--limit N]
              [--config FILE] [--data-root DIR] [--meta KEY=VALUE] [--time-limit SECONDS]
-             [--compute docker|local] [--home DIR]
+             [--compute docker|local] [--home DIR] [--tokens]
 ```
 
 - **One process per episode.** The batch starts `bambooai episode` once for each episode, as a process of its
@@ -507,7 +508,7 @@ bambooai run TASKS --out DIR [--repeats K] [--workers N] [--resume] [--only ID,I
   containers of the first.
 - **What it prints.** A line for each episode as it ends, then one for the whole: how many ended, how many by
   themselves, how many are to be run again.
-- **`--tokens`** is not there yet (step 7).
+- **`--tokens`** is there since patch 0411 (section 14).
 
 ### 11. The record of a run
 
@@ -854,6 +855,36 @@ What else it showed:
 - A reply asked for whole has its thinking text in `message.reasoning`; a stream has it in `delta.reasoning`.
 - Each choice of the answer also carries `weight_versions`.
 
+**As built (patch 0411).**
+
+- **`--tokens`** is an option of `run` and of `episode`. `run` hands it to every episode it starts and notes it
+  in `run.json`, among the options of its last start. Each summary says whether its episode asked:
+  `config_snapshot.switches.tokens`.
+- **Refused early.** With the Analyst's seat on another provider than vLLM the command stops before anything
+  runs, with a line that names the provider.
+- **Which calls ask.** The Analyst's own: each turn, and the report that is asked for when a run is closed. The
+  review, the figures step, a READ, a search and the steps in plain words do not, whatever seat they run on. A
+  run in the page never asks.
+- **The request** then carries `logprobs: true`, and `return_token_ids: true` in its extra body beside a seat's
+  `sampling` and the switch that turns thinking off. `generation_params` in the line shows both, as it shows
+  everything the request went out with.
+- **Where each part is read from in the stream.** The prompt's ids from the first piece that has them. The
+  completion's ids from every piece's choice (`token_ids`), in the order the pieces come. The probabilities from
+  the same choice (`logprobs.content`, one `logprob` for each token). `weight_versions` from the last piece that
+  names them. The prompt's ids and the versions are looked for on a piece and on its choice: servers differ.
+- **A capture that is not whole is kept as it came**, with `capture_complete: false`, and the run goes on. The
+  pipeline decides what such a line is worth. A reply cut at the max tokens can be whole: its tokens are the
+  ones that came.
+- **Only the record holds tokens.** The run log (`logs/`) holds what it always held.
+- **Size.** A line with tokens is long: an id for every token of the prompt, and an id and a probability for
+  every token of the reply. As a rough guide, a prompt of 20,000 tokens adds about 0.15 MB to its line, and a
+  reply of 2,000 tokens about 0.06 MB.
+- **Going on with `--resume`.** `--tokens` belongs to a start, as `--workers` does. A run that is gone on in
+  without it records no tokens for the episodes of that start, and each summary says so.
+- **Tested here against a scripted server only.** The adapter reads pieces written by hand in the form the test
+  above showed. The commands run with the scripted model, which makes ids up. The real server is the check of
+  section 23.
+
 ---
 
 ## Part 3 — In the code
@@ -889,12 +920,12 @@ What else it showed:
 
 | File | The change | Why it is safe |
 |---|---|---|
-| `bambooai/log_manager.py` | `write_to_log` hands the call to the record when there is one | One test of an attribute that is empty outside training mode |
-| `bambooai/bambooai.py` | Opens and closes the record around a chain; hands it each stored turn; lets it listen to the thinking text. Two attributes the runner sets: figures, plain steps | Without a record every line is skipped. The attributes default to today's behaviour |
+| `bambooai/log_manager.py` | `write_to_log` hands the call to the record when there is one, and keeps a reply's tokens out of the run log | One test of an attribute that is empty outside training mode; no call carries tokens there |
+| `bambooai/bambooai.py` | Opens and closes the record around a chain; hands it each stored turn; lets it listen to the thinking text. Three attributes the runner sets: figures, plain steps, tokens | Without a record every line is skipped. The attributes default to today's behaviour |
 | `analyst/session.py` | A `figures` flag, on by default. One event that says how the run came to its report. The report's event carries what the guards said | The page ignores an event, and a key of one, that it does not know. Nothing a model reads changes |
 | `analyst/tools.py` | The marker that ends a cut output has a name | The text is the same |
-| `bambooai/models/vllm_models.py` | Notes the reason a reply ended, the count of thinking tokens and the thinking control as it was sent. Tells the session when a reply was cut (decision 11). Sends a seat's `sampling`. Later: tokens | Read from what the server already sends; the request is unchanged unless the seat has `sampling` or the run has `--tokens`. The cut reply is the one change to normal use, and a decided one |
-| `bambooai/models/__init__.py` | Hands a seat's `sampling` to the adapter, the way a model's own facts are handed over today. Names the seat to the log manager with each call | A seat without the key hands over nothing. Only a record reads the seat |
+| `bambooai/models/vllm_models.py` | Notes the reason a reply ended, the count of thinking tokens and the thinking control as it was sent. Tells the session when a reply was cut (decision 11). Sends a seat's `sampling`. With `--tokens`, asks for a reply's tokens and gathers them | Read from what the server already sends; the request is unchanged unless the seat has `sampling` or the run has `--tokens`. The cut reply is the one change to normal use, and a decided one |
+| `bambooai/models/__init__.py` | Hands a seat's `sampling` to the adapter, the way a model's own facts are handed over today, and the wish for a call's tokens with it. Names the seat to the log manager with each call | A seat without the key hands over nothing, and a call that does not ask hands over no wish. Only a record reads the seat |
 | `bambooai/cli.py` | The commands `run`, `episode`, `compare`. Starting an executor takes a name and a port | `serve` calls it with today's name and port |
 | `bambooai/executor_client.py` | Two methods: put a main table (once a few lines inside `web_app/app.py`, moved here so there is one copy), and fetch one. A file beside the table can be sent as its bytes | The page's upload calls the moved lines; the walk covers it |
 | `bambooai/utils.py` | One loader of a table file for the kernel on this machine: the four in `web_app/app.py`, moved and made one | The page's upload calls it; the walk in the local edition covers it |
@@ -940,6 +971,11 @@ every call that finished.
 
 **The vLLM adapter.** A reply cut at the max tokens tells the session so. A seat's `sampling` is sent and
 recorded, and a seat without it sends what it sends today. The thinking control is recorded as it was sent.
+
+**Tokens.** With `--tokens` the request asks, the capture is gathered and says whether it is whole, the Analyst's
+own calls alone carry it, and the run log holds none. Without it the request is what it was. Built (patch 0411):
+eight checks in `tests/analyst/test_vllm_adapter.py`, four in `tests/analyst/test_record.py`, and the option in
+`tests/analyst/test_runner.py`, with its refusal, and in `tests/analyst/test_batch.py`.
 
 **The runner.** One episode. Repeats. Two at once with no file of one in the other. A failing task among three:
 the other two finish and the index has three lines. Resume skips what finished. The exit codes. A dataset file
@@ -992,7 +1028,7 @@ Each step is one patch that leaves everything working.
    command left behind. Built: patch 0408.
 5. **The comparison.** `bambooai compare`, with marks. Built: patch 0409.
 6. **Lock.** The executor's route (v80), the two routes of the dialog, the group. Built: patch 0410.
-7. **Tokens.** The server's side is tested (section 14).
+7. **Tokens.** The server's side is tested (section 14). Built: patch 0411.
 8. **The release.** README, this document shipped, the retired list, 2.10.0.
 
 ---

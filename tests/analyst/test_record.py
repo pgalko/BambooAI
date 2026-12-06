@@ -482,6 +482,28 @@ check("what running an action gave, told from the turn the session stored: a cel
       and R.execution(Turn(kind="report", text="r")) is None and R.execution(Turn(kind="ask", text="q")) is None)
 
 
+# ---------------------------------------------------------------------------------------------------- the tokens of the Analyst's replies
+HOST.tokens = True                                           # as a runner's --tokens sets it (docs/TRAINING_DESIGN.md, section 14)
+lines, summary, a_run, calls = run([("I look at the size first.", COUNT), act("READ D1 the wet season"), REPORT])
+own, others = [ln for ln in lines if ln["step"] == "turn"], [ln for ln in lines if ln["step"] != "turn"]
+check("with the tokens asked for, each of the Analyst's own calls carries them in its line - the prompt's ids, the reply's ids with the thinking's among them, how likely "
+      "each was rated, the weights' versions, and that the capture is whole - and the summary says they were asked for",
+      len(own) == 3 and all(list(ln["token_capture"] or {}) == ["prompt_token_ids", "completion_token_ids", "completion_logprobs", "weight_versions", "capture_complete"] for ln in own)
+      and all(len(ln["token_capture"]["prompt_token_ids"]) == ln["usage"]["prompt_tokens"] and ln["token_capture"]["capture_complete"] is True
+              and len(ln["token_capture"]["completion_token_ids"]) == len(ln["token_capture"]["completion_logprobs"]) == ln["usage"]["completion_tokens"] for ln in own)
+      and summary["config_snapshot"]["switches"]["tokens"] is True, [ln["token_capture"] for ln in own][:1])
+check("no other call carries any: not the Reader's, not the figures step's, not the steps in plain words",
+      [(ln["seat"], ln["step"]) for ln in others] == [("Reader", "read"), ("Analyst", "figures"), ("Analyst", "plain")] and all(ln["token_capture"] is None for ln in others),
+      [(ln["seat"], ln["step"], ln["token_capture"]) for ln in others])
+with open(HOST.log_and_call_manager.run_log_file_path, encoding="utf-8") as fh:
+    logged = fh.read()
+check("the run log holds what it always held: that run's calls, and no tokens", '"agent": "Analyst"' in logged and "token_capture" not in logged and "completion_logprobs" not in logged, logged[:300])
+HOST.tokens = False
+lines, summary, a_run, calls = run([COUNT, REPORT])
+check("with the tokens not asked for no line carries any, and the summary says so",
+      len(lines) >= 2 and all(ln["token_capture"] is None for ln in lines) and summary["config_snapshot"]["switches"]["tokens"] is False, summary["config_snapshot"]["switches"])
+
+
 # ---------------------------------------------------------------------------------------------------- an answer that dropped, and a record that fails
 class Dropped(Exception):
     """A connection that drops in the middle of an answer."""

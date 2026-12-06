@@ -462,6 +462,9 @@ def _training(a):
         seats = None
     if not seats:                                           # the template of seats by tier, say: every episode would fail on its first call
         raise ValueError(f"{config} holds no seats (agent_configs): it is no setup's config. The page's own is config/<user>/LLM_CONFIG.json in the working folder.")
+    on = next((str((seat.get("details") or {}).get("provider")) for seat in seats if isinstance(seat, dict) and seat.get("agent") == "Analyst"), "no provider")
+    if a.tokens and on != "vllm":                           # only the server that runs the model can give them
+        raise ValueError(f"--tokens asks a vLLM server for the tokens of the Analyst's replies; in {config} the Analyst's seat is on {on}")
     problem = docker_ready() if compute == "docker" else None
     if problem:
         raise ValueError(problem.replace("bambooai serve --compute local", f"bambooai {a.cmd} --compute local"))
@@ -484,7 +487,7 @@ def run_episode(a):
         data = runner.dataset_folder(task["data"], given["data_root"], os.path.dirname(os.path.abspath(a.tasks)))
         os.environ.pop("AUTH_MODE", None)                    # an episode writes nothing to the person's own usage and threads
         code = runner.episode(task, where, given["config"], data=data, attempt=a.attempt, meta=given["meta"], time_limit=a.time_limit,
-                              compute=given["compute"], label=os.path.abspath(a.out), user=given["user"])
+                              compute=given["compute"], label=os.path.abspath(a.out), user=given["user"], tokens=a.tokens)
     except (ValueError, OSError) as exc:
         sys.exit(f"bambooai: {exc}")
     except KeyboardInterrupt:
@@ -503,7 +506,7 @@ def run_batch(a):
         from bambooai import runner
         code = runner.batch(a.tasks, a.out, given["config"], given["data_root"], repeats=a.repeats, workers=a.workers, resume=a.resume,
                             only=[name for name in (a.only or "").split(",") if name], limit=a.limit, meta=given["meta"], time_limit=a.time_limit,
-                            compute=given["compute"], home=given["home"])
+                            compute=given["compute"], home=given["home"], tokens=a.tokens)
     except (ValueError, OSError) as exc:
         sys.exit(f"bambooai: {exc}")
     except KeyboardInterrupt:
@@ -553,6 +556,7 @@ def main(argv=None):
         p.add_argument("--meta", action="append", default=[], metavar="KEY=VALUE", help="copied to every record; may be given several times")
         p.add_argument("--time-limit", type=int, default=3600, metavar="SECONDS", help="the longest one episode may take (default 3600)")
         p.add_argument("--compute", choices=("docker", "local"), default=None, help="docker (default; a fresh container for each episode) or local (the kernel here: no isolation)")
+        p.add_argument("--tokens", action="store_true", help="ask the model's server for the tokens of the Analyst's replies and how likely it rated each (a seat on vLLM)")
         p.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
     c = sub.add_parser("compare", help="training mode: two result folders of `run` side by side, in one table")
     c.add_argument("old", help="the result folder that is compared with")

@@ -88,6 +88,7 @@ class BambooAI:
         # follows the report, whether the steps are put into plain words, and what the episode is, for its record
         self.figures, self.plain_steps, self.episode = True, True, None
         self.locked = None                # training mode: what was last locked from the Data tab (bambooai/training.py), for a run's record
+        self.tokens = False               # a runner's `--tokens`: the Analyst's own calls ask the model's server for their tokens
         self._mode_label = 'Deep'
         self.df_name = ''
         self.df = df
@@ -258,13 +259,14 @@ class BambooAI:
         self._log_takes(chain)
         content = user if not image else [{"type": "text", "text": user}, {"type": "image_url", "image_url": {"url": "data:image/png;base64," + image}}]
         messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
-        self._expect("review" if review else "rewrite" if rewrite else "plain" if plain else "figures" if figures else "other" if seat or label else "turn")
+        step = "review" if review else "rewrite" if rewrite else "plain" if plain else "figures" if figures else "other" if seat or label else "turn"
+        self._expect(step)
         text = self.llm_stream(None, self.log_and_call_manager,                                     # the first argument: no adapter reads it
                                self._record.listen(self.output_manager) if self._record is not None else self.output_manager, messages,
                                agent=seat or (self._review_seat() if review else (self._rewrite_seat() if rewrite or plain else (self._figures_seat() if figures else self._seat()))),
                                chain_id=chain,
                                reasoning_models=self.reasoning_models, **({"reasoning_effort": effort} if effort else {}),
-                               **({"label": label} if label else {}))
+                               **({"label": label} if label else {}), **({"tokens": True} if self.tokens and step == "turn" else {}))
         if isinstance(text, tuple):
             text = text[0]
         # whether the reply was cut at the seat's max_tokens (the model layer records it per request; 2026-10-06: a turn
@@ -1917,7 +1919,7 @@ class BambooAI:
             # the log manager hands the record every model call. None in normal use and on the hosted service
             self._record = self.log_and_call_manager.record = training.record_for(self.thread_id, self.chain_id, self.models.config,
                                                                                   search=self._search is not None, figures=self.figures,
-                                                                                  episode=self.episode or training.locked_on(self))
+                                                                                  episode=self.episode or training.locked_on(self), tokens=self.tokens)
             if src is not None:
                 run = session.go_on(src.id, after, hint, run_id=str(self.chain_id), data=data_record, reran=reran)
             else:

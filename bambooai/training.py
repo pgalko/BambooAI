@@ -267,12 +267,13 @@ def locked_on(host):
     return {"dataset": remembered[1]} if remembered and remembered[0] == _held(host) else None
 
 
-def record_for(thread, chain, config, search=False, figures=True, episode=None):
+def record_for(thread, chain, config, search=False, figures=True, episode=None, tokens=False):
     """The record of the run about to start, or None: training mode is off, or the record could not be opened, which the
     log says, and the run goes on without one. A run made in the page is kept under training/sessions/<thread>-<chain>/.
     `episode`: what a runner's episode is (bambooai/runner.py) - the folder of its record (`dir`), its `id`, its
     `task_id`, `attempt`, `metadata`, `dataset` and `prompt`. `config`: the model layer's configuration, for the seats;
-    `search`, `figures`: whether the run can search the web, and whether the figures step follows its report."""
+    `search`, `figures`: whether the run can search the web, and whether the figures step follows its report; `tokens`:
+    whether the Analyst's own calls ask the model's server for their tokens."""
     if not on():
         return None
     episode = episode or {}
@@ -280,7 +281,7 @@ def record_for(thread, chain, config, search=False, figures=True, episode=None):
         from bambooai import record
         name = episode.get("id") or f"{thread}-{chain}"
         seats = {seat.get("agent"): seat.get("details") or {} for seat in (config or {}).get("agent_configs", [])}
-        return record.Record(episode.get("dir") or folder("sessions", name), name, seats, {"search": bool(search), "figures": bool(figures), "tokens": False},
+        return record.Record(episode.get("dir") or folder("sessions", name), name, seats, {"search": bool(search), "figures": bool(figures), "tokens": bool(tokens)},
                              task_id=episode.get("task_id"), attempt=episode.get("attempt"), metadata=episode.get("metadata"),
                              dataset=episode.get("dataset"), prompt=episode.get("prompt"))
     except Exception as exc:                                    # noqa: BLE001 - the record must not stop a run in the page

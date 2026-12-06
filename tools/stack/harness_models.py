@@ -24,6 +24,7 @@ are the numbers the kernel printed.
 import importlib.util
 import os
 import re
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -111,6 +112,20 @@ def _reply(messages):
 
 
 CALL_REASONING = []            # what the dispatcher handed over for the last non-streaming call: [effort, reasoning models]
+_wish = threading.local()      # whether the call about to be made is asked for its tokens (docs/TRAINING_DESIGN.md, section 14)
+
+
+def set_token_capture(wanted):
+    """The dispatcher's hand-off, as the vLLM adapter takes it: the next streamed call is asked for its tokens, or not."""
+    _wish.tokens = bool(wanted)
+
+
+def token_capture(messages, thinking, text):
+    """What a server gives of a reply whose tokens were asked for, made up: an id for each token of the prompt and of the
+    reply - the thinking, then the answer, as one run -, a probability for each of the reply's, the weights' version."""
+    pt, ct = sum(_tokens(m.get("content", "")) for m in messages), _tokens(thinking) + _tokens(text)
+    return {"prompt_token_ids": list(range(1000, 1000 + pt)), "completion_token_ids": list(range(5000, 5000 + ct)), "completion_logprobs": [-0.25] * ct,
+            "weight_versions": {"scripted": "1"}, "capture_complete": pt > 0 and ct > 0}
 
 
 def set_call_reasoning(effort, reasoning_models):
@@ -150,4 +165,7 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id, m
     elapsed = max(0.01, time.time() - t0)
     pt = sum(_tokens(m.get("content", "")) for m in messages)
     ct = _tokens(thinking) + _tokens(text)
+    if getattr(_wish, "tokens", False):
+        from bambooai.models import prompt_cache            # here: the app is loaded after this module
+        prompt_cache.record_meta(token_capture=token_capture(messages, thinking, text))
     return text, list(messages), pt, ct, pt + ct, round(elapsed, 3), round(ct / elapsed, 1)

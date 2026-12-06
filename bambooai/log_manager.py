@@ -402,6 +402,7 @@ class LogAndCallManager:
         }
         if self.record is not None:                         # training mode: the run's record takes the call as the run log does
             self.record.call(json_entry, seat)
+        json_entry.pop('token_capture', None)               # a reply's tokens are the record's alone: the run log holds what it always held
 
         # Thread-safe: atomic read-modify-write on log file
         with self._lock: # Lock to ensure only one thread writes to the log file at a time

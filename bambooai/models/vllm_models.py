@@ -53,6 +53,36 @@ def set_seat_sampling(sampling):
     _props_local.sampling = dict(sampling) if isinstance(sampling, dict) else {}
 
 
+def set_token_capture(wanted):
+    """The dispatcher's hand-off: whether the call about to be made is asked for its tokens - the ids the model chose and how
+    likely it rated each (docs/TRAINING_DESIGN.md, section 14). Per thread; off unless a runner's `--tokens` asks."""
+    _props_local.capture = bool(wanted)
+
+
+def _with_tokens(params):
+    """The request as it is, or - where the call's tokens are asked for - with `logprobs`, and vLLM's own
+    `return_token_ids` in its extra body."""
+    if not getattr(_props_local, 'capture', False):
+        return params
+    return {**params, 'logprobs': True, 'extra_body': {**params.get('extra_body', {}), 'return_token_ids': True}}
+
+
+def _take_tokens(capture, chunk):
+    """One piece of a stream, for the token capture: the prompt's ids come with the first piece; the completion's ids and
+    the probability of each with every piece, the thinking and the answer as one run; the weights' versions where the
+    server names them. A field is looked for on the piece and on its choice: servers differ in where they put it."""
+    choice = chunk.choices[0] if getattr(chunk, 'choices', None) else None
+    for holder in (h for h in (chunk, choice) if h is not None):
+        if capture['prompt_token_ids'] is None and getattr(holder, 'prompt_token_ids', None):
+            capture['prompt_token_ids'] = list(holder.prompt_token_ids)
+        if getattr(holder, 'weight_versions', None) is not None:
+            capture['weight_versions'] = holder.weight_versions
+    if choice is not None:
+        rated = getattr(getattr(choice, 'logprobs', None), 'content', None) or []
+        capture['completion_token_ids'].extend(getattr(choice, 'token_ids', None) or [])
+        capture['completion_logprobs'].extend(item.logprob for item in rated if getattr(item, 'logprob', None) is not None)    # a token without one leaves the counts apart
+
+
 def _with_sampling(params):
     """The request with the seat's `sampling` in its extra body, as it stands - but for the fields the request sets
     itself and the thinking control, which have keys of their own on the seat's line and are not read from it."""
@@ -221,6 +251,8 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     usage_reasoning = None                                       # ... how many of the completion tokens were thinking, where it says
     finish = served = None                                       # why the reply ended ("length": cut at the max tokens); the name the server answered under
     sent = {}                                                    # the thinking control, and the settings, as the request carried them
+    # the reply's tokens, where they are asked for: None otherwise, and the request is then exactly what it always was
+    capture = {'prompt_token_ids': None, 'completion_token_ids': [], 'completion_logprobs': [], 'weight_versions': None} if getattr(_props_local, 'capture', False) else None
 
     openai_client = init(api_keys)
     
@@ -242,7 +274,7 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
         params.update(control)
         if response_format:
             params["response_format"] = response_format
-        params = _with_sampling(params)
+        params = _with_tokens(_with_sampling(params))
         sent.update(effort=control.get('reasoning_effort'), off='extra_body' in control, request=_as_sent(params))
         logger.info(f"vllm: {model} effort={sent['effort']} thinking_off={sent['off']} max_tokens={max_tokens}")
         return _tail_guarded(openai_client.chat.completions.create(**params), output_manager, chain_id)
@@ -272,6 +304,8 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
 
         for chunk in stoppable_stream:
             collected_chunks.append(chunk)
+            if capture is not None:
+                _take_tokens(capture, chunk)
             served = getattr(chunk, 'model', None) or served
             chunk_usage = getattr(chunk, 'usage', None)
             if chunk_usage:                                     # the final chunk: the server's own counts
@@ -340,6 +374,9 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     went = "none" if sent.get('off') else sent.get('effort')
     resilience.record_request(reasoning_effort=went, max_tokens=max_tokens, requested=reasoning_effort if went else None)
     prompt_cache.record_meta(request=sent.get('request'), finish_reason=finish, reasoning_tokens=usage_reasoning, model_version=served)
+    if capture is not None:                                     # whole when the prompt's ids are there and the three counts agree: ids, probabilities, the server's own
+        capture['capture_complete'] = bool(capture['prompt_token_ids']) and len(capture['completion_token_ids']) == len(capture['completion_logprobs']) == usage_completion > 0
+        prompt_cache.record_meta(token_capture=capture)
     if finish == 'length':                                      # the page's line, the log, and `truncated` for the session
         resilience.report_truncation(model, max_tokens, output_manager, chain_id)
     return full_reply_content, messages, prompt_tokens_used, completion_tokens_used, total_tokens_used, elapsed_time, tokens_per_second

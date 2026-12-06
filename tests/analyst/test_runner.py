@@ -269,15 +269,22 @@ check("at the time limit the episode is stopped before its next call: it ends as
 H.SCENARIO = Script(act("ASK Which season do you mean?"))
 code, lines, summary, calls, folder = run({"task_id": "ft-006", "prompt": "Compare the seasons.", "data": None})
 check("an episode never waits for a person: a question to the person ends it there, as asked", code == 0 and summary["termination"]["status"] == "asked" and len(lines) == 1, summary["termination"])
+H.SCENARIO = Script(cell("print(1)"), REPORT)
+code, lines, summary, calls, folder = run({"task_id": "ft-012", "prompt": "Count.", "data": None, "mode": "quick", "max_turns": 1, "figures": True}, tokens=True)
+check("an episode asked for its tokens (docs/TRAINING_DESIGN.md, section 14): every call of the Analyst's own carries them in its line - a turn, and the report asked for at "
+      "the turn limit -, the figures step none, and the summary says the tokens were asked for",
+      code == 0 and [(ln["step"], (ln["token_capture"] or {}).get("capture_complete")) for ln in lines] == [("turn", True), ("forced_report", True), ("figures", None)]
+      and summary["config_snapshot"]["switches"]["tokens"] is True, ([(ln["step"], ln["token_capture"] and ln["token_capture"]["capture_complete"]) for ln in lines], summary["config_snapshot"]["switches"]))
 
 # ---------------------------------------------------------------------------------------------------- an episode that is no run
 H.SCENARIO = Script(REPORT)
-code, lines, summary, calls, folder = run({"task_id": "ft-007", "prompt": "Count.", "data": "field-trial-changed"})
+code, lines, summary, calls, folder = run({"task_id": "ft-007", "prompt": "Count.", "data": "field-trial-changed"}, tokens=True)
 check("a dataset whose file has changed ends the episode as a fault of the machines around it, before any call: no line, a summary that says which file, and the code for "
       "run it again",
       code == 2 and lines == [] and calls == [] and summary["termination"]["status"] == "infra_error" and summary["infra_error"]["category"] == "dataset_changed"
       and "soil_survey.csv has changed" in summary["infra_error"]["message"] and summary["input_spec"]["prompt"] == "Count."
       and summary["input_spec"]["dataset"]["name"] == "field-trial-changed" and summary["task_id"] == "ft-007", (code, summary["infra_error"]))
+check("... and the summary of an episode that never ran says how it was asked: with its tokens", summary["config_snapshot"]["switches"]["tokens"] is True, summary["config_snapshot"]["switches"])
 
 
 class APIConnectionError(Exception):
@@ -380,6 +387,20 @@ template = written(os.path.join(BASE, "LLM_CONFIG_template.json"), {"performance
 check("a file that holds no seats - the template of seats by tier, say - is refused as a config before anything runs, with where the page's own config is",
       "holds no seats" in str(command(LIST, "--out", OUT, "--task", "ft-002", "--config", template, "--compute", "local")[0])
       and "holds no seats" in str(command(LIST, "--out", OUT, "--task", "ft-002", "--config", written(os.path.join(BASE, "not_json.json"), "{"), "--compute", "local")[0]))
+elsewhere = written(os.path.join(BASE, "elsewhere.json"), {"agent_configs": [{"agent": "Analyst", "details": {**SEAT, "provider": "anthropic"}}, {"agent": "Reader", "details": dict(SEAT)}],
+                                                          "model_properties": {}})
+ended, _ = command(LIST, "--out", OUT, "--task", "ft-001", "--attempt", "3", "--config", elsewhere, "--data-root", DATA_ROOT, "--compute", "local", "--tokens")
+check("--tokens with the Analyst's seat on another provider than vLLM is refused before anything runs, with a line that names the provider - a Reader on vLLM does not "
+      "make it so",
+      isinstance(ended, str) and ended.startswith("bambooai: ") and "--tokens asks a vLLM server" in ended and "anthropic" in ended
+      and not os.path.exists(os.path.join(OUT, "episodes", "ft-001", "3")), ended)
+ended, _ = command(LIST, "--out", OUT, "--task", "ft-001", "--attempt", "3", "--config", CONFIG, "--data-root", DATA_ROOT, "--compute", "local", "--tokens")
+told = []
+if ended == 0:
+    with open(os.path.join(OUT, "episodes", "ft-001", "3", record.TURNS), encoding="utf-8") as fh:
+        told = [json.loads(ln) for ln in fh]
+check("`bambooai episode --tokens` with the Analyst's seat on vLLM: the lines of its replies carry their tokens",
+      ended == 0 and len(told) >= 5 and all((ln["token_capture"] or {}).get("capture_complete") is True for ln in told), (ended, len(told)))
 
 # ---------------------------------------------------------------------------------------------------- an executor of its own
 BIN, LOG = os.path.join(BASE, "bin"), os.path.join(BASE, "docker.log")

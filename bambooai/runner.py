@@ -147,15 +147,16 @@ def ending(folder) -> str:
         return "no summary was written"
 
 
-def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=3600, compute="docker", label="", user="local"):
+def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=3600, compute="docker", label="", user="local", tokens=False):
     """One episode of `task` (as `task()` gives it), recorded in `folder`. `config`: the setup's config file; `data`: the
-    dataset's folder, or None; `meta`: what the command adds to every record; `compute`: docker - a fresh executor
-    container, removed at the end - or local, the kernel on this machine; `label`: the result folder, which the
-    container is labelled with, beside the episode's task and attempt; `user`: the user's name as the page has it here, so that a file beside the main table
+    dataset's folder, or None; `meta`: what the command adds to every record; `tokens`: whether the Analyst's own calls
+    ask the model's server for their tokens; `compute`: docker - a fresh executor container, removed at the end - or
+    local, the kernel on this machine; `label`: the result folder, which the container is labelled with, beside the
+    episode's task and attempt; `user`: the user's name as the page has it here, so that a file beside the main table
     stands at the path the page shows it at (datasets/<user>/...) - the episode's own working folder, not the person's.
-    Returns the command's exit code for the episode: 0 where the run reached an ending of
-    its own, good or bad; 2 where a fault outside BambooAI and the model ended it - the dataset not as described, no
-    executor, the model's server - and the episode is to be run again. ValueError for what cannot be run at all."""
+    Returns the command's exit code for the episode: 0 where the run reached an ending of its own, good or bad; 2 where
+    a fault outside BambooAI and the model ended it - the dataset not as described, no executor, the model's server -
+    and the episode is to be run again. ValueError for what cannot be run at all."""
     from bambooai import bambooai as hosting, cli                      # here, not above: the host is the whole app
     described = runnable(data)
     with open(config, encoding="utf-8") as fh:
@@ -183,13 +184,13 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
                 container = "bambooai-episode-" + facts["id"]
                 url = cli.start_episode_executor(container, label, f"{task['task_id']}/{attempt}")
             host = hosting.BambooAI(user_id=user, search_tool=task["search"], executor_api_url=url, execution_mode="api" if url else "local")
-            host.figures, host.plain_steps, host.episode = task["figures"], False, facts
+            host.figures, host.plain_steps, host.episode, host.tokens = task["figures"], False, facts, tokens
             if task["max_turns"]:
                 setattr(host, MODES[task["mode"]], task["max_turns"])
             if described:
                 place(host, described, thread)
         except (training.DatasetFault, KernelUnavailable) as exc:      # no run was made: a summary alone, which says why
-            unrun = training.record_for(None, None, setup, figures=task["figures"], episode=facts)
+            unrun = training.record_for(None, None, setup, figures=task["figures"], episode=facts, tokens=tokens)
             if unrun is not None:
                 unrun.raised = exc
                 unrun.end(None)
@@ -241,7 +242,7 @@ def _ended_now(process):
 
 
 def batch(tasks_file, out, config, data_root, repeats=1, workers=1, resume=False, only=(), limit=None, meta=None, time_limit=3600,
-          compute="docker", home=None, say=None):
+          compute="docker", home=None, say=None, tokens=False):
     """Every task of a task file, each `repeats` times, `workers` at a time, into the result folder `out` (section 10).
     Each episode is a process of its own, started with the command `bambooai episode`; what it prints goes to
     episode.log in its folder. `only`, `limit`: some of the tasks by their ids, or the first so many. `resume`: go on in
@@ -279,7 +280,7 @@ def batch(tasks_file, out, config, data_root, repeats=1, workers=1, resume=False
         setup = {"schema_version": record.SCHEMA, "bambooai": training.build(), "started_at_utc": now,
                  "tasks": {"file": os.path.abspath(tasks_file), "sha256": marks["tasks"], "count": len(listed)},
                  "config": {"file": CONFIG, "sha256": marks["config"]}}
-    setup.update(options={"repeats": repeats, "workers": workers, "only": list(only), "limit": limit, "time_limit": time_limit, "compute": compute},
+    setup.update(options={"repeats": repeats, "workers": workers, "only": list(only), "limit": limit, "time_limit": time_limit, "compute": compute, "tokens": bool(tokens)},
                  meta=dict(meta or {}))                                 # those of the last start
     with open(os.path.join(out, SETUP), "w", encoding="utf-8") as fh:
         json.dump(setup, fh, ensure_ascii=False, indent=1)
@@ -292,7 +293,7 @@ def batch(tasks_file, out, config, data_root, repeats=1, workers=1, resume=False
         name, n = job
         folder, began, ended = os.path.join(out, "episodes", name, str(n)), time.time(), None
         command = [sys.executable, *EPISODE, os.path.abspath(tasks_file), "--task", name, "--attempt", str(n), "--out", out, "--config", os.path.join(out, CONFIG),
-                   "--data-root", os.path.abspath(data_root), "--time-limit", str(time_limit), "--compute", compute, *(("--home", home) if home else ())]
+                   "--data-root", os.path.abspath(data_root), "--time-limit", str(time_limit), "--compute", compute, *(("--home", home) if home else ()), *(("--tokens",) if tokens else ())]
         command += [part for key, value in (meta or {}).items() for part in ("--meta", f"{key}={value}")]
         with lock:
             if stopping.is_set():

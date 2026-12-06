@@ -337,6 +337,74 @@ check("a seat without sampling sends what it sent before - no extra body beside 
       "extra_body" not in req and pc.last_meta().get("model_version") == "served-name" and "reasoning_tokens" not in pc.last_meta()
       and pc.last_meta().get("request") == {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high"}, (req, pc.last_meta()))
 
+# ---- a reply's tokens (2.10.0, docs/TRAINING_DESIGN.md section 14): asked for where the dispatcher hands the wish over,
+# gathered from the stream's pieces, and noted with whether they came whole
+def piece(ids=(), content=None, reasoning=None, finish=None, prompt=None, versions=None, rated=True):
+    """A piece of a stream as a server sends it when the tokens are asked for: on its choice the ids of the piece's tokens
+    and how likely each was rated; with the first piece the prompt's ids."""
+    choice = NS(delta=NS(content=content, reasoning=reasoning, tool_calls=None), finish_reason=finish, token_ids=list(ids),
+                logprobs=NS(content=[NS(token=str(i), logprob=-i / 100) for i in ids]) if rated else None)
+    made = NS(choices=[choice], usage=None)
+    if prompt is not None:
+        made.prompt_token_ids = list(prompt)
+    if versions is not None:
+        choice.weight_versions = versions
+    return made
+
+
+def captured(script):
+    """What the adapter notes of the tokens of one streamed reply."""
+    pc.reset()
+    stream(MSGS, "high", script=script, **Q4_AS)
+    return pc.last_meta().get("token_capture") or {}
+
+
+IDS = [21, 22, 23, 24, 25, 26]
+# the thinking in two pieces, the mark that closes it - a token, and no text -, the answer, then the server's count
+TOKENS = [piece(content="", prompt=[11, 12, 13]), piece([21, 22], reasoning="We need"), piece([23], reasoning=" 391."), piece([24]),
+          piece([25, 26], content="\n\n391", finish="stop", versions={"base": "v3"}), usage_chunk(3, 6, 4)]
+WHOLE = {"prompt_token_ids": [11, 12, 13], "completion_token_ids": IDS, "completion_logprobs": [-i / 100 for i in IDS], "weight_versions": {"base": "v3"},
+         "capture_complete": True}
+vm.set_token_capture(True)
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=TOKENS, **Q4_AS)
+meta = pc.last_meta()
+check("with the tokens asked for the request also carries logprobs, and vLLM's own return_token_ids in its extra body; the note of what went out says both",
+      req.get("logprobs") is True and req.get("extra_body") == {"return_token_ids": True} and req.get("reasoning_effort") == "high"
+      and meta.get("request") == {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high", "logprobs": True, "return_token_ids": True}, (req, meta.get("request")))
+check("the capture: the prompt's ids, from the first piece; the reply's ids as one run in the order written - the thinking, the mark that closes it, the answer; how likely "
+      "each was rated; the weights' versions; and that it is whole, three counts being equal - the ids, the ratings, the server's own. The reply reads as it always did",
+      meta.get("token_capture") == WHOLE and out[0] == "\n\n391" and "".join(pane.thought) == "We need 391." and out[3] == 6, (meta.get("token_capture"), out[0], out[3]))
+unrated = piece([24])
+unrated.choices[0].logprobs.content[0].logprob = None
+short = [captured(TOKENS[:-1] + [usage_chunk(3, 7, 5)]), captured([piece(content="")] + TOKENS[1:]), captured(TOKENS[:3] + [piece([24], rated=False)] + TOKENS[4:]),
+         captured(TOKENS[:3] + [unrated] + TOKENS[4:]), captured(TOKENS[:-1])]
+check("a capture that is not whole says so, and holds what did come: where the server counted another number of tokens, where the prompt's ids did not come, where a token "
+      "came without its rating - none at all, or an empty one -, where the server gave no count",
+      [c.get("capture_complete") for c in short] == [False] * 5 and all(c.get("completion_token_ids") == IDS for c in short) and short[1].get("prompt_token_ids", 0) is None
+      and [c.get("completion_logprobs") for c in short] == [WHOLE["completion_logprobs"]] * 2 + [[-i / 100 for i in IDS if i != 24]] * 2 + [WHOLE["completion_logprobs"]]
+      and short[0].get("prompt_token_ids") == [11, 12, 13], short)
+elsewhere = [piece(content=""), *TOKENS[1:4], piece([25, 26], content="\n\n391", finish="stop"), usage_chunk(3, 6, 4)]
+elsewhere[0].choices[0].prompt_token_ids, elsewhere[4].weight_versions = [11, 12, 13], {"base": "v3"}
+_read = captured(elsewhere)
+check("servers differ in where they put a field: the prompt's ids on the first piece's choice, and the weights' versions on a piece, are read as well", _read == WHOLE, _read)
+vm.set_seat_sampling(SAMPLING)
+out, pane, req = stream(MSGS, "none", script=TOKENS, **Q4_AS)
+check("beside a seat's sampling and the switch that turns thinking off, the wish is one more field of the extra body",
+      req.get("extra_body") == {**SAMPLING, "chat_template_kwargs": {"enable_thinking": False}, "return_token_ids": True} and req.get("logprobs") is True, req)
+vm.set_seat_sampling(None)
+FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content='{"a": 1}', finish="stop")]
+pc.reset()
+vm.llm_call([{"role": "user", "content": "hi"}], "qwen4-35b-a3b", 0.7, 100, None, None)
+check("a call that is not streamed asks for no tokens, whatever was wished for the call before it",
+      "logprobs" not in FakeClient.calls[-1] and "return_token_ids" not in FakeClient.calls[-1].get("extra_body", {}) and "token_capture" not in pc.last_meta(), FakeClient.calls[-1])
+vm.set_token_capture(False)
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=TOKENS, **Q4_AS)
+check("with the tokens not asked for the request is what it always was, and nothing of tokens is noted - even where a server sends them",
+      "logprobs" not in req and "extra_body" not in req and "token_capture" not in pc.last_meta()
+      and pc.last_meta().get("request") == {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high"} and out[0] == "\n\n391", (req, pc.last_meta()))
+
 # ---- OpenRouter llm_call: the seat's reasoning effort now rides on the non-streaming path too (2026-10-14: the coder on
 # flash spent its whole 16k budget thinking and returned nothing; the Reader and the Promoter paid the same tax unseen)
 om.init = lambda api_keys=None: FakeClient()
@@ -437,6 +505,23 @@ check("ModelManager on a vLLM seat: the seat's sampling reaches the request, on 
       and _seats.rows[1] == ({"name": "Local", "provider": "vllm", "temperature": 0, "max_tokens": 16000}, {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high"}, None)
       and _seats.rows[2][0] == {"name": "Sampled", "provider": "vllm", "temperature": 0.7, "max_tokens": 8000}
       and FakeClient.calls[-1].get("extra_body") == {"top_p": 0.95, "top_k": 20, "chat_template_kwargs": {"enable_thinking": False}}, (_seats.rows, FakeClient.calls[-1]))
+
+# ... and the wish for a reply's tokens (2.10.0, section 14): handed to a vLLM seat's adapter for the call that asks, and taken
+# back for the next; the log's entry is given the capture; a seat on another provider is asked for nothing
+class _Captures:
+    def __init__(self): self.rows = []
+    def write_to_log(self, *a, **k): self.rows.append((k.get("call_meta") or {}).get("token_capture"))
+_captures, _asked = _Captures(), []
+for _agent, _kw, _script in (("Local", {"tokens": True}, TOKENS), ("Local", {}, TOKENS), ("Analyst", {"tokens": True}, [chunk(content="x", finish="stop")])):
+    FakeClient.calls.clear(); FakeClient.script[:] = _script
+    _mm.llm_stream(Prompts(), _captures, _Pane(), [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}], agent=_agent, chain_id="c",
+                   reasoning_models=["qwen4-35b-a3b"], **_kw)
+    _asked.append(FakeClient.calls[-1])
+check("ModelManager.llm_stream: a call that asks for its tokens has the wish handed to a vLLM seat's adapter, and the log's entry is given the capture; the seat's next "
+      "call, which does not ask, carries none of it; a seat on another provider is asked for nothing",
+      _asked[0].get("logprobs") is True and _asked[0].get("extra_body") == {"return_token_ids": True} and _captures.rows[0] == WHOLE
+      and "logprobs" not in _asked[1] and "extra_body" not in _asked[1] and _captures.rows[1] is None
+      and "logprobs" not in _asked[2] and "return_token_ids" not in _asked[2].get("extra_body", {}) and _captures.rows[2] is None, (_asked, _captures.rows))
 
 # a call logged under another name than its seat's (2026-11-15, the Pathfinder on the analyst's seat): the seat gives the
 # model and the effort, the label is what the log - and so the usage record - says made the call
