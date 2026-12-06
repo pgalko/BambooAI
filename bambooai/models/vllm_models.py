@@ -13,6 +13,11 @@ Facts established against vLLM 0.30 serving Qwen3.8-27B (2026-10-02):
   * A reply that reaches the seat's max_tokens ends on finish_reason "length" - the thinking counts against the same
     limit. The session is told, as the adapters for hosted providers tell it (2.10.0, docs/TRAINING_DESIGN.md
     decision 11): until then a reply cut in the middle of its answer was told only that it had no valid action.
+  * A seat's `sampling` (2.10.0, docs/TRAINING_DESIGN.md section 4) goes to the server as it stands, in the request's
+    extra body: the names in it are the server's (top_p, top_k, ...), and this file keeps no list of them.
+  * What a call notes for the run log, and for the record of a run in training mode (bambooai/record.py): the
+    request's settings as they went out, why the reply ended, how many of its tokens were thinking, and the name the
+    server answered under.
 """
 import os
 import threading
@@ -24,7 +29,7 @@ try:
 except ImportError:                                     # the openai client depends on httpx; be tolerant
     httpx = None
 
-from bambooai.models import resilience
+from bambooai.models import prompt_cache, resilience
 from bambooai.utils import StoppableStreamWrapper
 
 from logger_config import get_logger
@@ -41,6 +46,25 @@ def set_model_properties(props):
 
 def _props():
     return getattr(_props_local, 'props', None) or {}
+
+
+def set_seat_sampling(sampling):
+    """The dispatcher's hand-off: the seat's `sampling` object (or None), per thread."""
+    _props_local.sampling = dict(sampling) if isinstance(sampling, dict) else {}
+
+
+def _with_sampling(params):
+    """The request with the seat's `sampling` in its extra body, as it stands - but for the fields the request sets
+    itself and the thinking control, which have keys of their own on the seat's line and are not read from it."""
+    own = set(params) | {'reasoning_effort', 'chat_template_kwargs'}
+    body = {**{k: v for k, v in (getattr(_props_local, 'sampling', None) or {}).items() if k not in own}, **params.get('extra_body', {})}
+    return {**params, 'extra_body': body} if body else params
+
+
+def _as_sent(params):
+    """The request's settings as they went out: what stands beside the model and the messages, the extra body's fields
+    among it, as the server reads them."""
+    return {**{k: v for k, v in params.items() if k not in ('model', 'messages', 'stream', 'stream_options', 'extra_body')}, **params.get('extra_body', {})}
 
 
 # Transport trouble the dispatcher re-asks the turn for (5 / 10 / 20 s): the server unreachable,
@@ -150,6 +174,7 @@ def llm_call(messages: str, model: str, temperature: str, max_tokens: str, respo
               'extra_body': {'chat_template_kwargs': {'enable_thinking': False}}}   # a utility call: no thinking
     if response_format:
         params['response_format'] = response_format
+    params = _with_sampling(params)
 
     try:
         start_time = time.time()
@@ -163,8 +188,10 @@ def llm_call(messages: str, model: str, temperature: str, max_tokens: str, respo
 
     choice = response.choices[0]
     content = (choice.message.content or "").strip()           # a reply cut before any answer has no text
+    finish = getattr(choice, 'finish_reason', None)
     resilience.record_request(reasoning_effort="none", max_tokens=max_tokens)
-    if getattr(choice, 'finish_reason', None) == 'length':
+    prompt_cache.record_meta(request=_as_sent(params), finish_reason=finish, model_version=getattr(response, 'model', None))
+    if finish == 'length':
         resilience.report_truncation(model, max_tokens)
     prompt_tokens = response.usage.prompt_tokens
     completion_tokens = response.usage.completion_tokens
@@ -190,8 +217,10 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     """
     collected_chunks = []
     collected_messages = []
-    usage_prompt = usage_completion = usage_reasoning = 0        # the server's counts, from the final chunk
-    truncated, sent = False, {}                                  # cut at the max tokens; the thinking control as it went out
+    usage_prompt = usage_completion = 0                          # the server's counts, from the final chunk
+    usage_reasoning = None                                       # ... how many of the completion tokens were thinking, where it says
+    finish = served = None                                       # why the reply ended ("length": cut at the max tokens); the name the server answered under
+    sent = {}                                                    # the thinking control, and the settings, as the request carried them
 
     openai_client = init(api_keys)
     
@@ -209,10 +238,12 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
             "stream": True,
             "stream_options": {"include_usage": True},
         }
-        params.update(_reasoning_kwargs(model, reasoning_models, reasoning_effort))
+        control = _reasoning_kwargs(model, reasoning_models, reasoning_effort)
+        params.update(control)
         if response_format:
             params["response_format"] = response_format
-        sent.update(effort=params.get('reasoning_effort'), off='extra_body' in params)
+        params = _with_sampling(params)
+        sent.update(effort=control.get('reasoning_effort'), off='extra_body' in control, request=_as_sent(params))
         logger.info(f"vllm: {model} effort={sent['effort']} thinking_off={sent['off']} max_tokens={max_tokens}")
         return _tail_guarded(openai_client.chat.completions.create(**params), output_manager, chain_id)
     
@@ -241,16 +272,16 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
 
         for chunk in stoppable_stream:
             collected_chunks.append(chunk)
+            served = getattr(chunk, 'model', None) or served
             chunk_usage = getattr(chunk, 'usage', None)
             if chunk_usage:                                     # the final chunk: the server's own counts
                 usage_prompt = getattr(chunk_usage, 'prompt_tokens', 0) or 0
                 usage_completion = getattr(chunk_usage, 'completion_tokens', 0) or 0
                 details = getattr(chunk_usage, 'completion_tokens_details', None)
-                usage_reasoning = (getattr(details, 'reasoning_tokens', 0) or 0) if details else 0
+                usage_reasoning = (getattr(details, 'reasoning_tokens', 0) or 0) if details else None
                 
             if chunk.choices and len(chunk.choices) > 0:
-                if getattr(chunk.choices[0], 'finish_reason', None) == 'length':
-                    truncated = True                            # the reply hit max_tokens; the thinking counts against it too
+                finish = getattr(chunk.choices[0], 'finish_reason', None) or finish     # "length": the reply hit max_tokens; the thinking counts against it too
                 delta = chunk.choices[0].delta
                 reasoning_text = _reasoning_delta_text(delta) if delta else None
                 if reasoning_text:                              # the model's thinking: the pane's reasoning block, never the answer
@@ -308,6 +339,7 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     # for where the two differ; nothing of the kind for a model that is sent no thinking control
     went = "none" if sent.get('off') else sent.get('effort')
     resilience.record_request(reasoning_effort=went, max_tokens=max_tokens, requested=reasoning_effort if went else None)
-    if truncated:                                               # the page's line, the log, and `truncated` for the session
+    prompt_cache.record_meta(request=sent.get('request'), finish_reason=finish, reasoning_tokens=usage_reasoning, model_version=served)
+    if finish == 'length':                                      # the page's line, the log, and `truncated` for the session
         resilience.report_truncation(model, max_tokens, output_manager, chain_id)
     return full_reply_content, messages, prompt_tokens_used, completion_tokens_used, total_tokens_used, elapsed_time, tokens_per_second

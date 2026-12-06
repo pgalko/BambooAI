@@ -86,7 +86,7 @@ src = inspect.getsource(session)
 check("the session ends a report with these lines, and holds no guard of its own beside them: the numbers, the passages, the disputed cells and the brief are read in one place; the plain "
       "version's line stands under it the same way",
       src.count("rep.guard_technical(") == src.count("rep.guard_units(") == src.count("BRIEF_UNANSWERED if ") == 1
-      and "run.report = report_text + under(checks(self.nb, run, report_text, self.unit_text) + [figures_note])" in inspect.getsource(session.Session._finish)
+      and "said = checks(self.nb, run, report_text, self.unit_text)\n        run.report = report_text + under(said + [figures_note])" in inspect.getsource(session.Session._finish)
       and "run.report += under([line])" in inspect.getsource(session.Session._finish) and "run.rewrite = plain + under([rep.guard_rewrite(plain, report_text)])" in inspect.getsource(session.rewrite)
       and src.count('f"\\n\\n> ') == 1, None)
 

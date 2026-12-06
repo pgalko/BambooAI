@@ -1,7 +1,8 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-step 1 of section 18 (patch 0405). The decisions stand in section 19.
+steps 1 and 2 of section 18 (patches 0405 and 0406). Where a step settled more than this text said, it stands
+under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
 the second draft and answers to the fourth, and two tests on the serving machine (section 14).
@@ -509,6 +510,45 @@ data had been locked, under which name.
 **When the record itself fails.** In the page the run goes on and the log says so. In the runner the episode ends
 as an infrastructure fault.
 
+**As built (patch 0406).** What the build settled beyond the text above:
+
+- **`episode.json` also has `infra_error`**: `null`, or `{category, message}` as on a line. The batch index
+  copies it. Where the record itself failed, the category is `internal`.
+- **`input_spec`** has three keys. `prompt`: the question. `dataset`: the locked dataset the run was made on,
+  `null` until there is one. `data`: what the run ran on as BambooAI keeps it with the run: name, source, rows,
+  columns with their types, auxiliary files.
+- **`config_snapshot`.** `seats` holds every seat that was called, as the config file has it. `budget` holds the
+  mode and all the run's limits: `turns`, `dollars`, `review_every`, `max_failures`, `searches`, `reads`.
+- **`generation_params` on vLLM** is the request's own settings exactly as they went out, the fields of
+  `sampling` among the others as the server reads them. An example:
+  `{"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high", "top_p": 0.95, "top_k": 20}`. For any
+  other provider it holds the seat's temperature and max tokens as BambooAI resolved them, and what the adapter
+  noted of the thinking control.
+- **`model_served`** is the name the server answered under, where the adapter says: vLLM and Gemini. Else `null`.
+- **`finish_reason` on vLLM** is the server's own word. For other providers it is `length` or `declined` where
+  the adapter tells BambooAI so, else `null`.
+- **`raw_reasoning`** is the thinking text as it was streamed to the page. The Reader's and the search's calls
+  have none. Where BambooAI asks a model again after an answer that dropped, the line holds the answer that came.
+- **`parse_status.notes` can hold two names.** A reply cut at the max tokens carries `cut_at_length` beside what
+  it lacked: `empty_reply` when it was cut during the thinking. A marker with nothing under it is
+  `no_action_under_marker`.
+- **`turn` of a forced report** is the number of the card the page shows it under: one past the turn before it.
+- **`execution.status` is `skipped`** also for a `SEARCH` in a run that cannot search. The counters `searches`,
+  `reads` and `ctx_reads` count the ones that ran.
+- **A call that never came back has no line.** The summary's `infra_error` and `termination` say what happened.
+  A reply BambooAI could not finish acting on, because the executor went away, has its line: `parse_status`,
+  `action` and `execution` are `null`, and the fault stands under `infra_error`.
+- **`aborted`** is also how a run that was stopped in the page ends.
+- **`metrics.turns`** counts the Analyst's own calls, a forced report among them.
+- **No line has the step `rewrite` yet.** The plain version of a report is written when the person asks for it,
+  after the run has ended, and so stands outside the run's record.
+- **What was dictated** into the query box is logged with the first call of the run, and has a line: seat
+  `Dictation`, step `other`.
+- **`bambooai.version`** is the installed package's. `commit` is the commit of the git checkout the code runs
+  from, `null` for an installed package.
+- **A process killed outright** leaves the lines written so far, each whole, and no summary. The reply BambooAI
+  was acting on at that moment has no line.
+
 ### 12. Marks
 
 BambooAI does not mark. The pipeline's marker reads an episode's record and writes `grade.json` beside
@@ -677,9 +717,10 @@ What else it showed:
 |---|---|---|
 | `bambooai/log_manager.py` | `write_to_log` hands the call to the record when there is one | One test of an attribute that is empty outside training mode |
 | `bambooai/bambooai.py` | Opens and closes the record around a chain; hands it each stored turn; lets it listen to the thinking text. Two attributes the runner sets: figures, plain steps | Without a record every line is skipped. The attributes default to today's behaviour |
-| `analyst/session.py` | A `figures` flag, on by default. One event that says how the run ended | The page ignores an event it does not know. Nothing a model reads changes |
+| `analyst/session.py` | A `figures` flag, on by default. One event that says how the run came to its report. The report's event carries what the guards said | The page ignores an event, and a key of one, that it does not know. Nothing a model reads changes |
+| `analyst/tools.py` | The marker that ends a cut output has a name | The text is the same |
 | `bambooai/models/vllm_models.py` | Notes the reason a reply ended, the count of thinking tokens and the thinking control as it was sent. Tells the session when a reply was cut (decision 11). Sends a seat's `sampling`. Later: tokens | Read from what the server already sends; the request is unchanged unless the seat has `sampling` or the run has `--tokens`. The cut reply is the one change to normal use, and a decided one |
-| `bambooai/models/__init__.py` | Hands a seat's `sampling` to the adapter, the way a model's own facts are handed over today | A seat without the key hands over nothing |
+| `bambooai/models/__init__.py` | Hands a seat's `sampling` to the adapter, the way a model's own facts are handed over today. Names the seat to the log manager with each call | A seat without the key hands over nothing. Only a record reads the seat |
 | `bambooai/cli.py` | The commands `run`, `episode`, `compare`. Starting an executor takes a name and a port | `serve` calls it with today's name and port |
 | `bambooai/executor_client.py` | Two methods: put a main table (today a few lines inside `web_app/app.py`, moved here so there is one copy), and fetch one | The page's upload calls the moved lines; the walk covers it |
 | `containers/executor/code_executor_api.py` | One read-only route that hands back the main table as a file (image v80) | It changes no state. The hosted service never calls it |
@@ -715,7 +756,8 @@ could turn recording on, one mistake on a hosted box would record users' session
 
 **No drift.** The scripted field-trial analysis is run with the switch off and with it on. The prompts are the
 same byte for byte, and so are the replies and, apart from its times, the stored notebook. With the switch off
-no new file exists anywhere.
+no new file exists anywhere. Built as `tests/analyst/test_record.py` (patch 0406), which also compares what the
+page is sent, event for event.
 
 **The record.** Every call has a line. A failed cell, a repaired reply, a lost reply, a forced report and a
 question to the person are each recorded as what they are. A run stopped in the middle leaves valid lines for
@@ -761,7 +803,7 @@ Each step is one patch that leaves everything working.
 1. **The cut reply on vLLM** (decision 11). A patch of its own and the first, so that it is in before any
    baseline is measured. Built: patch 0405.
 2. **The record.** The switch, the record, the vLLM adapter's two notes, the test of no drift. Runs in the page
-   are recorded from here on.
+   are recorded from here on. Built: patch 0406.
 3. **One episode.** A dataset's description, a task, `bambooai episode`, the figures flag.
 4. **The batch.** `bambooai run`: repeats, workers, resume, the index, the exit codes, a container per episode.
 5. **The comparison.** `bambooai compare`, with marks.

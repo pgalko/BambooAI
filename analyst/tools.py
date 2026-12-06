@@ -14,6 +14,7 @@ from typing import Callable, Optional, Tuple, List
 logger = logging.getLogger(__name__)
 
 MAX_OUTPUT_CHARS = 2_000_000  # a disk guard only: the record keeps a cell's output whole; the prompt's VIEW is capped (notebook.render_cells) and SHOW n opens the whole
+OUTPUT_TRUNCATED = f"\n... [output truncated at {MAX_OUTPUT_CHARS} characters]"      # what an output cut at the guard ends with
 
 
 def run_cell(kernel, code: str) -> Tuple[str, str, List[dict], List[dict], dict]:
@@ -30,7 +31,7 @@ def shown(stdout) -> str:
     """A cell's output as the record keeps it: whole up to MAX_OUTPUT_CHARS."""
     stdout = (stdout or "")
     if len(stdout) > MAX_OUTPUT_CHARS:
-        stdout = stdout[:MAX_OUTPUT_CHARS].rstrip() + f"\n... [output truncated at {MAX_OUTPUT_CHARS} characters]"
+        stdout = stdout[:MAX_OUTPUT_CHARS].rstrip() + OUTPUT_TRUNCATED
     return stdout
 
 

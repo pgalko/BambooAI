@@ -33,6 +33,7 @@ class LogAndCallManager:
         self.search_engines = search_engines or {}      # the configuration's search engines: what one search costs on each
         self.user_id = user_id
         self.thread_id = thread_id
+        self.record = None              # training mode: the record of the run under way, handed every call (bambooai/record.py); None in normal use
 
         self.log_dir = os.path.join('logs', self.user_id) if self.user_id else 'logs'
         os.makedirs(self.log_dir, exist_ok=True)
@@ -220,9 +221,11 @@ class LogAndCallManager:
 
     def write_to_log(self, agent, chain_id, timestamp, model, messages, content,
                     prompt_tokens, completion_tokens, total_tokens, elapsed_time, tokens_per_second,
-                    cached_tokens=0, cache_write_tokens=0, call_meta=None, audio_fee=0.0):
+                    cached_tokens=0, cache_write_tokens=0, call_meta=None, audio_fee=0.0, seat=None):
         """
         Compute total cost = token_cost + the fee of the web searches the call ran, if any.
+        `seat`: the seat that made the call, as the model layer resolved it - its name, provider, temperature and max
+        tokens. Only the record of a run in training mode reads it (bambooai/record.py), and takes the entry made here.
         `audio_fee`: what the provider said a dictation take cost (bambooai/dictation.py) - the whole cost of such an
         entry, which has no tokens; it is in the cost and in the run log, and the usage table has no column of its own for it.
         The searches are read from a __billing_meta__ sidecar inside messages. Where it names their engine
@@ -397,6 +400,8 @@ class LogAndCallManager:
             'image_fee': image_fee,
             'audio_fee': audio_fee,
         }
+        if self.record is not None:                         # training mode: the run's record takes the call as the run log does
+            self.record.call(json_entry, seat)
 
         # Thread-safe: atomic read-modify-write on log file
         with self._lock: # Lock to ensure only one thread writes to the log file at a time

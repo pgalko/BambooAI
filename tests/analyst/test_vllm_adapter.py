@@ -273,8 +273,10 @@ check("a model that is sent no thinking control has none in the call's facts; it
 FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content='{"a":', finish="length")]
 pc.reset()
 r = vm.llm_call([{"role": "user", "content": "hi"}], "qwen4-35b-a3b", 0, 100, None, None)
-check("llm_call: a reply cut at the length limit is told as cut, with the limit and thinking off in the call's facts",
-      r[0] == '{"a":' and pc.last_meta() == {"reasoning_effort": "none", "max_tokens": 100, "truncated": True}, (r[0], pc.last_meta()))
+check("llm_call: a reply cut at the length limit is told as cut, with the limit and thinking off in the call's facts - and, as every call notes them, the settings as they "
+      "went out and why the reply ended",
+      r[0] == '{"a":' and pc.last_meta() == {"reasoning_effort": "none", "max_tokens": 100, "truncated": True, "finish_reason": "length",
+                                              "request": {"temperature": 0, "max_tokens": 100, "chat_template_kwargs": {"enable_thinking": False}}}, (r[0], pc.last_meta()))
 FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content=None, finish="length")]
 pc.reset()
 try:
@@ -293,6 +295,47 @@ finally:
 check("llm_call: after a rate limit the second try sends the same request - thinking off and the response format with it - and its reply is the one returned",
       len(FakeClient.calls) == 2 and FakeClient.calls[0] == FakeClient.calls[1] and FakeClient.calls[1].get("extra_body") == {"chat_template_kwargs": {"enable_thinking": False}}
       and FakeClient.calls[1].get("response_format") == {"type": "json_object"} and r[0] == '{"a": 1}' and "truncated" not in pc.last_meta(), (FakeClient.calls, r[0], pc.last_meta()))
+
+# ---- a seat's sampling, and what a call notes (2.10.0, docs/TRAINING_DESIGN.md sections 4 and 11): the sampling goes to
+# the server as it stands, in the extra body; the notes are for the run log and for the record of a run in training mode
+SAMPLING = {"top_p": 0.95, "top_k": 20}
+vm.set_seat_sampling(SAMPLING)
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=SCRIPT, **Q4_AS)
+meta = pc.last_meta()
+check("a seat's sampling goes to the server as it stands, in the request's extra body, beside the level and the seat's own temperature and max tokens",
+      req.get("extra_body") == SAMPLING and req.get("reasoning_effort") == "high" and (req["temperature"], req["max_tokens"]) == (0, 16000), req)
+check("a call notes the request's settings as they went out, why the reply ended and how many of its tokens were thinking; the level it was sent stands as before, "
+      "sampling or none",
+      meta.get("request") == {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high", "top_p": 0.95, "top_k": 20}
+      and meta.get("finish_reason") == "stop" and meta.get("reasoning_tokens") == 55 and "model_version" not in meta
+      and (meta.get("reasoning_effort"), meta.get("max_tokens")) == ("high", 16000), meta)
+pc.reset()
+out, pane, req = stream(MSGS, "none", script=SCRIPT, **Q4_AS)
+check("with thinking off the sampling stands beside the switch in the extra body, and the note says both as the server read them",
+      req.get("extra_body") == {**SAMPLING, "chat_template_kwargs": {"enable_thinking": False}} and "reasoning_effort" not in req
+      and pc.last_meta().get("request") == {"temperature": 0, "max_tokens": 16000, "top_p": 0.95, "top_k": 20, "chat_template_kwargs": {"enable_thinking": False}}, (req, pc.last_meta()))
+vm.set_seat_sampling({"temperature": 0.9, "max_tokens": 5, "reasoning_effort": "low", "chat_template_kwargs": {"enable_thinking": True}, "stream": False, "top_p": 0.8})
+out, pane, req = stream(MSGS, "none", script=SCRIPT, **Q4_AS)
+check("the temperature, the max tokens and the thinking control are the seat's own keys and are not read from its sampling, nor is anything else the request sets itself",
+      req.get("extra_body") == {"top_p": 0.8, "chat_template_kwargs": {"enable_thinking": False}} and (req["temperature"], req["max_tokens"], req["stream"]) == (0, 16000, True), req)
+vm.set_seat_sampling(SAMPLING)
+FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content='{"a": 1}', finish="stop")]
+pc.reset()
+vm.llm_call([{"role": "user", "content": "hi"}], "qwen4-35b-a3b", 0.7, 100, None, None)
+check("llm_call: the seat's sampling rides in the extra body beside the switch that turns thinking off, and the call notes what went out",
+      FakeClient.calls[-1].get("extra_body") == {**SAMPLING, "chat_template_kwargs": {"enable_thinking": False}}
+      and pc.last_meta().get("request") == {"temperature": 0.7, "max_tokens": 100, **SAMPLING, "chat_template_kwargs": {"enable_thinking": False}}
+      and pc.last_meta().get("finish_reason") == "stop", (FakeClient.calls[-1], pc.last_meta()))
+vm.set_seat_sampling(None)
+_named = chunk(content="x", finish="stop")
+_named.model = "served-name"
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=[_named], **Q4_AS)
+check("a seat without sampling sends what it sent before - no extra body beside a level - and the name the server answered under is noted where it gives one; "
+      "a reply whose usage does not count the thinking notes no count",
+      "extra_body" not in req and pc.last_meta().get("model_version") == "served-name" and "reasoning_tokens" not in pc.last_meta()
+      and pc.last_meta().get("request") == {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high"}, (req, pc.last_meta()))
 
 # ---- OpenRouter llm_call: the seat's reasoning effort now rides on the non-streaming path too (2026-10-14: the coder on
 # flash spent its whole 16k budget thinking and returned nothing; the Reader and the Promoter paid the same tax unseen)
@@ -372,6 +415,28 @@ check("ModelManager.llm_stream on a vLLM seat: a cut reply is truncated in the l
       "with the effort the call was asked at",
       (_kept.meta or {}).get("truncated") is True and _kept.meta.get("max_tokens") == 16000 and _kept.meta.get("reasoning_effort") == "high"
       and _pc.last_meta().get("truncated") is True and _pc.last_meta().get("seat_effort") == "high", (_kept.meta, _pc.last_meta()))
+
+# ... and the seat's sampling with it (2.10.0): handed to the adapter before the call, and none of it left for the next
+# seat's; the log is given the seat as the dispatcher resolved it, which the record of a run in training mode reads
+_mm.config["agent_configs"].append({"agent": "Sampled", "details": {"model": "qwen4-35b-a3b", "provider": "vllm", "reasoning_effort": "high", "max_tokens": 8000,
+                                                                    "temperature": 0.7, "sampling": {"top_p": 0.95, "top_k": 20}}})
+class _Seats:
+    def __init__(self): self.rows = []
+    def write_to_log(self, *a, **k): self.rows.append((k.get("seat"), (k.get("call_meta") or {}).get("request")))
+_seats = _Seats()
+for _agent in ("Sampled", "Local"):
+    FakeClient.calls.clear(); FakeClient.script[:] = SCRIPT
+    _mm.llm_stream(Prompts(), _seats, _Pane(), [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}], agent=_agent, chain_id="c", reasoning_models=["qwen4-35b-a3b"])
+    _seats.rows[-1] += (FakeClient.calls[-1].get("extra_body"),)
+FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content="x", finish="stop")]
+_mm.llm_call(_seats, [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}], agent="Sampled", chain_id="c")
+check("ModelManager on a vLLM seat: the seat's sampling reaches the request, on the stream and on the plain call, and the next seat's call carries none of it; "
+      "the log is handed the seat as the dispatcher resolved it - name, provider, temperature, max tokens - beside the settings as they went out",
+      _seats.rows[0] == ({"name": "Sampled", "provider": "vllm", "temperature": 0.7, "max_tokens": 8000},
+                         {"temperature": 0.7, "max_tokens": 8000, "reasoning_effort": "high", "top_p": 0.95, "top_k": 20}, {"top_p": 0.95, "top_k": 20})
+      and _seats.rows[1] == ({"name": "Local", "provider": "vllm", "temperature": 0, "max_tokens": 16000}, {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high"}, None)
+      and _seats.rows[2][0] == {"name": "Sampled", "provider": "vllm", "temperature": 0.7, "max_tokens": 8000}
+      and FakeClient.calls[-1].get("extra_body") == {"top_p": 0.95, "top_k": 20, "chat_template_kwargs": {"enable_thinking": False}}, (_seats.rows, FakeClient.calls[-1]))
 
 # a call logged under another name than its seat's (2026-11-15, the Pathfinder on the analyst's seat): the seat gives the
 # model and the effort, the label is what the log - and so the usage record - says made the call

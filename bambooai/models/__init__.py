@@ -124,13 +124,17 @@ class ModelManager:
         
         return model, provider, max_tokens, temperature, response_format, api_type
 
+    def _details(self, agent):
+        """A seat's `details` as the config holds them; {} for a seat it does not name."""
+        for item in self.config.get("agent_configs", []):
+            if item.get('agent') == agent:
+                return item.get('details') or {}
+        return {}
+
     def get_agent_reasoning_effort(self, agent):
         """The seat's configured effort word, or None when the config
         omits it (resolution then degrades to medium, warned once)."""
-        for item in self.config.get("agent_configs", []):
-            if item.get('agent') == agent:
-                return (item.get('details', {}) or {}).get('reasoning_effort')
-        return None
+        return self._details(agent).get('reasoning_effort')
 
     def get_model_name(self, agent):
         agent_configs = self.config.get("agent_configs", [])
@@ -281,6 +285,11 @@ class ModelManager:
             _set_props = getattr(provider_module, 'set_model_properties', None)
             if _set_props:
                 _set_props(self.get_model_properties().get(model) or {})
+            # The seat's `sampling`: further sampling settings for a server that takes them (vLLM), sent as they
+            # stand (2.10.0, docs/TRAINING_DESIGN.md section 4). The same channel, handed over unconditionally.
+            _set_sampling = getattr(provider_module, 'set_seat_sampling', None)
+            if _set_sampling:
+                _set_sampling(self._details(agent).get('sampling'))
             # the effort and the reasoning-model list for the non-streaming call, on the same per-thread channel, handed
             # over unconditionally; a provider without the hook keeps its default
             _set_call_reasoning = getattr(provider_module, 'set_call_reasoning', None)
@@ -306,7 +315,8 @@ class ModelManager:
                                               elapsed_time, tokens_per_second,
                                               cached_tokens=_cached,
                                               cache_write_tokens=_cache_write,
-                                              call_meta=_meta)
+                                              call_meta=_meta,
+                                              seat={'name': agent, 'provider': provider, 'temperature': temperature, 'max_tokens': max_tokens})
             return content_received
         else:
             raise ValueError(f"Unsupported provider: {provider}")
@@ -372,6 +382,11 @@ class ModelManager:
             _set_props = getattr(provider_module, 'set_model_properties', None)
             if _set_props:
                 _set_props(self.get_model_properties().get(model) or {})
+            # The seat's `sampling`: further sampling settings for a server that takes them (vLLM), sent as they
+            # stand (2.10.0, docs/TRAINING_DESIGN.md section 4). The same channel, handed over unconditionally.
+            _set_sampling = getattr(provider_module, 'set_seat_sampling', None)
+            if _set_sampling:
+                _set_sampling(self._details(agent).get('sampling'))
 
             # TURN-LEVEL RETRY ON A TRANSPORT DEATH.
             #
@@ -485,7 +500,8 @@ class ModelManager:
                                             elapsed_time, tokens_per_second,
                                             cached_tokens=_cached,
                                             cache_write_tokens=_cache_write,
-                                            call_meta=_meta)
+                                            call_meta=_meta,
+                                            seat={'name': agent, 'provider': provider, 'temperature': temperature, 'max_tokens': max_tokens})
 
             if tools:
                 # Pass only well-formed triplets to callers (strip meta & anything malformed)

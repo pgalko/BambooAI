@@ -20,6 +20,8 @@ docker_image_build_and_push.sh# test-battery residue (thread files and run logs 
 tests/delve_planner/storage/*
 tests/delve_planner/logs/*
 logs/*
+# training mode's records (docs/TRAINING_DESIGN.md): they hold pieces of the data and belong in no repository
+training/
 # kept on the box, never pushed (D14, phase 0 of docs/OSS_DESIGN.md)
 web_app/db_schema.sql
 docs/history/

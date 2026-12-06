@@ -18,7 +18,7 @@ import time
 
 import pandas as pd
 
-from bambooai import log_manager, web_output_manager, utils, executor_client, code_executor, dictation, documents, reading, web_search
+from bambooai import log_manager, web_output_manager, utils, executor_client, code_executor, dictation, documents, reading, training, web_search
 from bambooai.models import ModelManager
 from analyst import Session, Budget, NotebookStore
 from analyst import context as context_mod
@@ -83,6 +83,7 @@ class BambooAI:
         # generated datasets, in local or api mode
         self.executor = code_executor.CodeExecutor(mode=self.execution_mode, api_client=self.api_client, user_id=self.user_id)
         self._replay = {}                 # run id -> {"results", "plots", "datasets"} from the replay
+        self._record = None               # training mode: the record of the run under way (bambooai/record.py); None in normal use
         self._mode_label = 'Deep'
         self.df_name = ''
         self.df = df
@@ -243,7 +244,9 @@ class BambooAI:
         instance's own: a call made beside the analyses (next questions),
         which leaves the instance's chain alone. What was dictated since the
         last call is logged with this one, and its cost is in the call's
-        (_log_takes)."""
+        (_log_takes). In training mode the record of the run is told which
+        step the call is, and listens to the thinking text on its way to the
+        page (bambooai/record.py)."""
         if self.kill_signal or self._stop_event.is_set():
             raise ExecutionInterrupted("stopped by the user")
         chain = self.chain_id if chain is None else chain
@@ -251,7 +254,9 @@ class BambooAI:
         self._log_takes(chain)
         content = user if not image else [{"type": "text", "text": user}, {"type": "image_url", "image_url": {"url": "data:image/png;base64," + image}}]
         messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
-        text = self.llm_stream(None, self.log_and_call_manager, self.output_manager, messages,      # the first argument: no adapter reads it
+        self._expect("review" if review else "rewrite" if rewrite else "plain" if plain else "figures" if figures else "other" if seat or label else "turn")
+        text = self.llm_stream(None, self.log_and_call_manager,                                     # the first argument: no adapter reads it
+                               self._record.listen(self.output_manager) if self._record is not None else self.output_manager, messages,
                                agent=seat or (self._review_seat() if review else (self._rewrite_seat() if rewrite or plain else (self._figures_seat() if figures else self._seat()))),
                                chain_id=chain,
                                reasoning_models=self.reasoning_models, **({"reasoning_effort": effort} if effort else {}),
@@ -274,6 +279,12 @@ class BambooAI:
         ts = self.log_and_call_manager.token_summary
         summary = ts.get(chain) or ts.get(str(chain)) or {}
         return float(summary.get('total_cost', 0.0) or 0.0)
+
+    def _expect(self, step):
+        """Training mode: the record of the run under way is told what the next model call is - turn, review, figures,
+        plain, rewrite, read, search or other (bambooai/record.py). Nothing in normal use."""
+        if self._record is not None:
+            self._record.expect(step)
 
     # ------------------------------------------------------------- dictation
     def dictate(self, audio, fmt):
@@ -470,6 +481,7 @@ class BambooAI:
         # the pages the path's searches have numbered so far: a page keeps its number, whichever search finds it (0337)
         before = self.notebook.searches(str(self.chain_id)) if self.notebook is not None else []
         cost = self._chain_cost()
+        self._expect("search")
         result, _ = self._search_seat(None, self.log_and_call_manager, self.output_manager,
                                       self.chain_id, [{"role": "user", "content": query}],
                                       known=sources_mod.along(t.stdout for t in before))
@@ -521,6 +533,7 @@ class BambooAI:
             if self.kill_signal or self._stop_event.is_set():
                 raise ExecutionInterrupted("stopped by the user")
             messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+            self._expect("read")
             return self.models.llm_call(self.log_and_call_manager, messages, agent=self._reader_seat(), chain_id=self.chain_id)
 
         cost = self._chain_cost()
@@ -1249,6 +1262,8 @@ class BambooAI:
         run = self.notebook.runs.get(ev.get("run")) if self.notebook else None
         if run is None:
             return
+        if self._record is not None:
+            self._record.event(ev, run)                        # training mode: the run's record takes what the session stored
         kind = ev.get("type")
         if kind == "turn_start":
             seat = self._review_seat() if ev.get("review") else (self._figures_seat() if ev.get("figures") else (self._rewrite_seat() if ev.get("plain") else self._seat()))
@@ -1892,6 +1907,10 @@ class BambooAI:
                           data_description=self._data_description(), kernel_factory=self._new_kernel,
                           replay_runner=self._run_replay, map_inputs=self._map_inputs, saved=self._saved_analysis, plain_steps=True)
         try:
+            # training mode (docs/TRAINING_DESIGN.md, section 7): the run is recorded from here to the `finally` below -
+            # the log manager hands the record every model call. None in normal use and on the hosted service
+            self._record = self.log_and_call_manager.record = training.record_for(self.thread_id, self.chain_id, self.models.config,
+                                                                                  search=self._search is not None)
             if src is not None:
                 run = session.go_on(src.id, after, hint, run_id=str(self.chain_id), data=data_record, reran=reran)
             else:
@@ -1906,6 +1925,8 @@ class BambooAI:
             return None
         except Exception as exc:                               # noqa: BLE001
             logger.exception("Analyst session failed")
+            if self._record is not None:
+                self._record.raised = exc                      # for the run's record: what ended it
             status = getattr(exc, "status_code", None)
             if status == 402:
                 self.output_manager.display_error("The model provider account is out of credit (HTTP 402). Top up the OpenRouter balance and ask again.", chain_id=self.chain_id)
@@ -1932,6 +1953,9 @@ class BambooAI:
                     self.store.record(self.notebook, _run)      # the usage ledger's line (2026-10-31): the run's facts outlive its thread file
             except Exception:                                  # noqa: BLE001
                 logger.warning("The run's data record was not kept", exc_info=True)
+            if self._record is not None:                       # training mode: the run's summary, written once; the record ends with the run
+                self._record.end(self.notebook.runs.get(str(self.chain_id)) if self.notebook else None)
+                self._record = self.log_and_call_manager.record = None
         self._kernel_tip = run.id
 
         # what the reader sees: the tabs the browser already has

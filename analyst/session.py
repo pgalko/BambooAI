@@ -599,10 +599,15 @@ class Action:
     tool_call: bool = False    # read from a tool call the reply wrote in place of its marker lines (2026-10-18)
 
 
+def answered_by_budget(turn: Turn) -> bool:
+    """A SEARCH or READ that did not run: past the run's limit of them, the budget answered in its place."""
+    return (turn.stdout or "").startswith(f"({turn.kind} budget")
+
+
 def lookups_done(run: Run, kind: str) -> int:
     """The searches ('search') or document reads ('read') a run has made: its turns of that kind that ran - not one the
     budget answered."""
-    return sum(1 for t in run.turns if t.kind == kind and t.stdout and not t.stdout.startswith(f"({kind} budget"))
+    return sum(1 for t in run.turns if t.kind == kind and t.stdout and not answered_by_budget(t))
 
 
 def _draws_figure(code: str) -> bool:
@@ -1201,6 +1206,7 @@ class Session:
                         halt = (f"STOP: {failures} cells in a row have failed and the analysis could not get past this error. "
                                 "Write REPORT now with what stands: what was established before the failures, what the failing "
                                 "step was meant to add, and what remains unestablished.")
+                        self._ending(run, "failures", forced=True)
                         self.emit({"type": "turn_start", "run": run.id, "turn": turn_no + 1, "of": budget.turns})   # a card for the report (2026-10-08)
                         text, usage = self.llm(self.system, self._user_prompt(run, budget, turn_no, spent, halt + "\n\n" + extra, everything=True),
                                                effort=REPORT_EFFORT)
@@ -1296,6 +1302,7 @@ class Session:
                 return run
             elif action.verb == "report":
                 turn.text = action.arg
+                self._ending(run, "report" if not report_turn else "turns" if turn_no >= budget.turns else "dollars")
                 run.turns.append(turn)
                 self._emit_turn(run, turn)
                 self._finish(run, action.arg)
@@ -1350,6 +1357,7 @@ class Session:
         report_turn = final_turn if forced_by_review else budget.turns + 1
         if not forced_by_review and extra:
             final_extra = extra + "\n\n" + final_extra      # what the last turn produced rides with the ask: a failure's traceback, a lost reply's note
+        self._ending(run, "review" if forced_by_review else "turns", forced=True)
         self.emit({"type": "turn_start", "run": run.id, "turn": report_turn, "of": budget.turns})
         text, usage = self.llm(self.system, self._user_prompt(run, budget, final_turn, spent, final_extra, everything=True,
                                                               tail=REPORT_NOW if forced_by_review else ""),
@@ -1382,7 +1390,8 @@ class Session:
         # the report ends here: what the session says about it stands under it, and the plain version, written when the
         # person asks for it (rewrite), is made from the report alone
         run.report_end = len(report_text)
-        run.report = report_text + under(checks(self.nb, run, report_text, self.unit_text) + [figures_note])
+        said = checks(self.nb, run, report_text, self.unit_text)
+        run.report = report_text + under(said + [figures_note])
         # the replay: the host's runner when it has one (the app's executor, which also
         # yields the figures and the results text), else a fresh kernel
         if run.cells() and (self.replay_runner is not None or self.kernel_factory is not None):
@@ -1414,7 +1423,7 @@ class Session:
         if self.plain_steps:
             self._plain(run)
         run.status = "answered"
-        self.emit({"type": "report", "run": run.id, "text": run.report})
+        self.emit({"type": "report", "run": run.id, "text": run.report, "checks": said})      # the guards' lines as `checks` gives them: a host that records runs keeps them
         if run.replay_status:
             self.emit({"type": "replay_status", "run": run.id, "status": run.replay_status, "script": run.replay_script})
         self._save()
@@ -1789,6 +1798,13 @@ class Session:
         for, as the reach record reads it."""
         path = self.nb.path(run.id)
         return [r.question for r in path] + [h["text"] for r in path for h in r.hints or []]
+
+    def _ending(self, run: Run, why: str, forced: bool = False) -> None:
+        """Say how the run comes to its report, for a host that records runs (bambooai/record.py; the page takes no notice):
+        `why` - report, the analyst's own choice; turns or dollars, the limit that made the turn the report's; failures,
+        the failed cells in a row; review, the reviewer's verdict - and `forced` where the session asks for the report in
+        a call of its own."""
+        self.emit({"type": "ending", "run": run.id, "why": why, "forced": forced})
 
     def _emit_turn(self, run: Run, turn: Turn) -> None:
         ev = {"type": turn.kind, "run": run.id, "note": turn.note}
