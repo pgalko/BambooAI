@@ -72,6 +72,17 @@ check('intervals.js puts the athlete\'s folder on the window\'s record when a lo
   && dm.includes('intervalsOtherAthletePills(folder)') && dm.includes("The Data tab holds another athlete's data"), [cip.length, cap.length, (ijs.match(/intervalsOneAthlete\(/g) || []).length]);
 check('dataset-manager.css and memory.css are retired (not linked)', !html.includes("filename='css/dataset-manager.css'") && !html.includes("filename='css/memory.css'"));
 check('dialogs.css keeps the top-panel pill the dataset sheet provided', dcss.includes('.dataset-manager-pill'));
+// ---- training mode's group in the Dataset cache dialog (0410, docs/TRAINING_DESIGN.md section 8) ----
+check('the training group is made only where the page was told that training mode is on, and once: its list, a name box, one action, its status, the line that says the mode is on',
+  /function trainingGroup\(\) \{\s*if \(window\.TRAINING_MODE !== true \|\| document\.getElementById\('trainingDatasetList'\)\) return;/.test(dm)
+  && ['id="trainingDatasetList"', 'id="trainingLockName"', 'id="trainingLockButton"', 'id="trainingLockStatus"', '>Training datasets<', '>Lock what is on the Data tab<',
+      'Training mode is on. Runs in the page are recorded.', 'Nothing locked yet'].every(s => dm.includes(s)) && (dm.match(/<button[^>]*>/g) || []).filter(b => b.includes('trainingLock')).length === 1);
+check('the group asks the two routes of training mode, and neither where the mode is off; a dataset is never changed, so nothing in it removes one',
+  dm.includes("fetch('/training/datasets')") && dm.includes("fetch('/training/lock'") && /function loadLocked\(\) \{\s*trainingGroup\(\);\s*if \(window\.TRAINING_MODE !== true\) return;/.test(dm)
+  && !/training\/(remove|delete|unlock)/.test(dm));
+check('the template tells the page whether training mode is on, before the scripts, in a line that stays valid where the template is not rendered',
+  html.includes(`window.TRAINING_MODE = "{{ 'on' if training_mode else '' }}" === "on";`) && html.indexOf('window.TRAINING_MODE') < html.indexOf("filename='js/core.js'"));
+check('the training group has its styles in dialogs.css', ['.ds-locked', '.ds-locked-holds', '.ds-training-lock', '.ds-training-note'].every(c => dcss.includes('#datasetManagerModal ' + c)));
 // ---- 2.8: the old memory is retired - the Memory dialog and the rating step are gone, Save as favourite is one click ----
 const staticDir = path.join(__dirname, '..', '..', 'web_app', 'static');
 const allCss = ['styles.css', 'dialogs.css', 'shell.css', 'components.css', 'tabs.css'].map(f => fs.readFileSync(path.join(staticDir, 'css', f), 'utf8')).join('\n');

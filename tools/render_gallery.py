@@ -66,6 +66,7 @@ STATES = {
     'dlg_usage_analyses': "UsageUI.open(); setTimeout(()=>{ document.querySelector('.us-tabs [data-tab=analyses]').click(); setTimeout(()=>{ const it=document.querySelector('.us-list .it'); it && it.click(); }, 200); }, 300);",
     'dlg_workflows': "WorkflowModal.open();",
     'dlg_dataset': "document.getElementById('datasetManagerPill').click(); setTimeout(()=>{ const it=document.querySelector('#primaryDatasetList .dataset-item'); it && it.click(); }, 700);",
+    'dlg_dataset_training': "window.TRAINING_MODE = true; document.getElementById('datasetManagerPill').click(); setTimeout(()=>{ document.getElementById('trainingLockName').value = 'field-trial-2026'; }, 700);",     # training mode's group (0410)
     'dlg_sweatstack': "document.getElementById('sweatstackModal').style.display='flex'; document.getElementById('users-selection').innerHTML='<label class=\"user-option\"><input type=\"checkbox\" checked><svg class=\"check-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"><polyline points=\"20 6 9 17 4 12\"></polyline></svg><span>Athlete A</span></label><label class=\"user-option\"><input type=\"checkbox\"><svg class=\"check-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\"><polyline points=\"20 6 9 17 4 12\"></polyline></svg><span>Athlete B</span></label>';",
     'dlg_intervals': "showIntervalsModal(); document.getElementById('intervalsStartDate').value='2025-10-18'; document.getElementById('intervalsEndDate').value='2026-10-16';",     # the load dialogs' shared grammar (2026-10-16)
     'dlg_endura': "document.getElementById('enduraModal').style.display='flex'; document.getElementById('enduraRaceSelect').innerHTML='<option>Spring classic 2026</option>';",
@@ -126,6 +127,10 @@ def render_all(out, light=False):
     fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'synthesis.json'))))    # the synthesis of a thread and the answers of its steps (2026-11-29)
     fixtures.update(json.load(open(os.path.join(HERE, 'fixtures', 'edit.json'))))         # a report as the server keeps it, as written and changed by hand (0390)
     fixtures['/get_threads']['threads'][1]['synthesis'] = {'when': 1795950000, 'title': 'Regime B gives more grain than A on the same soil'}      # ... a saved thread with one: its card's button
+    fixtures['/training/datasets'] = {'datasets': [      # what is locked, as the route answers (0410): two invented datasets of the field trial
+        {'name': 'field-trial-6-seasons', 'locked_at_utc': '2026-12-06T02:10:00Z', 'rows': 720, 'columns': 9, 'bytes': 1843200,
+         'holds': {'primary': 1, 'auxiliary': 2, 'context': 1, 'codes': 1, 'codebook': 1, 'document': 1}},
+        {'name': 'field-trial-2025', 'locked_at_utc': '2026-11-30T21:45:00Z', 'rows': 240, 'columns': 9, 'bytes': 412000, 'holds': {'primary': 1, 'auxiliary': 1}}]}
     usage_fx = os.path.join(HERE, 'fixtures', 'usage.json')                               # the usage dialog's answers (2026-10-31): a synthetic month, made on demand
     if not os.path.exists(usage_fx):
         import subprocess; subprocess.run([sys.executable, os.path.join(HERE, 'usage_fixture.py'), usage_fx], check=True, env=dict(os.environ, PYTHONPATH=os.path.join(ROOT, 'tools', 'stack', 'fakepkgs')))

@@ -6,7 +6,8 @@
 // 6 m · 1 y - loading all datasets for the athlete or one dataset alone, from the store with the days not held downloaded;
 // and Clear, which takes the data out of the cache and off the Data tab; the pill's × takes a dataset off the tab alone.
 // Uploads and generated files keep their own groups. A load's window files are not listed: they are a run's inputs, shown on
-// the Data tab.
+// the Data tab. In training mode (docs/TRAINING_DESIGN.md §8) one more group stands under them: the locked datasets, a name
+// box and one action, Lock what is on the Data tab.
 window.DatasetManager = (function() {
     'use strict';
     
@@ -103,6 +104,8 @@ window.DatasetManager = (function() {
         if (tree) tree.addEventListener('click', handleTreeClick);
         const filter = document.getElementById('datasetFilter');
         if (filter) filter.addEventListener('input', () => renderTree());
+        document.addEventListener('click', e => { if (e.target.id === 'trainingLockButton') lockDataTab(); });                      // training mode: the one action
+        document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'trainingLockName') lockDataTab(); });
         document.addEventListener('click', function(e) {
             const b = e.target.closest('#datasetDetails [data-act]');
             if (!b || b.disabled) return;
@@ -494,9 +497,65 @@ window.DatasetManager = (function() {
         }
     }
     
+    // ---- training mode (docs/TRAINING_DESIGN.md §8): what is locked, and the lock --------------------------------------
+    // The group is drawn only where the page was told that training mode is on (window.TRAINING_MODE, set by the template
+    // from web_app/app.py): its routes exist only then. A dataset is never changed, so nothing here removes one.
+    function trainingGroup() {
+        if (window.TRAINING_MODE !== true || document.getElementById('trainingDatasetList')) return;
+        const panel = document.querySelector('#datasetManagerModal .dataset-list-panel');
+        if (!panel) return;
+        panel.insertAdjacentHTML('beforeend', `<div class="dataset-category ds-training">
+            <h4>Training datasets</h4>
+            <div id="trainingDatasetList"></div>
+            <div class="ds-training-lock"><input type="text" id="trainingLockName" class="ui-input" placeholder="Name for the dataset" autocomplete="off" spellcheck="false">
+            <button type="button" id="trainingLockButton" class="dataset-action-btn wide">Lock what is on the Data tab</button></div>
+            <div id="trainingLockStatus" class="ds-load-status" style="display:none"></div>
+            <div class="ds-training-note">Training mode is on. Runs in the page are recorded.</div>
+        </div>`);
+    }
+    function lockedLine(d) {
+        const h = d.holds || {}, some = (n, one) => n ? n + ' ' + one + (n === 1 ? '' : 's') : '';
+        const holds = [d.rows != null ? n_(d.rows) + ' rows × ' + n_(d.columns) + ' columns' : (h.primary ? 'a table' : 'no table'), some(h.auxiliary, 'file'), h.context ? 'notes' : '',
+                       some(h.document, 'document')].filter(Boolean).join(' · ');
+        const item = document.createElement('div');
+        item.className = 'dataset-item store-type ds-locked';
+        item.innerHTML = `<span class="dataset-item-name"><span title="${esc(d.name)}">${esc(d.name)}</span><span class="ds-locked-holds">${esc(holds)}</span></span>` +
+            `<span class="dataset-size"><span>${mb(d.bytes)}</span><span>${esc(typeof localIsoDay === 'function' ? localIsoDay(new Date(d.locked_at_utc)) : String(d.locked_at_utc || '').slice(0, 10))}</span></span>`;
+        return item;
+    }
+    function showLocked(datasets) {
+        const list = document.getElementById('trainingDatasetList');
+        if (!list) return;
+        list.innerHTML = datasets.length ? '' : '<div class="dataset-empty">Nothing locked yet</div>';
+        datasets.forEach(d => list.appendChild(lockedLine(d)));
+    }
+    function loadLocked() {
+        trainingGroup();
+        if (window.TRAINING_MODE !== true) return;
+        window.authService.fetch('/training/datasets').then(r => r.ok ? r.json() : null).then(d => { if (d) showLocked(d.datasets || []); }).catch(() => {});
+    }
+    async function lockDataTab() {
+        const box = document.getElementById('trainingLockName'), button = document.getElementById('trainingLockButton'), status = document.getElementById('trainingLockStatus');
+        if (!box || !button || !status || button.disabled) return;
+        const say = (kind, text) => { status.style.display = ''; status.className = 'ds-load-status ' + kind; status.textContent = text; };
+        button.disabled = true;
+        say('loading', 'Locking…');
+        try {
+            const r = await window.authService.fetch('/training/lock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: box.value.trim() }) });
+            const d = await r.json().catch(() => ({}));
+            say(r.ok ? 'success' : 'error', d.message || (r.ok ? 'Locked.' : 'The dataset could not be locked.'));
+            if (r.ok) { box.value = ''; showLocked(d.datasets || []); }
+        } catch (e) {
+            say('error', 'The dataset could not be locked.');
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     function loadDatasets() {
         // Show loading state
         showLoadingState();
+        loadLocked();                                                              // training mode: the locked datasets, beside the cache's
         
         // Fetch cache data from backend - and the athletes with a key (2026-10-30), for those with nothing held yet and for the key on each pane
         Promise.all([window.authService.fetch('/cache/inspect', { method: 'GET' }),

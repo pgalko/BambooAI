@@ -38,14 +38,14 @@ from browse import open_page                               # noqa: E402
 passed, failed = [], []
 
 WALKS = ("common", "dictation", "simplify", "synthesis", "pathfinder", "next_questions", "saved", "tutor", "draft",
-         "explain", "edit", "plots", "records")
+         "explain", "edit", "plots", "records", "lock")
 JOURNEY = ("opening", "first_analysis", "code_trace", "documents_and_chains", "synthesis_and_save", "routines",
            "routine_runs", "data_and_plots", "branches", "usage_and_memory", "routine_without_data", "pathfinder",
-           "tutor", "draft", "explain", "edit", "dictation", "closing")
+           "tutor", "draft", "explain", "edit", "dictation", "lock", "closing")
 # What no name shows: a scene goes on in the page, and in the app behind it, where the scenes before it stopped - so it needs them all, unless it is said here what
 # it leans on instead. Each of these was walked so: a scene that makes a workflow of its own and reads nothing the walk kept leans on nothing; one that works on the
 # analysis another scene left on screen leans on that scene.
-LEANS = {"draft": (), "explain": ("draft",), "edit": ("explain",), "dictation": ()}
+LEANS = {"draft": (), "explain": ("draft",), "edit": ("explain",), "dictation": (), "lock": ()}
 UNSEEN = {scene: LEANS.get(scene, JOURNEY[:k]) for k, scene in enumerate(JOURNEY[:-1])}
 FOLDER = os.path.join(ROOT, "tests", "e2e", "stack_journey")
 sys.path.append(os.path.join(ROOT, "tests"))
@@ -58,6 +58,8 @@ edition = "local" if "--edition" in sys.argv and sys.argv[sys.argv.index("--edit
 compute = sys.argv[sys.argv.index("--compute") + 1] if "--compute" in sys.argv else "orchestrator"
 vendor.prepare(fetch=bool(os.environ.get("CI")))    # a runner has network and no node_modules: fetch the page's libraries
 workdir = tempfile.mkdtemp(prefix=f"bamboo_e2e_{edition}_")
+os.environ["BAMBOO_TRAINING"] = "on"                 # the whole walk runs with training mode's switch on (docs/TRAINING_DESIGN.md): every run of the self-hosted
+                                                     # edition is recorded and behaves as before; the hosted service ignores the switch (the scene `lock`)
 mod = harness_models.load("field_trial")
 q1, q2 = mod.QUESTIONS[0], mod.QUESTIONS[1]
 USER = "local" if edition == "local" else "localuser"        # BAMBOO_USER in the local edition; the Auth0 stand-in's id in the hosted one

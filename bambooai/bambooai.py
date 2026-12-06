@@ -87,6 +87,7 @@ class BambooAI:
         # what a runner sets for an episode (bambooai/runner.py; the page leaves them as they are): whether the figures step
         # follows the report, whether the steps are put into plain words, and what the episode is, for its record
         self.figures, self.plain_steps, self.episode = True, True, None
+        self.locked = None                # training mode: what was last locked from the Data tab (bambooai/training.py), for a run's record
         self._mode_label = 'Deep'
         self.df_name = ''
         self.df = df
@@ -1916,7 +1917,7 @@ class BambooAI:
             # the log manager hands the record every model call. None in normal use and on the hosted service
             self._record = self.log_and_call_manager.record = training.record_for(self.thread_id, self.chain_id, self.models.config,
                                                                                   search=self._search is not None, figures=self.figures,
-                                                                                  episode=self.episode)
+                                                                                  episode=self.episode or training.locked_on(self))
             if src is not None:
                 run = session.go_on(src.id, after, hint, run_id=str(self.chain_id), data=data_record, reran=reran)
             else:

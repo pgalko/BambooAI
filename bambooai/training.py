@@ -11,11 +11,16 @@ line says, and the log says so once: a record holds pieces of the data, and no s
 Everything the mode writes stands under training/ in the working folder. Every part asks `on()`.
 
 A dataset is a folder that never changes (section 8): its files and a description of them, dataset.json. `dataset` reads
-the description, `verify` holds the files against it."""
+the description, `verify` holds the files against it. `lock` writes one: `data_tab` takes what a host has on its Data
+tab, `lock_data_tab` locks that under a name, `locked` lists what the page's dialog shows."""
 import hashlib
+import io
 import json
 import os
+import re
+import shutil
 import subprocess
+import time
 
 from logger_config import get_logger
 logger = get_logger(__name__)
@@ -24,6 +29,8 @@ SWITCH = "BAMBOO_TRAINING"
 ROOT = "training"               # in the working folder: sessions/ for the runs made in the page, datasets/ for the datasets; runs/ later
 DESCRIPTION = "dataset.json"
 ROLES = ("primary", "auxiliary", "context", "codes", "codebook", "document")      # what a file of a dataset is (section 8)
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*$")         # a dataset's name: a folder's, with nothing to quote on a command line
+PLACES = {"primary": "primary.parquet", "codebook": "codebook.json"}        # where a locked file of these roles stands in its folder; the others under files/ and documents/
 _told = []                      # the hosted service has been told that the switch is ignored: once
 
 
@@ -92,7 +99,7 @@ def dataset(place) -> dict:
         if role not in ROLES or not isinstance(path, str) or not path:
             raise ValueError(f"{said['name']}: each file needs a path and a role, one of {', '.join(ROLES)}")
         key = "shown_as" if role == "primary" else "placed_at"
-        named = item.get(key) or os.path.basename(path)
+        named = item[key] if role == "primary" and isinstance(item.get(key), str) else item.get(key) or os.path.basename(path)     # a main table may be shown with no name
         source = os.path.normpath(os.path.join(place, path))
         if os.path.isabs(path) or not source.startswith(place + os.sep) or os.path.isabs(named) or ".." in named.replace("\\", "/").split("/"):
             raise ValueError(f"{said['name']}: {path} must be a file of the dataset's own folder, put at a place under the user's files")
@@ -120,6 +127,144 @@ def verify(described) -> dict:
 def listing(described) -> dict:
     """A description as a record keeps it: without this machine's own paths."""
     return {**{k: v for k, v in described.items() if k != "folder"}, "files": [{k: v for k, v in f.items() if k != "source"} for f in described["files"]]}
+
+
+def lock(name, parts, source=None) -> dict:
+    """A dataset locked under `name` (section 8): a folder of its own under training/datasets/, each part written into it
+    and, beside them, the description with every file's fingerprint. `parts`, in the order they are listed: each a
+    dict with its `role`, its `bytes` and its `name` - what the page shows the main table as, a file's place under the
+    user's files, a document's file name - and, for the main table, its `rows` and `columns`. The folder appears under
+    its name whole, or not at all. Returns the description. ValueError for a name that cannot be a folder's or is in
+    use - a dataset is never changed -, and where there is nothing to lock."""
+    from bambooai import record
+    if not isinstance(name, str) or not NAME.match(name):
+        raise ValueError("A dataset's name is made of letters, digits, dots, dashes and underscores, and begins with a letter or a digit.")
+    final = os.path.join(folder("datasets"), name)
+    if os.path.exists(final):
+        raise ValueError(f"A dataset named {name} is locked already, and a dataset is never changed. Lock under another name.")
+    if not parts:
+        raise ValueError("There is nothing on the Data tab to lock.")
+    made, files = final + ".part", []
+    shutil.rmtree(made, ignore_errors=True)
+    try:
+        for part in parts:
+            role, shown = part["role"], part["name"]
+            if role != "primary" and (not shown or os.path.isabs(shown) or ".." in shown.replace("\\", "/").split("/")):
+                raise ValueError(f"{shown!r} is no place under the user's files.")
+            path = PLACES.get(role) or ("documents/" + os.path.basename(shown) if role == "document" else "files/" + shown.replace("\\", "/"))
+            if any(path == item["path"] for item in files):                 # two documents of one name
+                path = f"{os.path.dirname(path)}/{len(files) + 1}-{os.path.basename(path)}"
+            os.makedirs(os.path.dirname(os.path.join(made, path)), exist_ok=True)
+            with open(os.path.join(made, path), "wb") as fh:
+                fh.write(part["bytes"])
+            files.append({"role": role, "path": path, "shown_as" if role == "primary" else "placed_at": shown,
+                          **{key: part[key] for key in ("rows", "columns") if part.get(key) is not None}, "sha256": hashlib.sha256(part["bytes"]).hexdigest()})
+        described = {"schema_version": "1.0", "name": name, "locked_at_utc": record.utc(time.time()), "bambooai": build(), "source": source or {"kind": "upload"},
+                     "files": files}
+        with open(os.path.join(made, DESCRIPTION), "w", encoding="utf-8") as fh:
+            json.dump(described, fh, ensure_ascii=False, indent=1)
+        dataset(made)                                                   # read as a run will read it: what cannot be run is not locked
+        os.rename(made, final)
+    except BaseException:
+        shutil.rmtree(made, ignore_errors=True)
+        raise
+    return described
+
+
+def locked() -> list:
+    """The datasets locked in the page, newest first, for its dialog: each with its name, when it was locked, its size in
+    bytes, the main table's rows and columns, and how many files it holds of each role. A folder made by hand or by a
+    generator has no time of locking and is not listed; one whose description cannot be read is passed over."""
+    out, root = [], folder("datasets")
+    for name in (name for name in os.listdir(root) if not name.endswith(".part")):
+        try:
+            described = dataset(os.path.join(root, name))
+        except ValueError:
+            continue
+        if described.get("locked_at_utc"):
+            main, holds = next((item for item in described["files"] if item["role"] == "primary"), {}), {}
+            for item in described["files"]:
+                holds[item["role"]] = holds.get(item["role"], 0) + 1
+            out.append({"name": described["name"], "locked_at_utc": described["locked_at_utc"], "rows": main.get("rows"), "columns": main.get("columns"), "holds": holds,
+                        "bytes": sum(os.path.getsize(item["source"]) for item in described["files"] if os.path.isfile(item["source"]))})
+    return sorted(out, key=lambda one: (one["locked_at_utc"], one["name"]), reverse=True)
+
+
+def data_tab(host) -> tuple:
+    """What is on a host's Data tab, as `lock` takes it - (parts, source): the main table as it stands in memory, as
+    parquet, so that its column types go with it; each file beside it as its bytes, at the place it has under the
+    user's files; the person's list of codes, where the files hold notes; the documents of the host's thread, as they
+    were uploaded. `source` says how the data came: an upload, or an integration and its window. ValueError where the
+    executor does not hand a part back."""
+    from analyst import codebook
+    from bambooai import documents
+    parts, seen = [], host._data_record()
+    client = host.api_client if host.execution_mode == "api" else None
+
+    def fetched(what, **asked):
+        got = client.export(**asked)
+        if got is None:
+            raise ValueError(f"{what} could not be fetched from the executor. An executor image from before this release has no route for it: "
+                             "restart `bambooai serve`, which builds the new one.")
+        return got
+
+    if host.df_id and client is not None:
+        table = fetched("The main table", df_id=host.df_id)
+    elif host.df is not None:
+        held = io.BytesIO()
+        host.df.to_parquet(held)
+        table = held.getvalue()
+    else:
+        table = None
+    if table is not None:
+        parts.append({"role": "primary", "name": host.df_name or "", "bytes": table, "rows": seen.get("rows"), "columns": len(seen.get("columns") or []) or None})
+    notes, codes = host._context_paths()
+    under = "/".join(("datasets", host.user_id or "", ""))                # the user's files, as the kernel sees them
+    for path in (path for path in host.auxiliary_datasets or [] if path):
+        place = path.replace("\\", "/")
+        place = place.split(under, 1)[1] if under in place else os.path.basename(place)
+        if client is not None:
+            held = fetched(os.path.basename(place), path=path)
+        else:
+            with open(path, "rb") as fh:
+                held = fh.read()
+        parts.append({"role": "context" if path == notes else "codes" if path == codes else "auxiliary", "name": place, "bytes": held})
+    book = codebook.path_for(host._user_storage())
+    if notes and os.path.isfile(book):                                  # the count of codes in the prompt reads as it did in the page
+        with open(book, "rb") as fh:
+            parts.append({"role": "codebook", "name": os.path.basename(book), "bytes": fh.read()})
+    folder_of = host._documents_dir()
+    for entry in documents.load_manifest(folder_of).get("documents", []):
+        with open(os.path.join(folder_of, entry["id"], "original" + os.path.splitext(entry["file"])[1].lower()), "rb") as fh:
+            parts.append({"role": "document", "name": entry["file"], "bytes": fh.read()})
+    load = seen.get("load") or {}
+    kind = load.get("source") or seen.get("source") or "file"
+    if kind in ("file", "frame", "csv", "none"):
+        return parts, {"kind": "upload"}
+    window = {"window": [load["start_date"], load["end_date"]]} if load.get("start_date") and load.get("end_date") else {}
+    return parts, {"kind": "integration", "integration": kind, **window}
+
+
+def _held(host) -> tuple:
+    """What a host's Data tab holds, to tell whether it has changed: the main table, the files beside it, its thread's documents."""
+    from bambooai import documents
+    return (host.df_id, tuple(host.auxiliary_datasets or ()), tuple(entry.get("sha256") for entry in documents.load_manifest(host._documents_dir()).get("documents", [])))
+
+
+def lock_data_tab(host, name) -> dict:
+    """Lock what is on a host's Data tab under `name`. The host remembers it, so that a run made in the page while the
+    Data tab holds the same things says in its record which dataset it was made on (section 11)."""
+    parts, source = data_tab(host)
+    described = lock(name, parts, source)
+    host.locked = (_held(host), described)
+    return described
+
+
+def locked_on(host):
+    """For the record of a run made in the page: the locked dataset the run is made on, as an episode's facts name one -
+    what was last locked from this Data tab, while the tab holds the same things. None otherwise."""
+    remembered = getattr(host, "locked", None)
+    return {"dataset": remembered[1]} if remembered and remembered[0] == _held(host) else None
 
 
 def record_for(thread, chain, config, search=False, figures=True, episode=None):

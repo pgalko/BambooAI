@@ -294,10 +294,16 @@ check("the model's server not reached ends the episode the same way: to be run a
 H.SCENARIO = Script(cell("print(1)"), REPORT)
 code, lines, summary, calls, folder = run({"task_id": "ft-008", "prompt": "Count.", "data": None})
 check("an episode run again replaces its earlier record", code == 0 and summary["termination"]["status"] == "completed" and summary["infra_error"] is None and len(lines) == 2, (code, summary["termination"]))
-documents = made("with-a-document", TWO + [{"role": "document", "path": "notes_of_mine.txt"}])
-check("a dataset with a document is refused for now, with a line that says so - and no record is made of what was never an episode",
-      "documents cannot be run yet" in refused(runner.episode, runner.task(TASK), os.path.join(RESULT, "episodes", "ft-009", "0"), CONFIG, documents)
-      and not os.path.exists(os.path.join(RESULT, "episodes", "ft-009")))
+made("with-a-document", TWO + [{"role": "document", "path": "notes_of_mine.txt"}])
+H.SCENARIO = Script(cell("print(open('datasets/local/documents/D1/text.md').read().splitlines()[0])"), REPORT)
+code, lines, summary, calls, folder = run({"task_id": "ft-009", "prompt": "What do the notes hold?", "data": "with-a-document"})
+check("a dataset's document is attached to the episode's thread as an upload in the page is: the prompt carries its map, and a cell opens its text in the kernel",
+      code == 0 and summary["termination"]["status"] == "completed" and "Documents attached to this thread (1)." in calls[0][-1]["content"]
+      and "D1 - notes_of_mine.txt" in calls[0][-1]["content"] and lines[0]["execution"]["stdout"].startswith("# D1 - notes_of_mine.txt"), (code, lines[0]["execution"]))
+sheet = made("with-a-sheet", TWO + [{"role": "document", "path": "older_table.csv"}])
+check("a document of a kind a thread would refuse stops the episode before it starts, with a line that says so - and no record is made of what was never an episode",
+      "older_table.csv" in refused(lambda: runner.episode(runner.task(TASK), os.path.join(RESULT, "episodes", "ft-010b", "0"), CONFIG, sheet, compute="local"))
+      and not os.path.exists(os.path.join(RESULT, "episodes", "ft-010b")))
 
 # ---------------------------------------------------------------------------------------------------- the person's list of codes
 class Host:
@@ -319,7 +325,7 @@ notes = made("with-notes", TWO + [{"role": "context", "path": "context_notes_202
 written(os.path.join(notes, "context_notes_2026-01-01_to_2026-06-30.csv"), "id,kind,date,text\nC.1,note,2026-01-03,wet week\n")
 written(os.path.join(notes, "codebook.json"), {"codes": []})
 _host = Host(os.path.join(BASE, "placed"))
-runner.place(_host, training.verify(training.dataset(notes)))
+runner.place(_host, training.verify(training.dataset(notes)), "1")
 check("a dataset's files are put where the page puts them: the table loaded and named, each file beside it as its bytes at its place under the user's files, the notes "
       "under the name BambooAI knows them by, and the person's list of codes where the notes' codes are counted from",
       len(_host.df) == 720 and _host.df_name == FT.DATASET_NAME and _host.load_params == {"source": "file", "name": FT.DATASET_NAME, "df_id": _host.df_id}
@@ -370,6 +376,10 @@ check("where it cannot start the command ends with a line that says why: more th
       "no KEY=VALUE, a task file that cannot be read",
       all(isinstance(c, str) and c.startswith("bambooai: ") for c in cannot) and "--task ID" in cannot[0] and "no task 'ft-404'" in cannot[1] and "no dataset" in cannot[2]
       and "--config FILE" in cannot[3] and "KEY=VALUE" in cannot[4] and "line 2" in cannot[5], cannot)
+template = written(os.path.join(BASE, "LLM_CONFIG_template.json"), {"performance_agent_configs": [{"agent": "Analyst"}], "model_properties": {}})
+check("a file that holds no seats - the template of seats by tier, say - is refused as a config before anything runs, with where the page's own config is",
+      "holds no seats" in str(command(LIST, "--out", OUT, "--task", "ft-002", "--config", template, "--compute", "local")[0])
+      and "holds no seats" in str(command(LIST, "--out", OUT, "--task", "ft-002", "--config", written(os.path.join(BASE, "not_json.json"), "{"), "--compute", "local")[0]))
 
 # ---------------------------------------------------------------------------------------------------- an executor of its own
 BIN, LOG = os.path.join(BASE, "bin"), os.path.join(BASE, "docker.log")

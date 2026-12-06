@@ -23,6 +23,7 @@ for a machine without Docker: the kernel in a subprocess here, no isolation, no 
 Nothing here reads /etc/bambooai or the hosted box's gunicorn configuration.
 """
 import argparse
+import json
 import os
 import re
 import secrets
@@ -454,6 +455,13 @@ def _training(a):
     config = a.config or os.path.join(home, "config", user, "LLM_CONFIG.json")
     if not os.path.isfile(config):
         raise ValueError(f"no config file at {config}: name the setup's with --config FILE")
+    try:
+        with open(config, encoding="utf-8") as fh:
+            seats = json.load(fh).get("agent_configs")
+    except (ValueError, AttributeError):
+        seats = None
+    if not seats:                                           # the template of seats by tier, say: every episode would fail on its first call
+        raise ValueError(f"{config} holds no seats (agent_configs): it is no setup's config. The page's own is config/<user>/LLM_CONFIG.json in the working folder.")
     problem = docker_ready() if compute == "docker" else None
     if problem:
         raise ValueError(problem.replace("bambooai serve --compute local", f"bambooai {a.cmd} --compute local"))

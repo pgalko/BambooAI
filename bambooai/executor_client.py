@@ -144,6 +144,18 @@ class ExecutorAPIClient:
             self.log_to_file(f"read_aux_dataset error: {exc}")
         return None
 
+    def export(self, df_id: str = None, path: str = None) -> Optional[bytes]:
+        """What the executor holds, as a file's bytes (the lock of training mode, bambooai/training.py): the main table as
+        parquet, or a file beside it as it is. None when the image lacks the route (before v80) or the thing is not there."""
+        try:
+            r = requests.get(f"{self.base_url}/cache/export", params={'df_id': df_id} if df_id else {'path': path}, timeout=600)
+            if r.status_code == 200:
+                return r.content
+            self.log_to_file(f"export failed: {r.status_code} {r.text[:200]}")
+        except Exception as exc:                                # noqa: BLE001
+            self.log_to_file(f"export error: {exc}")
+        return None
+
     def upload_dataset(self, name: str, stream, df_id: str, content_type: str = 'application/octet-stream') -> None:
         """Put a main table on the executor under `df_id`: the file as it is, read there by the type its name ends in. The
         page's upload and a runner's episode (bambooai/runner.py) both come here. Raises where the executor does not take it."""

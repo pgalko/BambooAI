@@ -1,7 +1,7 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-steps 1 to 5 of section 18 (patches 0405 to 0409). Where a step settled more than this text said, it stands
+steps 1 to 6 of section 18 (patches 0405 to 0410). Where a step settled more than this text said, it stands
 under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
@@ -293,8 +293,8 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
 
 **As built (patch 0407).**
 
-- **A dataset with a `document` cannot be run yet.** The runner refuses it with a line that says so. Documents
-  come with the lock (step 6); the first task bank has none (decision 19).
+- **A dataset with a `document`** is run since patch 0410 (the lock, below). Until then the runner refused one.
+  The first task bank has none (decision 19).
 - **A file's fingerprint** is checked where the description gives one. Where it gives none, the file's own is
   taken at the run and written to the record. A listed file that is not there is the same fault as a changed
   one: `dataset_changed`.
@@ -305,6 +305,43 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
 - **A `codebook` file** is put where the notes' codes are counted from.
 - **A description is checked for its form before anything runs**: a name, a list of files, a known role and a
   path for each, at most one main table, one notes file, one codes file and one list of codes.
+
+**As built (patch 0410): the lock.**
+
+- **In the page.** With training mode on, the Dataset cache dialog has the group *Training datasets* under its
+  lists: the locked datasets, a name box and the action *Lock what is on the Data tab*. Each dataset shows its
+  name, what it holds, its size and the day it was locked. Enter in the name box does what the button does.
+- **A name** is made of letters, digits, dots, dashes and underscores, and begins with a letter or a digit. A
+  name in use is refused: a dataset is never changed.
+- **The folder** is `training/datasets/<name>/` in the working folder: `primary.parquet`, the other files under
+  `files/` at the place each had under the user's files, the documents under `documents/` as they were uploaded,
+  the person's list of codes as `codebook.json`, and `dataset.json`. It appears under its name whole, or not at
+  all.
+- **`dataset.json`** has `bambooai` (`version`, `commit`) where the example above shows `bambooai_version`: the
+  same two facts as in a record. `subject` is not written for data from an integration, because the page does
+  not know it.
+- **The main table** is fetched from the executor as parquet by a new read-only route, `GET /cache/export`
+  (image v80). The same route hands back a file beside the table as its bytes: the route that was there reads
+  text and stops at 8 MB. Where the kernel runs on this machine the table is written from memory.
+- **A main table shown with no name** (data from an integration) is locked with `"shown_as": ""`, and a run
+  shows it with no name, as the page did.
+- **The person's list of codes** is locked where the Data tab holds notes.
+- **Documents** are those of the thread the page is on. In an episode they are attached to the episode's thread
+  in the order listed, by the function the page's upload uses, and so are numbered anew: D1, D2, and so on. A
+  document that a thread would refuse (its kind, its size, a fifth one) stops the episode before it starts.
+- **The same prompt.** A test locks a Data tab that holds a table, a file, notes with their codes, the list of
+  codes and a document. It runs an episode on the locked dataset and holds the episode's first prompt against
+  the page's: the same text, to the letter.
+- **A run in the page on locked data** says so: `input_spec.dataset` in its record is the dataset's
+  description, while the Data tab holds what was locked. A changed Data tab is no longer that dataset.
+- **Only what was locked in the page is listed** in the dialog. A folder made by hand or by a generator has no
+  time of locking and is not shown there.
+- **The two routes** are `GET /training/datasets` and `POST /training/lock`. They exist only where training mode
+  is on. On the hosted service they do not exist and the group is not drawn, whatever the switch says.
+- **An executor image from before v80** cannot hand the table back. The lock then says so, and what to do:
+  restart `bambooai serve`, which builds the new image.
+- **A config that holds no seats** is refused by `run` and `episode` before anything runs. The template of seats
+  by tier in the working folder is such a file. The page's own config is `config/<user>/LLM_CONFIG.json`.
 
 ### 9. The task list
 
@@ -916,10 +953,12 @@ be worked out by hand, give the known table. Two folders the runner made with th
 as they were written.
 
 **Lock.** The routes; the dialog in the page's test suite; the gallery, both themes; in the walk, a dataset
-locked from the Data tab and a task then run on it.
+locked from the Data tab and a task then run on it. Built (patch 0410): `tests/analyst/test_lock.py`; four checks
+in `tests/analyst/test_dialogs.js`; the gallery's state `dlg_dataset_training`; the walk's scene `lock`. The whole
+walk now runs with training mode's switch on, in both editions.
 
 **Hosted.** With `AUTH_MODE=auth0` and the switch on: nothing is recorded, the group is not drawn, the routes do
-not exist.
+not exist. Built (patch 0410): the walk's scene `lock` in the hosted edition.
 
 **The specification's own checklist** (its section 8), each line and where it is met:
 
@@ -952,7 +991,7 @@ Each step is one patch that leaves everything working.
 4. **The batch.** `bambooai run`: repeats, workers, resume, the index, the exit codes, the containers a killed
    command left behind. Built: patch 0408.
 5. **The comparison.** `bambooai compare`, with marks. Built: patch 0409.
-6. **Lock.** The executor's route (v80), the two routes of the dialog, the group.
+6. **Lock.** The executor's route (v80), the two routes of the dialog, the group. Built: patch 0410.
 7. **Tokens.** The server's side is tested (section 14).
 8. **The release.** README, this document shipped, the retired list, 2.10.0.
 
@@ -1118,6 +1157,7 @@ Better with the step each belongs to, so that a fault shows while its patch is f
 | One episode from the command line, in a container of its own | After step 3 |
 | Two episodes at once, each in its own container, with no file of one in the other | After step 4 |
 | Two result folders of real runs side by side in one table | After step 5 |
+| A dataset locked from the Data tab with real Docker (image v80), and an episode then run on it | After step 6 |
 | Tokens in the record, against the real server | After step 7 |
 
 The pipeline's first phase, the task bank, does not have to wait for the build. A dataset folder and a task

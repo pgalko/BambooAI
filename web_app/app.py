@@ -55,6 +55,7 @@ from simplify_routes import simplify_bp
 from report_routes import report_bp
 from synthesis_routes import synthesis_bp
 from dictation_routes import dictation_bp
+from bambooai import training
 
 # Logs
 from logger_config import setup_logging, get_logger
@@ -232,6 +233,9 @@ app.register_blueprint(simplify_bp)
 app.register_blueprint(report_bp)
 app.register_blueprint(synthesis_bp)
 app.register_blueprint(dictation_bp)
+if training.on():                                         # training mode (docs/TRAINING_DESIGN.md, section 7): the Dataset cache dialog's two routes are there only then
+    from training_routes import training_bp
+    app.register_blueprint(training_bp)
 
 # Initialize authentication
 init_auth(app)
@@ -756,6 +760,7 @@ def index():
     payment_status = request.args.get('payment')
     common_context['payment_status'] = payment_status
     common_context['max_auxiliary_datasets'] = MAX_AUXILIARY_DATASETS     # the one limit, read by the page (2026-10-16)
+    common_context['training_mode'] = training.on()                       # the Dataset cache dialog draws its training group only then
     
     return render_template('index.html', **common_context)
 

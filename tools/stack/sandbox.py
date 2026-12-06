@@ -9,6 +9,7 @@ faked. On a full venv it installs nothing.
 import importlib.abc
 import importlib.machinery
 import importlib.util
+import pickle
 import sys
 import types
 
@@ -66,4 +67,46 @@ def install(extra=()):
             missing.append(n)
     if missing:
         sys.meta_path.insert(0, _Finder(missing))
+    parquet()
     return missing
+
+
+PARQUET_MARK = b"PARQUET-STAND-IN\n"
+
+
+def parquet():
+    """Where pyarrow is absent, give pandas a stand-in for the parquet file: a frame written with to_parquet and read
+    with read_parquet comes back whole - its values, its column types, its index. The lock of training mode saves the
+    main table as parquet (docs/TRAINING_DESIGN.md, section 8); with this the lock, and a run on a locked dataset, can
+    be tested on a machine without the engine. The file is a pickle behind a mark, written and read by the tests alone.
+    With pyarrow installed nothing is touched. Returns whether the stand-in is in place."""
+    import pandas as pd
+    try:
+        import pyarrow
+        if isinstance(getattr(pyarrow, "__version__", None), str):
+            return False
+    except Exception:                                       # noqa: BLE001
+        pass
+
+    def to_parquet(self, path=None, *args, **more):
+        held = PARQUET_MARK + pickle.dumps(self)
+        if path is None:
+            return held
+        if hasattr(path, "write"):
+            path.write(held)
+        else:
+            with open(path, "wb") as fh:
+                fh.write(held)
+
+    def read_parquet(path, *args, **more):
+        if hasattr(path, "read"):
+            held = path.read()
+        else:
+            with open(path, "rb") as fh:
+                held = fh.read()
+        if not held.startswith(PARQUET_MARK):
+            raise ValueError("not a parquet file the stand-in wrote")
+        return pickle.loads(held[len(PARQUET_MARK):])
+
+    pd.DataFrame.to_parquet, pd.read_parquet = to_parquet, read_parquet
+    return True

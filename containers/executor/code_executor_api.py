@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_file, send_from_directory
 import io
 import os
 import sys
@@ -44,7 +44,7 @@ pa.set_cpu_count(3)
 
 intervals_jobs = {}
 
-EXECUTOR_BUILD = '2026-11-25 v79 (the size the cache gives a frame is its arrays and each object once, from a sample of its rows - no row by row count at every put; the kernel saves a large state in half the time and less - text columns in blocks, hashing in threads - and freed memory goes back to the system after a load, since v78; a state gone back to holds the rows of the dataset in the order a cell gave them, since v77; a RESULT names what its bounds are - interval="range" - where they are no confidence interval, since v76; since v75 the kernel keeps its whole state after every cell - data, functions, classes, the random generators - and goes back to any of them, /kernel/goto; cloudpickle in the image; a load asked for one athlete under another athlete\'s key is refused since v74; the window each dataset covered on the record since v73, so a load to today reads as ending today; the Dataset cache dialog redesigned in v72: one line per dataset with its columns, a load of one dataset alone (with_frame off), earlier loads deleted at start; a load from the store alone since v71; the feeds in the store since v68, datasets by subject since v67)'   # bumped with every image-bearing ship; reported by /health
+EXECUTOR_BUILD = '2026-12-06 v80 (/cache/export hands the main table back as parquet, or a file beside it as its bytes - one read-only route, for the lock of training mode; the size the cache gives a frame is its arrays and each object once, from a sample of its rows - no row by row count at every put, since v79;  the kernel saves a large state in half the time and less - text columns in blocks, hashing in threads - and freed memory goes back to the system after a load, since v78; a state gone back to holds the rows of the dataset in the order a cell gave them, since v77; a RESULT names what its bounds are - interval="range" - where they are no confidence interval, since v76; since v75 the kernel keeps its whole state after every cell - data, functions, classes, the random generators - and goes back to any of them, /kernel/goto; cloudpickle in the image; a load asked for one athlete under another athlete\'s key is refused since v74; the window each dataset covered on the record since v73, so a load to today reads as ending today; the Dataset cache dialog redesigned in v72: one line per dataset with its columns, a load of one dataset alone (with_frame off), earlier loads deleted at start; a load from the store alone since v71; the feeds in the store since v68, datasets by subject since v67)'   # bumped with every image-bearing ship; reported by /health
 
 app = Flask(__name__)
 
@@ -390,6 +390,30 @@ def preview_cached_dataframe(df_id):
     except Exception as e:
         log_info(f"Error previewing DataFrame {df_id}: {str(e)}")
         return jsonify({'error': f'Failed to preview DataFrame: {str(e)}'}), 500
+
+@app.route('/cache/export', methods=['GET'])
+def export_from_cache():
+    """What is on the Data tab, handed back as a file (the lock of training mode, docs/TRAINING_DESIGN.md section 8): with
+    df_id, the main table as it stands in memory, as parquet - its column types go with it; with path, a file under
+    datasets/ as its bytes (/file_utils/read_aux_dataset gives text, and stops at 8 MB). It reads, and changes nothing."""
+    df_id, path = request.args.get('df_id'), request.args.get('path') or ''
+    try:
+        if df_id:
+            df = df_cache.get(df_id)
+            if df is None:
+                return jsonify({'error': 'DataFrame not found in cache'}), 404
+            held = io.BytesIO()
+            df.to_parquet(held, engine='pyarrow')
+            held.seek(0)
+            return send_file(held, mimetype='application/octet-stream')
+        base = os.path.abspath(os.getcwd())
+        full = os.path.abspath(os.path.join(base, path))
+        if not path or not full.startswith(os.path.join(base, 'datasets') + os.sep) or not os.path.isfile(full):
+            return jsonify({'error': 'file not found'}), 404
+        return send_file(full, mimetype='application/octet-stream')
+    except Exception as exc:                                # noqa: BLE001
+        log_info(f"Error exporting {df_id or path}: {exc}")
+        return jsonify({'error': str(exc)}), 500
 
 @app.route('/cache/preview_aux', methods=['POST'])
 def preview_aux_dataset():

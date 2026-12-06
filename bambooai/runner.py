@@ -28,7 +28,7 @@ import uuid
 import requests
 
 from analyst import codebook
-from bambooai import record, training, utils
+from bambooai import documents, record, training, utils
 from bambooai.kernel_client import KernelUnavailable
 
 MODES = {"quick": "turns_quick", "deep": "turns_deep", "adaptive": "turns_adaptive"}       # a mode, and the host's turn limit for it
@@ -91,17 +91,21 @@ def dataset_folder(data, data_root, beside):
 
 def runnable(folder):
     """A dataset folder's description, where an episode can be run on it; None for no folder. ValueError for a description
-    that cannot be read as one, and for what the runner cannot run yet: a dataset with documents."""
+    that cannot be read as one, and for a document that a thread would refuse: its kind, its size, one too many."""
     described = training.dataset(folder) if folder else None
-    if described and any(item["role"] == "document" for item in described["files"]):
-        raise ValueError(f"{described['name']}: a dataset with documents cannot be run yet")
+    for n, item in enumerate(item for item in (described or {}).get("files", []) if item["role"] == "document"):
+        try:
+            documents.check_upload(os.path.basename(item["placed_at"]), os.path.getsize(item["source"]) if os.path.isfile(item["source"]) else 0, n)
+        except documents.Refused as exc:
+            raise ValueError(f"{described['name']}: {item['path']}: {exc}") from None
     return described
 
 
-def place(host, described):
+def place(host, described, thread):
     """Put a dataset's files before a run as the page's routes do: the main table loaded - on the executor, or here where
     the kernel runs on this machine - and named as it was shown; every other file under the user's datasets folder, at
-    its place; the person's list of codes where the notes' codes are counted from. The listed files and no others."""
+    its place; the person's list of codes where the notes' codes are counted from; each document attached to the
+    run's thread, in the order listed. The listed files and no others."""
     for item in described["files"]:
         if item["role"] == "primary":
             host.df_id = str(uuid.uuid4())
@@ -119,6 +123,11 @@ def place(host, described):
             target = codebook.path_for(host._user_storage())
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copyfile(item["source"], target)
+        elif item["role"] == "document":
+            try:
+                documents.attach(host._documents_dir(thread), item["source"], os.path.basename(item["placed_at"]))
+            except documents.Refused as exc:
+                raise ValueError(f"{described['name']}: {item['path']}: {exc}") from None
         else:
             path = "/".join(("datasets", host.user_id, item["placed_at"]))
             with open(item["source"], "rb") as fh:
@@ -158,7 +167,7 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
             os.remove(os.path.join(folder, name))
     facts = {"dir": folder, "id": f"{task['task_id']}-{attempt}-{secrets.token_hex(2)}", "task_id": task["task_id"], "attempt": attempt,
              "metadata": {**task["metadata"], **(meta or {})}, "prompt": task["prompt"], "dataset": training.listing(described) if described else None}
-    work, container, host, timer = os.path.join(folder, WORK), "", None, None
+    work, container, host, timer, thread = os.path.join(folder, WORK), "", None, None, utils.next_thread_id()
     shutil.rmtree(work, ignore_errors=True)                             # what an episode that was ended in the middle left there
     os.makedirs(work)
     try:
@@ -178,7 +187,7 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
             if task["max_turns"]:
                 setattr(host, MODES[task["mode"]], task["max_turns"])
             if described:
-                place(host, described)
+                place(host, described, thread)
         except (training.DatasetFault, KernelUnavailable) as exc:      # no run was made: a summary alone, which says why
             unrun = training.record_for(None, None, setup, figures=task["figures"], episode=facts)
             if unrun is not None:
@@ -188,7 +197,7 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
         timer = threading.Timer(time_limit, host.stop, args=(f"the time limit of {time_limit} seconds was reached",))
         timer.daemon = True
         timer.start()
-        host.pd_agent_converse(question=task["prompt"], thread_id=utils.next_thread_id(), mode=task["mode"])
+        host.pd_agent_converse(question=task["prompt"], thread_id=thread, mode=task["mode"])
     finally:
         if timer is not None:
             timer.cancel()
