@@ -78,6 +78,7 @@ class FakeClient:
     calls = []
     script = []
     last_init = None
+    fail_once = None            # the next plain call fails with this, once (a rate limit)
 
     def __init__(self, **kw):
         FakeClient.last_init = kw
@@ -95,8 +96,12 @@ class FakeClient:
                     else:
                         yield c
             return gen()
+        if FakeClient.fail_once is not None:
+            exc, FakeClient.fail_once = FakeClient.fail_once, None
+            raise exc
         text = "".join(getattr(c.choices[0].delta, "content", "") or "" for c in FakeClient.script if hasattr(c, "choices") and c.choices)
-        return NS(choices=[NS(message=NS(content=text))], usage=NS(prompt_tokens=10, completion_tokens=4, total_tokens=14))
+        finish = next((c.choices[0].finish_reason for c in reversed(FakeClient.script) if getattr(c, "choices", None) and c.choices[0].finish_reason), None)
+        return NS(choices=[NS(message=NS(content=text or None), finish_reason=finish)], usage=NS(prompt_tokens=10, completion_tokens=4, total_tokens=14))
 
 
 oa.OpenAI = FakeClient
@@ -240,6 +245,55 @@ req = FakeClient.calls[-1]
 check("llm_call: thinking off, response_format passed, the seven values the dispatcher unpacks",
       req.get("extra_body") == {"chat_template_kwargs": {"enable_thinking": False}} and req.get("response_format") == {"type": "json_object"} and len(r) == 7 and r[2] == 10 and r[3] == 4, (req, r[:4]))
 
+# ---- a reply cut at the max tokens (2.10.0, docs/TRAINING_DESIGN.md decision 11): the session is told, as the adapters
+# for hosted providers tell it, and what the request went out with stands in the call's facts, which the run log keeps
+from bambooai.models import prompt_cache as pc  # noqa: E402
+CUT = [chunk(reasoning="on and on"), chunk(content="###STEP###\nhalf an ans", finish="length"), usage_chunk(6100, 16000, 15900)]
+Q4_AS = dict(props=Q4, reasoning_models=("qwen4-35b-a3b",), model="qwen4-35b-a3b")
+pc.reset()
+out, pane, req = stream(MSGS, "medium", script=CUT, **Q4_AS)
+meta = pc.last_meta()
+check("a streamed reply that ended on the length limit is told as cut: truncated in the call's facts, where the session reads it, and a line for the page that names the limit; "
+      "the text that arrived is returned as it is",
+      meta.get("truncated") is True and any("16000-token limit" in m for m in pane.system) and out[0] == "###STEP###\nhalf an ans", (meta, pane.system, out[0]))
+check("what the request went out with stands in the call's facts: the level as the server got it, the word asked for where the two differ, the max tokens",
+      (meta.get("reasoning_effort"), meta.get("reasoning_effort_requested"), meta.get("max_tokens")) == ("high", "medium", 16000), meta)
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=SCRIPT, **Q4_AS)
+meta = pc.last_meta()
+check("a reply that ended by itself is not told as cut, and a level sent as it was asked names no second word",
+      "truncated" not in meta and not pane.system and meta.get("reasoning_effort") == "high" and "reasoning_effort_requested" not in meta, (meta, pane.system))
+pc.reset()
+stream(MSGS, "none", script=SCRIPT, **Q4_AS)
+check("thinking switched off stands in the call's facts as none", pc.last_meta().get("reasoning_effort") == "none" and "reasoning_effort_requested" not in pc.last_meta(), pc.last_meta())
+pc.reset()
+stream(MSGS, "high", {}, SCRIPT, reasoning_models=())
+check("a model that is sent no thinking control has none in the call's facts; its max tokens stand there",
+      "reasoning_effort" not in pc.last_meta() and "reasoning_effort_requested" not in pc.last_meta() and pc.last_meta().get("max_tokens") == 16000, pc.last_meta())
+FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content='{"a":', finish="length")]
+pc.reset()
+r = vm.llm_call([{"role": "user", "content": "hi"}], "qwen4-35b-a3b", 0, 100, None, None)
+check("llm_call: a reply cut at the length limit is told as cut, with the limit and thinking off in the call's facts",
+      r[0] == '{"a":' and pc.last_meta() == {"reasoning_effort": "none", "max_tokens": 100, "truncated": True}, (r[0], pc.last_meta()))
+FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content=None, finish="length")]
+pc.reset()
+try:
+    r = vm.llm_call([{"role": "user", "content": "hi"}], "qwen4-35b-a3b", 0, 100, None, None)
+    check("llm_call: a reply cut before any text is an empty text told as cut, not an error", r[0] == "" and pc.last_meta().get("truncated") is True, (r[0], pc.last_meta()))
+except Exception as exc:  # noqa: BLE001
+    check("llm_call: a reply cut before any text is an empty text told as cut, not an error", False, repr(exc))
+FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content='{"a": 1}', finish="stop")]
+FakeClient.fail_once = RateLimitError("busy")
+_sleep, time.sleep = time.sleep, lambda seconds: None          # the adapter waits ten seconds before its second try
+try:
+    pc.reset()
+    r = vm.llm_call([{"role": "user", "content": "hi"}], "qwen4-35b-a3b", 0, 100, {"type": "json_object"}, None)
+finally:
+    time.sleep = _sleep
+check("llm_call: after a rate limit the second try sends the same request - thinking off and the response format with it - and its reply is the one returned",
+      len(FakeClient.calls) == 2 and FakeClient.calls[0] == FakeClient.calls[1] and FakeClient.calls[1].get("extra_body") == {"chat_template_kwargs": {"enable_thinking": False}}
+      and FakeClient.calls[1].get("response_format") == {"type": "json_object"} and r[0] == '{"a": 1}' and "truncated" not in pc.last_meta(), (FakeClient.calls, r[0], pc.last_meta()))
+
 # ---- OpenRouter llm_call: the seat's reasoning effort now rides on the non-streaming path too (2026-10-14: the coder on
 # flash spent its whole 16k budget thinking and returned nothing; the Reader and the Promoter paid the same tax unseen)
 om.init = lambda api_keys=None: FakeClient()
@@ -303,6 +357,21 @@ _mm.llm_call(_LACM(), [{"role": "system", "content": "s"}, {"role": "user", "con
 check("ModelManager: words in order of preference reach the request as the first the model declares, on the stream and the plain call; the stream records the effort it was asked at",
       _streamed["extra_body"].get("reasoning") == {"effort": "medium"} and _meta.get("seat_effort") == "medium" and FakeClient.calls[-1]["extra_body"].get("reasoning") == {"effort": "medium"},
       (_streamed.get("extra_body"), _meta, FakeClient.calls[-1].get("extra_body")))
+
+# a vLLM seat through the dispatcher (2.10.0): a cut reply reaches the log's entry and the facts the caller reads, as a
+# hosted adapter's does
+_mm.config["agent_configs"].append({"agent": "Local", "details": {"model": "qwen4-35b-a3b", "provider": "vllm", "reasoning_effort": "high", "max_tokens": 16000, "temperature": 0}})
+_mm.config["model_properties"]["qwen4-35b-a3b"] = dict(Q4)
+class _Keeps:
+    def __init__(self): self.meta = None
+    def write_to_log(self, *a, **k): self.meta = k.get("call_meta")
+_kept = _Keeps()
+FakeClient.calls.clear(); FakeClient.script[:] = CUT
+_mm.llm_stream(Prompts(), _kept, _Pane(), [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}], agent="Local", chain_id="c", reasoning_models=["qwen4-35b-a3b"])
+check("ModelManager.llm_stream on a vLLM seat: a cut reply is truncated in the log's entry, with the max tokens and the level that was sent, and in the facts the caller reads, "
+      "with the effort the call was asked at",
+      (_kept.meta or {}).get("truncated") is True and _kept.meta.get("max_tokens") == 16000 and _kept.meta.get("reasoning_effort") == "high"
+      and _pc.last_meta().get("truncated") is True and _pc.last_meta().get("seat_effort") == "high", (_kept.meta, _pc.last_meta()))
 
 # a call logged under another name than its seat's (2026-11-15, the Pathfinder on the analyst's seat): the seat gives the
 # model and the effort, the label is what the log - and so the usage record - says made the call

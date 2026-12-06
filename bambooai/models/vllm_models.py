@@ -10,6 +10,9 @@ Facts established against vLLM 0.30 serving Qwen3.8-27B (2026-10-02):
     length"), not truncated - better than a daemon that drops the prompt's start, and worth a plain
     message instead of a traceback.
   * The server never bills: prices are the template's (zero for a local model).
+  * A reply that reaches the seat's max_tokens ends on finish_reason "length" - the thinking counts against the same
+    limit. The session is told, as the adapters for hosted providers tell it (2.10.0, docs/TRAINING_DESIGN.md
+    decision 11): until then a reply cut in the middle of its answer was told only that it had no valid action.
 """
 import os
 import threading
@@ -21,6 +24,7 @@ try:
 except ImportError:                                     # the openai client depends on httpx; be tolerant
     httpx = None
 
+from bambooai.models import resilience
 from bambooai.utils import StoppableStreamWrapper
 
 from logger_config import get_logger
@@ -142,30 +146,26 @@ def llm_call(messages: str, model: str, temperature: str, max_tokens: str, respo
     Make a call to VLLM's API with api_keys dictionary support
     """
     openai_client = init(api_keys)
+    params = {'model': model, 'messages': messages, 'temperature': temperature, 'max_tokens': max_tokens,
+              'extra_body': {'chat_template_kwargs': {'enable_thinking': False}}}   # a utility call: no thinking
+    if response_format:
+        params['response_format'] = response_format
 
     try:
         start_time = time.time()
-        params = {'model': model, 'messages': messages, 'temperature': temperature, 'max_tokens': max_tokens,
-                  'extra_body': {'chat_template_kwargs': {'enable_thinking': False}}}   # a utility call: no thinking
-        if response_format:
-            params['response_format'] = response_format
         response = openai_client.chat.completions.create(**params)
-        end_time = time.time()
     except openai.RateLimitError:
         time.sleep(10)
         start_time = time.time()
-        response = openai_client.chat.completions.create(
-            model=model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            response_format=response_format,
-        )
-        end_time = time.time()
+        # the same request: until 2.10.0 the second try went out without the thinking control, and so would have thought
+        response = openai_client.chat.completions.create(**params)
+    elapsed_time = time.time() - start_time
 
-    elapsed_time = end_time - start_time
-
-    content = response.choices[0].message.content.strip()
+    choice = response.choices[0]
+    content = (choice.message.content or "").strip()           # a reply cut before any answer has no text
+    resilience.record_request(reasoning_effort="none", max_tokens=max_tokens)
+    if getattr(choice, 'finish_reason', None) == 'length':
+        resilience.report_truncation(model, max_tokens)
     prompt_tokens = response.usage.prompt_tokens
     completion_tokens = response.usage.completion_tokens
     total_tokens = response.usage.total_tokens
@@ -191,6 +191,7 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     collected_chunks = []
     collected_messages = []
     usage_prompt = usage_completion = usage_reasoning = 0        # the server's counts, from the final chunk
+    truncated, sent = False, {}                                  # cut at the max tokens; the thinking control as it went out
 
     openai_client = init(api_keys)
     
@@ -211,7 +212,8 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
         params.update(_reasoning_kwargs(model, reasoning_models, reasoning_effort))
         if response_format:
             params["response_format"] = response_format
-        logger.info(f"vllm: {model} effort={params.get('reasoning_effort')} thinking_off={'extra_body' in params} max_tokens={max_tokens}")
+        sent.update(effort=params.get('reasoning_effort'), off='extra_body' in params)
+        logger.info(f"vllm: {model} effort={sent['effort']} thinking_off={sent['off']} max_tokens={max_tokens}")
         return _tail_guarded(openai_client.chat.completions.create(**params), output_manager, chain_id)
     
     try:
@@ -247,6 +249,8 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
                 usage_reasoning = (getattr(details, 'reasoning_tokens', 0) or 0) if details else 0
                 
             if chunk.choices and len(chunk.choices) > 0:
+                if getattr(chunk.choices[0], 'finish_reason', None) == 'length':
+                    truncated = True                            # the reply hit max_tokens; the thinking counts against it too
                 delta = chunk.choices[0].delta
                 reasoning_text = _reasoning_delta_text(delta) if delta else None
                 if reasoning_text:                              # the model's thinking: the pane's reasoning block, never the answer
@@ -299,5 +303,11 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
         else:
             output_manager.display_system_messages(f"Unexpected error: {str(e)}")
             raise
-    
+
+    # what the request went out with, for the log: the level as the server got it (none: thinking off), the word asked
+    # for where the two differ; nothing of the kind for a model that is sent no thinking control
+    went = "none" if sent.get('off') else sent.get('effort')
+    resilience.record_request(reasoning_effort=went, max_tokens=max_tokens, requested=reasoning_effort if went else None)
+    if truncated:                                               # the page's line, the log, and `truncated` for the session
+        resilience.report_truncation(model, max_tokens, output_manager, chain_id)
     return full_reply_content, messages, prompt_tokens_used, completion_tokens_used, total_tokens_used, elapsed_time, tokens_per_second

@@ -658,8 +658,8 @@ Set `context_window` to match the server's `--max-model-len`. Unlike Ollama, vLL
 exceed the configured context; BambooAI can warn before sending them. With `--reasoning-parser`, effort
 levels come from `reasoning_efforts` (Qwen3.8 uses `low`, `medium`, `xhigh`; Qwen4 `low`, `high`, `xhigh`);
 unsupported choices are
-mapped to a supported level, and `none` disables thinking. Use `0.0` token prices for a self-hosted
-server.
+mapped to a supported level, and `none` disables thinking. A reply that reaches the seat's `max_tokens` is
+reported as cut off, as with the hosted providers. Use `0.0` token prices for a self-hosted server.
 
 Set its address in `.env`:
 
