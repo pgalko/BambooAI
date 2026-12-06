@@ -89,6 +89,8 @@ check('the line under the lock answers the last press alone (0412): it goes, the
   && /function clearLock\(name\) \{[\s\S]{0,260}status\.style\.display = 'none'; status\.textContent = '';[\s\S]{0,40}if \(box && name\) box\.value = '';/.test(dm)
   && dm.includes("showLocked(d.datasets || []); } else box.focus();"));
 check('the training group has its styles in dialogs.css', ['.ds-locked', '.ds-locked-holds', '.ds-training-lock', '.ds-training-note'].every(c => dcss.includes('#datasetManagerModal ' + c)));
+check("the lock's answer is plain text: in the training group the status line has no frame and no padding of a box",
+  dcss.includes('#datasetManagerModal .ds-training .ds-load-status { margin: 6px 9px 0; padding: 0; border: 0; }'));
 // ---- 2.8: the old memory is retired - the Memory dialog and the rating step are gone, Save as favourite is one click ----
 const staticDir = path.join(__dirname, '..', '..', 'web_app', 'static');
 const allCss = ['styles.css', 'dialogs.css', 'shell.css', 'components.css', 'tabs.css'].map(f => fs.readFileSync(path.join(staticDir, 'css', f), 'utf8')).join('\n');

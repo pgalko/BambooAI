@@ -646,7 +646,7 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #datasetManagerModal .ds-locked-holds { font-size: var(--fs-small); color: var(--text-quaternary); }
 #datasetManagerModal .ds-training-lock { display: flex; flex-direction: column; gap: 6px; padding: 6px 9px 0; }
 #datasetManagerModal .ds-training-lock .ui-input { height: 30px; font-size: 12.5px; }
-#datasetManagerModal .ds-training .ds-load-status { margin: 6px 9px 0; }
+#datasetManagerModal .ds-training .ds-load-status { margin: 6px 9px 0; padding: 0; border: 0; }     /* the lock's answer: text alone, in its kind's colour - no frame */
 #datasetManagerModal .ds-training-note { font-size: var(--fs-small); color: var(--text-quaternary); padding: 8px 9px 0; }
 #datasetManagerModal .dataset-category h4 { margin: 0 0 6px; font-size: var(--fs-small); font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
 #datasetManagerModal .dataset-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: var(--r-1); font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }

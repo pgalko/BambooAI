@@ -51,6 +51,12 @@ def walk_lock(page, st, mod, wa, edition, user, workdir):
     check("a name in use is refused in a sentence, on Enter as on the button: a dataset is never changed",
           "error" in page.get_attribute("#trainingLockStatus", "class") and "never changed" in page.inner_text("#trainingLockStatus")
           and page.locator("#trainingDatasetList .ds-locked").count() == 1, page.inner_text("#trainingLockStatus"))
+    drawn = page.evaluate("""() => { const line = document.getElementById('trainingLockStatus'), s = getComputedStyle(line), probe = document.createElement('span');
+        probe.style.color = 'var(--c-fail)'; line.parentNode.appendChild(probe); const failed = getComputedStyle(probe).color; probe.remove();
+        return { frame: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], padding: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft],
+                 behind: s.backgroundColor, colour: s.color, failed: failed }; }""")
+    check("the lock's answer is plain text: no frame around it, no padding of a box, nothing behind it - and a refusal keeps the colour of what failed",
+          drawn["frame"] == ["0px"] * 4 and drawn["padding"] == ["0px"] * 4 and drawn["behind"] == "rgba(0, 0, 0, 0)" and drawn["colour"] == drawn["failed"], drawn)
     page.click("#datasetManagerModal .close")
     page.click("#datasetManagerPill")
     page.wait_for_function("() => document.getElementById('datasetManagerModal').style.display === 'flex' && document.getElementById('generatedDatasetList').textContent.trim() !== ''", timeout=30000)

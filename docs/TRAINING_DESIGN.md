@@ -3,8 +3,8 @@
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built: all
 eight steps of section 18 (patches 0405 to 0413), and released as BambooAI 2.10.0. Where a step settled more than
 this text said, it stands under *As built* in its section. The decisions stand in section 19. Added after the
-release, and not yet released: the comparison's `--where` (patch 0414, section 13), and the rule that holds a
-notes file to its name (patch 0415, section 8).
+release, and not yet released: the comparison's `--where` (patch 0414, section 13), the rule that holds a
+notes file to its name (patch 0415, section 8), and the lock's answer as plain text (patch 0416, section 8).
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
 the second draft and answers to the fourth, and two tests on the serving machine (section 14).
@@ -369,6 +369,11 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
 - **What it does not touch.** A dataset without notes. A `document`, the main table and the list of codes:
   none of them is a file beside the table. The loaders' other names: the rule knows the two names of the notes
   and nothing else.
+
+**As built (patch 0416, after the release): the lock's answer is plain text.** The line under the action stood
+in the framed box of the dialog's other status line, that of a load from the cache. In this group it is text
+alone, with no frame and no padding of a box, and its colour says what kind of answer it is. The status line of
+a load keeps its box.
 
 ### 9. The task list
 
@@ -1046,7 +1051,9 @@ as they were written. The labels (patch 0414): five checks more, on two folders 
 locked from the Data tab and a task then run on it. Built (patch 0410): `tests/analyst/test_lock.py`; four checks
 in `tests/analyst/test_dialogs.js`; the gallery's state `dlg_dataset_training`; the walk's scene `lock`. The whole
 walk now runs with training mode's switch on, in both editions. The lock's answers (patch 0412) have a check more
-in each of the two suites, and two more in the walk's scene.
+in each of the two suites, and two more in the walk's scene. The answer as plain text (patch 0416): a check more
+in `test_dialogs.js`, one more in the walk's scene, which reads the line as the browser draws it, and the
+gallery's state `dlg_dataset_training_refused`.
 
 **Hosted.** With `AUTH_MODE=auth0` and the switch on: nothing is recorded, the group is not drawn, the routes do
 not exist. Built (patch 0410): the walk's scene `lock` in the hosted edition.
@@ -1102,6 +1109,7 @@ Each step is one patch that leaves everything working.
 
 - 0414: `bambooai compare --where`, which reads a part of a task list by its labels (section 13).
 - 0415: a dataset is refused where a notes file's name and its role disagree (section 8).
+- 0416: the lock's answer in the dialog is plain text, with no frame around it (section 8).
 
 ---
 
