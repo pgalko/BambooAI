@@ -29,6 +29,7 @@ SWITCH = "BAMBOO_TRAINING"
 ROOT = "training"               # in the working folder: sessions/ for the runs made in the page, datasets/ for the datasets; runs/ later
 DESCRIPTION = "dataset.json"
 ROLES = ("primary", "auxiliary", "context", "codes", "codebook", "document")      # what a file of a dataset is (section 8)
+BY_NAME = {"context": "notes", "codes": "codes"}          # the roles a host knows a file for by its name alone (analyst.routines.aux_kind), and what such a file is called
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*$")         # a dataset's name: a folder's, with nothing to quote on a command line
 PLACES = {"primary": "primary.parquet", "codebook": "codebook.json"}        # where a locked file of these roles stands in its folder; the others under files/ and documents/
 _told = []                      # the hosted service has been told that the switch is ignored: once
@@ -84,7 +85,11 @@ def fingerprint(path) -> str:
 def dataset(place) -> dict:
     """A dataset folder's description as dataset.json gives it, checked for its form, with what it may leave out filled
     in: a file is shown, or placed, under its own name unless the description says otherwise. Each file's whereabouts on
-    this machine ride as `source`, the folder's as `folder`. ValueError says what is wrong with the description."""
+    this machine ride as `source`, the folder's as `folder`. The notes and their codes are held to their names: a host
+    knows the two by the name a file is placed under, whatever its role says, so a description where name and role
+    disagree would run with other notes than it lists, or with none. ValueError says what is wrong with the
+    description."""
+    from analyst.routines import aux_kind, kind_prefix                 # here, not above: the host's own reading of a file's name
     place = os.path.abspath(place)
     try:
         with open(os.path.join(place, DESCRIPTION), encoding="utf-8") as fh:
@@ -107,6 +112,12 @@ def dataset(place) -> dict:
     for role in ("primary", "context", "codes", "codebook"):
         if sum(1 for f in files if f["role"] == role) > 1:
             raise ValueError(f"{said['name']}: more than one {role} file")
+    for item in (f for f in files if f["role"] in ("auxiliary", *BY_NAME)):
+        role, placed, reads = item["role"], os.path.basename(item["placed_at"]), aux_kind(item["placed_at"])
+        if role in BY_NAME and reads != role:
+            raise ValueError(f"{said['name']}: {placed} has the role {role}, but BambooAI knows the {BY_NAME[role]} file by its name: the name must begin with {kind_prefix(role)}")
+        if role == "auxiliary" and reads in BY_NAME:
+            raise ValueError(f"{said['name']}: {placed} is named as the {BY_NAME[reads]} file: it needs the role {reads}, or another name")
     return {**said, "folder": place, "files": files}
 
 

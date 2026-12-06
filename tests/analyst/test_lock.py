@@ -128,6 +128,10 @@ check("a name that cannot be a folder's is refused, no name is asked for in a pl
       and "nothing on the Data tab" in refused(training.lock, "empty", [])
       and "no place under" in refused(training.lock, "outside", PARTS[:1] + [{"role": "auxiliary", "name": "../../etc/soil.csv", "bytes": SURVEY}])
       and sorted(os.listdir(DATASETS)) == ["field-trial-6-seasons"] and not os.path.exists(os.path.join(BASE, "etc")), (names, sorted(os.listdir(DATASETS))))
+second = refused(training.lock, "two-notes", PARTS[:3] + [{"role": "auxiliary", "name": "older/context_notes_2025-07-01_to_2025-12-31.csv", "bytes": NOTES}])
+check("what a run would refuse is not locked: a second file under the notes' name, which a host could take for the notes - the lock says so, and no folder is left",
+      second == "two-notes: context_notes_2025-07-01_to_2025-12-31.csv is named as the notes file: it needs the role context, or another name"
+      and sorted(os.listdir(DATASETS)) == ["field-trial-6-seasons"], (second, sorted(os.listdir(DATASETS))))
 nameless = training.lock("no-name", [dict(PARTS[0], name="")])
 check("a main table that the page shows with no name is locked with none, and a run shows it with none", nameless["files"][0]["shown_as"] == ""
       and training.dataset(os.path.join(DATASETS, "no-name"))["files"][0]["shown_as"] == "", nameless["files"][0])

@@ -140,6 +140,23 @@ for label, description in bad.items():
     why[label] = refused(training.dataset, folder)
 check("a description that cannot be read as one is refused with what is wrong: none there, no name, no files, an unknown role, no path, two main tables, a file of another "
       "folder, a place outside the user's files", all(why.values()) and "more than one primary" in why["two main tables"] and "dataset.json" in why["no description"], why)
+named = {"notes under another name": ([{"role": "context", "path": "notes_of_mine.txt"}], "notes_of_mine.txt has the role context, but BambooAI knows the notes file by its name: the name must begin with context_notes_"),
+         "codes under another name": ([{"role": "codes", "path": "older_table.csv"}], "older_table.csv has the role codes, but BambooAI knows the codes file by its name: the name must begin with context_codes_"),
+         "notes under the codes' name": ([{"role": "context", "path": "soil_survey.csv", "placed_at": "context_codes_2026.csv"}],
+                                         "context_codes_2026.csv has the role context, but BambooAI knows the notes file by its name: the name must begin with context_notes_"),
+         "a file under the notes' name": ([{"role": "auxiliary", "path": "soil_survey.csv", "placed_at": "context_notes_2026.csv"}], "context_notes_2026.csv is named as the notes file: it needs the role context, or another name"),
+         "a file under the codes' name, in a folder": ([{"role": "auxiliary", "path": "soil_survey.csv", "placed_at": "surveys/context_codes_2026.csv"}],
+                                                       "context_codes_2026.csv is named as the codes file: it needs the role codes, or another name")}
+told = {label: refused(training.dataset, made(f"named-{n}", TWO[:1] + files)) for n, (label, (files, _)) in enumerate(named.items())}
+check("the notes and their codes are known to a host by the name a file is placed under, so a description where a file's name and its role disagree is refused, with the name it "
+      "takes: notes, or codes, under another name; notes under the codes' name; a file beside the table under either name",
+      told == {label: f"named-{n}: {said_}" for n, (label, (_, said_)) in enumerate(named.items())}, told)
+well = made("named-well", TWO + [{"role": "context", "path": "notes_of_mine.txt", "placed_at": "notes/context_notes_2026.csv"}, {"role": "codes", "path": "older_table.csv", "placed_at": "context_codes_2026.csv"},
+                                 {"role": "document", "path": "not_listed.csv", "placed_at": "context_notes_guide.txt"}])
+check("the name that counts is the one a file is placed under, whatever it is called in the dataset's folder; a document is no file beside the table, and its name is its own",
+      refused(training.dataset, well) == "" and [(f["role"], f["path"], f["placed_at"]) for f in training.dataset(well)["files"][2:]]
+      == [("context", "notes_of_mine.txt", "notes/context_notes_2026.csv"), ("codes", "older_table.csv", "context_codes_2026.csv"), ("document", "not_listed.csv", "context_notes_guide.txt")],
+      refused(training.dataset, well))
 
 # ---------------------------------------------------------------------------------------------------- a task
 TASK = {"task_id": "ft-001", "prompt": FT.QUESTIONS[0], "data": "field-trial-gen-0001", "metadata": {"split": "dev", "family": "adjusted-comparison"}}
@@ -383,6 +400,12 @@ check("where it cannot start the command ends with a line that says why: more th
       "no KEY=VALUE, a task file that cannot be read",
       all(isinstance(c, str) and c.startswith("bambooai: ") for c in cannot) and "--task ID" in cannot[0] and "no task 'ft-404'" in cannot[1] and "no dataset" in cannot[2]
       and "--config FILE" in cannot[3] and "KEY=VALUE" in cannot[4] and "line 2" in cannot[5], cannot)
+NOTED = written(os.path.join(BASE, "noted.jsonl"), json.dumps({"task_id": "ft-n", "prompt": FT.QUESTIONS[0], "data": "named-0"}) + "\n")
+ended, _ = command(NOTED, "--out", os.path.join(BASE, "runs", "noted"), "--config", CONFIG, "--data-root", DATA_ROOT, "--compute", "local")
+check("a dataset whose notes are not under the name BambooAI knows them by stops the command before anything runs, with the line that says what the name must begin with - "
+      "where it ran before, with no notes",
+      ended == "bambooai: named-0: notes_of_mine.txt has the role context, but BambooAI knows the notes file by its name: the name must begin with context_notes_"
+      and not os.path.exists(os.path.join(BASE, "runs", "noted")), ended)
 template = written(os.path.join(BASE, "LLM_CONFIG_template.json"), {"performance_agent_configs": [{"agent": "Analyst"}], "model_properties": {}})
 check("a file that holds no seats - the template of seats by tier, say - is refused as a config before anything runs, with where the page's own config is",
       "holds no seats" in str(command(LIST, "--out", OUT, "--task", "ft-002", "--config", template, "--compute", "local")[0])

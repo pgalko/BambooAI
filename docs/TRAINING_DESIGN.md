@@ -3,7 +3,8 @@
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built: all
 eight steps of section 18 (patches 0405 to 0413), and released as BambooAI 2.10.0. Where a step settled more than
 this text said, it stands under *As built* in its section. The decisions stand in section 19. Added after the
-release, and not yet released: the comparison's `--where` (patch 0414, section 13).
+release, and not yet released: the comparison's `--where` (patch 0414, section 13), and the rule that holds a
+notes file to its name (patch 0415, section 8).
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
 the second draft and answers to the fourth, and two tests on the serving machine (section 14).
@@ -277,7 +278,8 @@ begins, not by the role in `dataset.json`:
 | anything else | A file the person attached | Any table |
 
 A dataset has at most one notes file and one codes file. Without a `codebook` file the seed list of codes that
-ships with BambooAI is used.
+ships with BambooAI is used. A file's role must say what the first two rows of the table say of its name: see
+*As built (patch 0415)* below.
 
 **Locked in the page** (training mode only). The Dataset cache dialog gets one group:
 
@@ -351,6 +353,22 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
 - **With no name** the answer is *Give the dataset a name.*
 - **A name is looked at before anything is fetched.** One that is refused costs no export of the table.
 - **After a refusal** the cursor stands in the name box.
+
+**As built (patch 0415, after the release): a notes file is held to its name.**
+
+- **What was wrong.** A file with the role `context` under another name than `context_notes_…` was accepted.
+  A host knows the notes by the file's name alone, so the run went through with no notes, and nothing said so.
+- **The rule.** A description is refused where a file's name and its role disagree: a `context` file whose
+  name does not begin with `context_notes_`, a `codes` file whose name does not begin with `context_codes_`,
+  and an `auxiliary` file whose name begins with either.
+- **The name that counts** is the one the file is placed under: the last part of `placed_at`, which is the
+  file's own name unless the description says otherwise.
+- **Where it is asked.** In the one function that reads a description, so before anything runs. `episode` and
+  `run` stop with a line that says what the name must begin with. A lock reads what it wrote the same way, so
+  what a run would refuse is not locked.
+- **What it does not touch.** A dataset without notes. A `document`, the main table and the list of codes:
+  none of them is a file beside the table. The loaders' other names: the rule knows the two names of the notes
+  and nothing else.
 
 ### 9. The task list
 
@@ -1016,7 +1034,8 @@ eight checks in `tests/analyst/test_vllm_adapter.py`, four in `tests/analyst/tes
 the other two finish and the index has three lines. Resume skips what finished. The exit codes. A dataset file
 changed after the lock: refused. A folder with five files of which two are listed: the run sees two. Built as
 `tests/analyst/test_runner.py` (patch 0407) and `tests/analyst/test_batch.py` (patch 0408). In the second,
-every episode is a process of its own with the scripted model, as under `bambooai run`.
+every episode is a process of its own with the scripted model, as under `bambooai run`. The names of the notes
+(patch 0415): three checks more in the first, and one in `tests/analyst/test_lock.py`.
 
 **The comparison.** Two result folders made by the scripted model, with known differences, give the known table.
 Built as `tests/analyst/test_compare.py` (patch 0409). Two folders the suite writes itself, with numbers that can
@@ -1082,6 +1101,7 @@ Each step is one patch that leaves everything working.
 **After the release.** Patches on top of 2.10.0, not yet released:
 
 - 0414: `bambooai compare --where`, which reads a part of a task list by its labels (section 13).
+- 0415: a dataset is refused where a notes file's name and its role disagree (section 8).
 
 ---
 
