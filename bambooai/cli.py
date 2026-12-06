@@ -3,7 +3,8 @@
     bambooai serve [--home DIR] [--port N] [--host H] [--no-browser]
     bambooai init  [--home DIR]          make the working folder and its files, then stop
     bambooai where                       print the working folder
-    bambooai episode TASKS --out DIR     training mode: one task of a task list, run once and recorded (bambooai/runner.py)
+    bambooai run TASKS --out DIR         training mode: every task of a task list, each in an episode of its own (bambooai/runner.py)
+    bambooai episode TASKS --out DIR     training mode: one task of a task list, run once and recorded
 
 One working folder, BAMBOO_HOME (default ~/bambooai), owns everything the app writes: .env,
 LLM_CONFIG_template.json (your copy of the seats and prices), bambooai.sqlite, and per user
@@ -164,7 +165,7 @@ def _missing_keys():
 # ---------------------------------------------------------------------------- the executor container
 EXECUTOR_CONTAINER = "bambooai-executor"
 EXECUTOR_VOLUME = "bambooai-datasets"          # the executor's /app/datasets: the store and the loaded windows' files (2026-10-15)
-EPISODE_LABEL = "bambooai.run"                 # on the container of a runner's episode: the result folder it works for
+RUN_LABEL, EPISODE_LABEL = "bambooai.run", "bambooai.episode"      # on an episode's container: the result folder it works for; its task and attempt
 
 
 def _version():
@@ -225,6 +226,14 @@ def build_executor_image(image):
         sys.exit(f"bambooai: the image build failed (see above). Fix and retry, or run `bambooai serve --compute local`.")
 
 
+def executor_image_ready():
+    """The executor image's name, the image built first where it is absent."""
+    image = executor_image()
+    if _docker("image", "inspect", image).returncode != 0:
+        build_executor_image(image)
+    return image
+
+
 def executor_datasets():
     """Where the executor's datasets folder lives on this machine (docs/INCREMENTAL_LOADS_DESIGN.md §3, 2026-10-15): a
     named Docker volume by default, so the Intervals.icu store and the loaded windows' files outlive the container
@@ -240,9 +249,7 @@ def executor_datasets():
 
 def start_executor(port):
     """Build if absent, start or reuse the container, wait for its health. Returns the executor's URL."""
-    image = executor_image()
-    if _docker("image", "inspect", image).returncode != 0:
-        build_executor_image(image)
+    image = executor_image_ready()
     running = _docker("ps", "--filter", f"name=^{EXECUTOR_CONTAINER}$", "--format", "{{.Image}}|{{.Ports}}").stdout.strip()
     reuse = bool(running) and running.split("|")[0] == image and f":{port}->" in running
     if reuse:
@@ -307,16 +314,16 @@ def stop_executor():
         signal.signal(signal.SIGINT, previous)
 
 
-def start_episode_executor(name, label=""):
+def start_episode_executor(name, run="", episode=""):
     """A fresh executor container for one episode (docs/TRAINING_DESIGN.md, section 10): the image `serve` runs, built if
     it is absent; no datasets volume, so nothing of the person's own is in it; published on a port Docker picks and this
     reads back, so that episodes starting at once never ask for the same one; labelled with the result folder it works
-    for. Returns its URL; KernelUnavailable says why there is none."""
+    for (`run`) and with its task and attempt (`episode`), by which one that was left behind is found. Returns its URL;
+    KernelUnavailable says why there is none."""
     from bambooai.kernel_client import KernelUnavailable
-    image = executor_image()
-    if _docker("image", "inspect", image).returncode != 0:
-        build_executor_image(image)
-    r = _docker("run", "-d", "--name", name, "--label", f"{EPISODE_LABEL}={label}", "-p", "127.0.0.1::5000", "-e", "KERNEL_MAX_SESSIONS=4", image)
+    image = executor_image_ready()
+    r = _docker("run", "-d", "--name", name, "--label", f"{RUN_LABEL}={run}", "--label", f"{EPISODE_LABEL}={episode}", "-p", "127.0.0.1::5000",
+                "-e", "KERNEL_MAX_SESSIONS=4", image)
     if r.returncode != 0:
         raise KernelUnavailable(f"could not start the executor container: {r.stderr.strip()[-400:]}")
     published = _docker("port", name, "5000/tcp").stdout.strip().splitlines()
@@ -332,6 +339,17 @@ def remove_executor(name):
     """An episode's container, removed with all it holds."""
     try:
         _docker("rm", "-f", name, timeout=60)
+    except Exception:                                       # noqa: BLE001
+        pass
+
+
+def remove_executors(run, episode=""):
+    """The containers left behind in a result folder's name - by a command that was killed outright, by an episode whose
+    process was ended - removed: all of the folder's, or the one of a task and attempt."""
+    try:
+        found = _docker("ps", "-aq", "--filter", f"label={RUN_LABEL}={run}", *(("--filter", f"label={EPISODE_LABEL}={episode}") if episode else ()), timeout=60)
+        if found.stdout.split():
+            _docker("rm", "-f", *found.stdout.split(), timeout=120)
     except Exception:                                       # noqa: BLE001
         pass
 
@@ -409,37 +427,71 @@ def serve(home, host, port, open_browser=True, compute=None, keep_executor=False
         run_simple(host, port, make_app(home), threaded=True, use_reloader=False)
 
 
+def _training(a):
+    """What `run` and `episode` share (docs/TRAINING_DESIGN.md, section 10): the working folder with its .env loaded;
+    training mode on, or one line that says how to turn it on; the task list, read; and, each as given or by its
+    default, the setup's config file, the data root, where the kernels run, what --meta adds and the user's name.
+    ValueError says what cannot be. From here on a plain kill ends the command as Ctrl-C does, so that what it started
+    is removed on its way out."""
+    import signal
+    home = init_home(a.home, quiet=True)
+    load_env(home)
+    from bambooai import runner, training
+    if not training.on():
+        sys.exit(f"bambooai: training mode is off. Add {training.SWITCH}=on to {os.path.join(home, ENV_FILE)} to use this command.")
+    listed = runner.tasks(a.tasks)
+    if not all("=" in pair for pair in a.meta):
+        raise ValueError("--meta takes KEY=VALUE")
+    user, compute = os.environ.get("BAMBOO_USER") or DEFAULTS["BAMBOO_USER"], a.compute or os.environ.get("BAMBOO_COMPUTE") or DEFAULTS["BAMBOO_COMPUTE"]
+    config = a.config or os.path.join(home, "config", user, "LLM_CONFIG.json")
+    if not os.path.isfile(config):
+        raise ValueError(f"no config file at {config}: name the setup's with --config FILE")
+    problem = docker_ready() if compute == "docker" else None
+    if problem:
+        raise ValueError(problem.replace("bambooai serve --compute local", f"bambooai {a.cmd} --compute local"))
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    return {"home": home, "tasks": listed, "config": config, "data_root": a.data_root or os.path.join(home, training.ROOT, "datasets"), "compute": compute,
+            "user": user, "meta": dict(pair.split("=", 1) for pair in a.meta)}
+
+
 def run_episode(a):
     """`bambooai episode`: one task of a task list, run once and recorded (bambooai/runner.py; docs/TRAINING_DESIGN.md,
     section 10). Ends with 0 where the run reached an ending of its own, good or bad; with 2 on a fault of the machines
-    around it; with 1, and a line that says why, where it could not start."""
-    home = init_home(a.home, quiet=True)
-    load_env(home)
-    from bambooai import training
-    if not training.on():
-        sys.exit(f"bambooai: training mode is off. Add {training.SWITCH}=on to {os.path.join(home, ENV_FILE)} to use this command.")
-    from bambooai import runner
+    around it; with 1, and a line that says why, where it could not start or was interrupted."""
     try:
-        chosen = [t for t in runner.tasks(a.tasks) if a.task in (None, t["task_id"])]
+        given = _training(a)
+        from bambooai import runner
+        chosen = [t for t in given["tasks"] if a.task in (None, t["task_id"])]
         if len(chosen) != 1:
             raise ValueError(f"{a.tasks}: " + ("no task " + repr(a.task) if a.task else "more than one task: say which with --task ID"))
-        if not all("=" in pair for pair in a.meta):
-            raise ValueError("--meta takes KEY=VALUE")
-        task, compute = chosen[0], a.compute or os.environ.get("BAMBOO_COMPUTE") or DEFAULTS["BAMBOO_COMPUTE"]
-        data = runner.dataset_folder(task["data"], a.data_root or os.path.join(home, training.ROOT, "datasets"), os.path.dirname(os.path.abspath(a.tasks)))
-        config = a.config or os.path.join(home, "config", os.environ.get("BAMBOO_USER") or DEFAULTS["BAMBOO_USER"], "LLM_CONFIG.json")
-        if not os.path.isfile(config):
-            raise ValueError(f"no config file at {config}: name the setup's with --config FILE")
-        problem = docker_ready() if compute == "docker" else None
-        if problem:
-            raise ValueError(problem.replace("bambooai serve --compute local", "bambooai episode --compute local"))
+        task, where = chosen[0], os.path.join(a.out, "episodes", chosen[0]["task_id"], str(a.attempt))
+        data = runner.dataset_folder(task["data"], given["data_root"], os.path.dirname(os.path.abspath(a.tasks)))
         os.environ.pop("AUTH_MODE", None)                    # an episode writes nothing to the person's own usage and threads
-        where = os.path.join(a.out, "episodes", task["task_id"], str(a.attempt))
-        code = runner.episode(task, where, config, data=data, attempt=a.attempt, meta=dict(pair.split("=", 1) for pair in a.meta), time_limit=a.time_limit,
-                              compute=compute, label=os.path.abspath(a.out), user=os.environ.get("BAMBOO_USER") or DEFAULTS["BAMBOO_USER"])
+        code = runner.episode(task, where, given["config"], data=data, attempt=a.attempt, meta=given["meta"], time_limit=a.time_limit,
+                              compute=given["compute"], label=os.path.abspath(a.out), user=given["user"])
     except (ValueError, OSError) as exc:
         sys.exit(f"bambooai: {exc}")
+    except KeyboardInterrupt:
+        sys.exit("bambooai: interrupted. The episode did not end: it has no summary.")
     print(f"bambooai: {task['task_id']}, attempt {a.attempt}: {runner.ending(where)}. The record: {where}")
+    sys.exit(code)
+
+
+def run_batch(a):
+    """`bambooai run`: every task of a task list, each as often as asked, each in an episode of its own (bambooai/runner.py;
+    docs/TRAINING_DESIGN.md, section 10). Ends with 0 where every episode reached an ending of its own, good or bad; with
+    2 where one or more ended on a fault of the machines around them, which --resume runs again; with 1, and a line that
+    says why, where the batch could not start or was interrupted."""
+    try:
+        given = _training(a)
+        from bambooai import runner
+        code = runner.batch(a.tasks, a.out, given["config"], given["data_root"], repeats=a.repeats, workers=a.workers, resume=a.resume,
+                            only=[name for name in (a.only or "").split(",") if name], limit=a.limit, meta=given["meta"], time_limit=a.time_limit,
+                            compute=given["compute"], home=given["home"])
+    except (ValueError, OSError) as exc:
+        sys.exit(f"bambooai: {exc}")
+    except KeyboardInterrupt:
+        sys.exit(f"bambooai: interrupted. Go on in {a.out} with --resume.")
     sys.exit(code)
 
 
@@ -457,17 +509,24 @@ def main(argv=None):
     i = sub.add_parser("init", help="create the working folder and its files, then stop")
     i.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
     sub.add_parser("where", help="print the working folder")
+    r = sub.add_parser("run", help="training mode: run every task of a task list, each in an episode of its own")
+    r.add_argument("--repeats", type=int, default=1, metavar="K", help="attempts for each task (default 1)")
+    r.add_argument("--workers", type=int, default=1, metavar="N", help="episodes at once (default 1)")
+    r.add_argument("--resume", action="store_true", help="go on in a result folder: pass over what ended by itself, run again what did not")
+    r.add_argument("--only", default=None, metavar="ID,ID", help="these tasks alone")
+    r.add_argument("--limit", type=int, default=None, metavar="N", help="the first N tasks alone")
     e = sub.add_parser("episode", help="training mode: run one task of a task list once, and record it")
-    e.add_argument("tasks", help="the task list: one JSON object a line")
-    e.add_argument("--out", required=True, help="the result folder: the record goes to <out>/episodes/<task>/<attempt>/")
     e.add_argument("--task", default=None, help="the task's id, where the list holds more than one")
     e.add_argument("--attempt", type=int, default=0, help="the attempt's number (default 0)")
-    e.add_argument("--config", default=None, help="the setup's config file (default: the working folder's own)")
-    e.add_argument("--data-root", default=None, help="where dataset names are looked up (default: training/datasets in the working folder)")
-    e.add_argument("--meta", action="append", default=[], metavar="KEY=VALUE", help="copied to the record; may be given several times")
-    e.add_argument("--time-limit", type=int, default=3600, metavar="SECONDS", help="the longest the episode may take (default 3600)")
-    e.add_argument("--compute", choices=("docker", "local"), default=None, help="docker (default; a fresh container) or local (the kernel here: no isolation)")
-    e.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
+    for p in (r, e):                                        # what the two share
+        p.add_argument("tasks", help="the task list: one JSON object a line")
+        p.add_argument("--out", required=True, help="the result folder: an episode's record goes to <out>/episodes/<task>/<attempt>/")
+        p.add_argument("--config", default=None, help="the setup's config file (default: the working folder's own)")
+        p.add_argument("--data-root", default=None, help="where dataset names are looked up (default: training/datasets in the working folder)")
+        p.add_argument("--meta", action="append", default=[], metavar="KEY=VALUE", help="copied to every record; may be given several times")
+        p.add_argument("--time-limit", type=int, default=3600, metavar="SECONDS", help="the longest one episode may take (default 3600)")
+        p.add_argument("--compute", choices=("docker", "local"), default=None, help="docker (default; a fresh container for each episode) or local (the kernel here: no isolation)")
+        p.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
     a = ap.parse_args(argv)
     if a.cmd in (None, "serve"):
         home = getattr(a, "home", os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
@@ -478,6 +537,8 @@ def main(argv=None):
         print(f"bambooai: edit {os.path.join(home, ENV_FILE)} (a model key at least), then: bambooai serve")
     elif a.cmd == "where":
         print(os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
+    elif a.cmd == "run":
+        run_batch(a)
     elif a.cmd == "episode":
         run_episode(a)
 

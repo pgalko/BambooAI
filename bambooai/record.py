@@ -91,7 +91,7 @@ def fault_of(exc):
     return None
 
 
-def _utc(when) -> str:
+def utc(when) -> str:
     """A time as the record writes it, 2026-12-06T02:14:09Z: of the run log's stamp (the same in UTC, with a space), or of seconds."""
     return when.strip().replace(" ", "T") + "Z" if isinstance(when, str) else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(when))
 
@@ -189,7 +189,7 @@ class Record:
         cut, declined = bool(entry.get("truncated")), bool(entry.get("declined"))
         line = {
             **self.head, "call_index": self._calls, "turn": self._turn if step in IN_A_TURN else None,
-            "seat": seat.get("name") or entry.get("agent"), "step": step, "timestamp_utc": _utc(entry.get("timestamp") or time.time()),
+            "seat": seat.get("name") or entry.get("agent"), "step": step, "timestamp_utc": utc(entry.get("timestamp") or time.time()),
             "provider": seat.get("provider"), "model_requested": entry.get("model"), "model_served": entry.get("model_version"),
             "request_messages": entry.get("messages"),
             # what the request was sent with: the vLLM adapter notes its settings as they went out; for any other provider,
@@ -225,7 +225,8 @@ class Record:
     @_guarded
     def end(self, run):
         """The run has ended (`run` is None where it ended before it was made): the lines still held are written as they
-        stand, then the summary - once, under another name first, so that a reader never sees half of it."""
+        stand, then the summary - once, under another name first, so that a reader never sees half of it. A run whose
+        process is being ended from outside has its lines and no summary, as where the process is killed outright."""
         if run is not None:
             self._sync(run)
         fault = fault_of(self.raised) if self.raised is not None else ("internal", "the record failed: " + self.fault) if self.fault else None
@@ -233,6 +234,8 @@ class Record:
         if self._open is not None:
             self._open["infra_error"], self._open = infra, None        # the run ended while BambooAI was acting on this reply
         self._flush()
+        if self.raised is not None and not isinstance(self.raised, Exception):
+            return                                                     # ended from outside (Ctrl-C, a kill): no ending of the run's own, so no summary
         status = getattr(run, "status", "")
         if fault:
             ended = "infra_error", fault[1]
@@ -247,7 +250,7 @@ class Record:
         answered, now = status == "answered", time.time()
         summary = {
             **self.head, "attempt_index": self.attempt, "external_metadata": self.metadata, "bambooai": training.build(),
-            "started_at_utc": _utc(self.started), "finished_at_utc": _utc(now), "duration_seconds": round(now - self.started, 1),
+            "started_at_utc": utc(self.started), "finished_at_utc": utc(now), "duration_seconds": round(now - self.started, 1),
             "config_snapshot": {"seats": {name: self.seats.get(name) for name in self.metrics["tokens_by_seat"]},      # the seats that were called
                                 "budget": {"mode": (run.mode or "").lower(), **(run.budget or {})} if run is not None else None,
                                 "switches": self.switches},

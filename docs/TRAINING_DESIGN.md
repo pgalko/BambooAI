@@ -1,7 +1,7 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-steps 1 to 3 of section 18 (patches 0405 to 0407). Where a step settled more than this text said, it stands
+steps 1 to 4 of section 18 (patches 0405 to 0408). Where a step settled more than this text said, it stands
 under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
@@ -420,17 +420,57 @@ bambooai episode TASKS --out DIR [--task ID] [--attempt N] [--config FILE] [--da
   `DIR/episodes/<task>/<attempt>/`. An episode that is run again replaces its earlier record.
 - **`--config`** defaults to the config the page uses in the working folder: `config/<user>/LLM_CONFIG.json`.
 - **It ends with** 0 where the run reached an ending of its own, good or bad; with 2 on a fault of the machines
-  around it, which is to be run again; with 1, and a line that says why, where it could not start.
+  around it, which is to be run again; with 1, and a line that says why, where it could not start or was
+  interrupted.
 - **An episode that was no run**, because the dataset was not as described or no executor could be started,
   leaves an empty `turns.jsonl` and a summary that says why.
 - **The time limit** is counted from the moment the question is asked. Starting the container and putting the
   files come before it. At the limit the run is stopped before its next model call and ends as `aborted`, with
   the reason; that is an ending of its own. A call that never returns is not cut short by it: the batch of step
   4 ends such a process.
-- **Its working folder** is a temporary one, removed when the episode ends. Nothing but the record's two files
-  stays. The container has no datasets volume, so nothing of the person's own data is in it.
+- **Its working folder** is `work/` in the episode's own folder (since patch 0408; a temporary folder before),
+  removed when the episode ends. Nothing but the record's two files stays. The container has no datasets volume,
+  so nothing of the person's own data is in it.
 - **Usage.** The command takes the keys and the model server's address from the working folder's `.env`, and
   writes no usage row, thread or log of the person's own.
+
+**As built (patch 0408): `bambooai run`.**
+
+```
+bambooai run TASKS --out DIR [--repeats K] [--workers N] [--resume] [--only ID,ID] [--limit N]
+             [--config FILE] [--data-root DIR] [--meta KEY=VALUE] [--time-limit SECONDS]
+             [--compute docker|local] [--home DIR]
+```
+
+- **One process per episode.** The batch starts `bambooai episode` once for each episode, as a process of its
+  own. What that process prints goes to `episode.log` in the episode's folder.
+- **Before anything runs** the batch reads the whole task list and every dataset's description. A bad line, an
+  id that `--only` names and the list does not hold, or a dataset that cannot be read stops it with one line.
+- **The config is copied.** The result folder holds `config.json`: the config file as it was when the batch
+  began. Every episode reads that copy, so a change to the original during a long batch changes nothing.
+- **`--resume`** goes on in a folder that holds a run. Without it, such a folder is refused. The task list and
+  the config must be the ones the folder began with: their fingerprints are held against `run.json`. It passes
+  over every episode whose summary names no fault of the machines. It runs the others: those that ended on such
+  a fault, those with no summary, those never started. The options are the ones given now, so a larger
+  `--repeats` adds attempts to a folder.
+- **The index** gains a line when an episode ends. An episode that was run twice has two lines, and the last
+  one stands.
+- **An episode that does not end.** The episode's own time limit stops a run between two model calls. Where
+  its process is still there 300 seconds after that limit, the batch ends it with everything it started, and
+  removes its working folder and its container. The batch writes that episode's index line itself: `aborted`,
+  with the fault `time_limit`. There is no summary, and `--resume` runs it again.
+- **Interrupted.** On Ctrl-C, or a plain kill, the batch starts no further episode and tells the ones under way
+  to end. Each removes its container and leaves its lines and no summary. It has no line in the index, and
+  `--resume` runs it again. `bambooai episode` used alone ends the same way. A command killed outright
+  (`kill -9`) can do none of this: see *Containers* above.
+- **Containers** carry two labels: `bambooai.run=<result folder>` and `bambooai.episode=<task>/<attempt>`. The
+  batch removes the folder's containers before it starts and when it ends. The image is looked for once, before
+  the episodes, and built there where it is absent.
+- **One command at a time for a result folder.** Nothing stops a second one, and it would remove the
+  containers of the first.
+- **What it prints.** A line for each episode as it ends, then one for the whole: how many ended, how many by
+  themselves, how many are to be run again.
+- **`--tokens`** is not there yet (step 7).
 
 ### 11. The record of a run
 
@@ -589,6 +629,20 @@ as an infrastructure fault.
   from, `null` for an installed package.
 - **A process killed outright** leaves the lines written so far, each whole, and no summary. The reply BambooAI
   was acting on at that moment has no line.
+
+**As built (patch 0408).**
+
+- **`run.json`** holds `schema_version`, `bambooai` (`version`, `commit`), `started_at_utc`, `tasks` (`file`,
+  `sha256`, `count`), `config` (`file`, `sha256`), `options` (`repeats`, `workers`, `only`, `limit`,
+  `time_limit`, `compute`) and `meta`. The config itself is the file `config.json` beside it. `options` and
+  `meta` are those of the last start. `resumed_at_utc` lists the time of each resume.
+- **An index line the batch wrote itself**, for an episode it had to end or whose process left no summary, has
+  `episode_id` `null`, and its `infra_error` says why: `time_limit`, or `internal`.
+- **`episode_dir`** is counted from the result folder: `episodes/<task>/<attempt>`.
+- **A run ended from outside has no summary.** Where the process is being ended (Ctrl-C, a plain kill), it
+  leaves what a process killed outright leaves: the lines, and no `episode.json`. This holds for runs made in
+  the page too. Before this patch such a run was written down as `aborted`. A summary therefore always means
+  that the run came to an end by itself or on a fault.
 
 ### 12. Marks
 
@@ -810,7 +864,9 @@ recorded, and a seat without it sends what it sends today. The thinking control 
 
 **The runner.** One episode. Repeats. Two at once with no file of one in the other. A failing task among three:
 the other two finish and the index has three lines. Resume skips what finished. The exit codes. A dataset file
-changed after the lock: refused. A folder with five files of which two are listed: the run sees two.
+changed after the lock: refused. A folder with five files of which two are listed: the run sees two. Built as
+`tests/analyst/test_runner.py` (patch 0407) and `tests/analyst/test_batch.py` (patch 0408). In the second,
+every episode is a process of its own with the scripted model, as under `bambooai run`.
 
 **The comparison.** Two result folders made by the scripted model, with known differences, give the known table.
 
@@ -849,7 +905,7 @@ Each step is one patch that leaves everything working.
 3. **One episode.** A dataset's description, a task, `bambooai episode`, the figures flag. Built: patch 0407,
    with the episode's own container.
 4. **The batch.** `bambooai run`: repeats, workers, resume, the index, the exit codes, the containers a killed
-   command left behind.
+   command left behind. Built: patch 0408.
 5. **The comparison.** `bambooai compare`, with marks.
 6. **Lock.** The executor's route (v80), the two routes of the dialog, the group.
 7. **Tokens.** The server's side is tested (section 14).

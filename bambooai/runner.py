@@ -1,28 +1,40 @@
-"""The runner (docs/TRAINING_DESIGN.md, sections 9 and 10): a task from a task list, and one episode.
+"""The runner (docs/TRAINING_DESIGN.md, sections 9 and 10): a task from a task list, one episode, and the batch.
 
 An episode asks a task's question on its dataset through the entry the page uses (BambooAI.pd_agent_converse), with no
 person to wait for, and leaves the record of the run (bambooai/record.py) in its own folder:
 
     <result folder>/episodes/<task>/<attempt>/turns.jsonl, episode.json
 
-It is kept apart from the person's own work: a working folder of its own, removed when it ends; a fresh executor
-container, removed when it ends; the dataset's folder only read. `bambooai episode` runs one (bambooai/cli.py).
-Training mode only (bambooai/training.py)."""
+It is kept apart from the person's own work: a working folder of its own - work/ in the episode's folder -, removed when
+it ends; a fresh executor container, removed when it ends; the dataset's folder only read. `bambooai episode` runs one
+(bambooai/cli.py).
+
+The batch runs every task of a list, each as often as asked, each episode in a process of its own, started with that
+command - so that one failing episode never stops the others, and two at once share nothing. `bambooai run` is the
+batch. Its result folder holds, beside the episodes: run.json, the setup; config.json, the config every episode ran
+with; batch_index.jsonl, a line for each episode that ended. Training mode only (bambooai/training.py)."""
+import concurrent.futures
 import json
 import os
 import secrets
 import shutil
-import tempfile
+import signal
+import subprocess
+import sys
 import threading
+import time
 import uuid
 
 import requests
 
 from analyst import codebook
-from bambooai import training, utils
+from bambooai import record, training, utils
 from bambooai.kernel_client import KernelUnavailable
 
 MODES = {"quick": "turns_quick", "deep": "turns_deep", "adaptive": "turns_adaptive"}       # a mode, and the host's turn limit for it
+EPISODE = ["-m", "bambooai.cli", "episode"]     # how the batch starts an episode: this command, in a process of its own
+GRACE = 300                                     # the seconds past its time limit an episode's process has before the batch ends it
+SETUP, CONFIG, INDEX, LOG, WORK = "run.json", "config.json", "batch_index.jsonl", "episode.log", "work"
 
 
 def task(said) -> dict:
@@ -77,6 +89,15 @@ def dataset_folder(data, data_root, beside):
     raise ValueError(f"no dataset {data!r}: neither {os.path.join(data_root, data)} nor {os.path.join(beside, data)} holds a {training.DESCRIPTION}")
 
 
+def runnable(folder):
+    """A dataset folder's description, where an episode can be run on it; None for no folder. ValueError for a description
+    that cannot be read as one, and for what the runner cannot run yet: a dataset with documents."""
+    described = training.dataset(folder) if folder else None
+    if described and any(item["role"] == "document" for item in described["files"]):
+        raise ValueError(f"{described['name']}: a dataset with documents cannot be run yet")
+    return described
+
+
 def place(host, described):
     """Put a dataset's files before a run as the page's routes do: the main table loaded - on the executor, or here where
     the kernel runs on this machine - and named as it was shown; every other file under the user's datasets folder, at
@@ -121,15 +142,13 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
     """One episode of `task` (as `task()` gives it), recorded in `folder`. `config`: the setup's config file; `data`: the
     dataset's folder, or None; `meta`: what the command adds to every record; `compute`: docker - a fresh executor
     container, removed at the end - or local, the kernel on this machine; `label`: the result folder, which the
-    container is labelled with; `user`: the user's name as the page has it here, so that a file beside the main table
+    container is labelled with, beside the episode's task and attempt; `user`: the user's name as the page has it here, so that a file beside the main table
     stands at the path the page shows it at (datasets/<user>/...) - the episode's own working folder, not the person's.
     Returns the command's exit code for the episode: 0 where the run reached an ending of
     its own, good or bad; 2 where a fault outside BambooAI and the model ended it - the dataset not as described, no
     executor, the model's server - and the episode is to be run again. ValueError for what cannot be run at all."""
-    from bambooai import bambooai as hosting, cli, record              # here, not above: the host is the whole app
-    described = training.dataset(data) if data else None
-    if described and any(item["role"] == "document" for item in described["files"]):
-        raise ValueError(f"{described['name']}: a dataset with documents cannot be run yet")
+    from bambooai import bambooai as hosting, cli                      # here, not above: the host is the whole app
+    described = runnable(data)
     with open(config, encoding="utf-8") as fh:
         setup = json.load(fh)
     folder, before = os.path.abspath(folder), os.getcwd()
@@ -139,7 +158,9 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
             os.remove(os.path.join(folder, name))
     facts = {"dir": folder, "id": f"{task['task_id']}-{attempt}-{secrets.token_hex(2)}", "task_id": task["task_id"], "attempt": attempt,
              "metadata": {**task["metadata"], **(meta or {})}, "prompt": task["prompt"], "dataset": training.listing(described) if described else None}
-    work, container, host, timer = tempfile.mkdtemp(prefix="bambooai_episode_"), "", None, None
+    work, container, host, timer = os.path.join(folder, WORK), "", None, None
+    shutil.rmtree(work, ignore_errors=True)                             # what an episode that was ended in the middle left there
+    os.makedirs(work)
     try:
         with open(os.path.join(work, "LLM_CONFIG.json"), "w", encoding="utf-8") as fh:
             json.dump(setup, fh)
@@ -151,7 +172,7 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
             url = None
             if compute == "docker":
                 container = "bambooai-episode-" + facts["id"]
-                url = cli.start_episode_executor(container, label)
+                url = cli.start_episode_executor(container, label, f"{task['task_id']}/{attempt}")
             host = hosting.BambooAI(user_id=user, search_tool=task["search"], executor_api_url=url, execution_mode="api" if url else "local")
             host.figures, host.plain_steps, host.episode = task["figures"], False, facts
             if task["max_turns"]:
@@ -182,3 +203,139 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
             return 2 if json.load(fh).get("infra_error") else 0
     except (OSError, ValueError):
         return 2                                                        # no summary: the record failed, and the episode with it
+
+
+def index_line(out, task_id, attempt, seconds=None, ended=None) -> dict:
+    """An episode's line of the batch index (section 11), from its summary. Where it left none, the line says what the
+    batch knows: `ended` - (status, category, message) - where the batch ended its process, else that it broke."""
+    folder = os.path.join("episodes", task_id, str(attempt))
+    status, category, message = ended or ("failed", "internal", f"the episode's process ended without a summary: see {LOG}")
+    line = {"task_id": task_id, "attempt_index": attempt, "episode_id": None, "termination_status": status,
+            "infra_error": {"category": category, "message": message}, "episode_dir": folder, "duration_seconds": seconds}
+    try:
+        with open(os.path.join(out, folder, record.SUMMARY), encoding="utf-8") as fh:
+            summary = json.load(fh)
+        line.update(episode_id=summary["episode_id"], termination_status=summary["termination"]["status"], infra_error=summary["infra_error"],
+                    duration_seconds=summary["duration_seconds"])
+    except (OSError, ValueError, KeyError):
+        pass
+    return line
+
+
+def _ended_now(process):
+    """An episode's process, ended at once with what it started: it leads a process group of its own."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (AttributeError, OSError):                                   # a system without process groups; or the process has gone
+        process.kill()
+    process.wait()
+
+
+def batch(tasks_file, out, config, data_root, repeats=1, workers=1, resume=False, only=(), limit=None, meta=None, time_limit=3600,
+          compute="docker", home=None, say=None):
+    """Every task of a task file, each `repeats` times, `workers` at a time, into the result folder `out` (section 10).
+    Each episode is a process of its own, started with the command `bambooai episode`; what it prints goes to
+    episode.log in its folder. `only`, `limit`: some of the tasks by their ids, or the first so many. `resume`: go on in
+    a folder that holds a run - what ended by itself is passed over, what did not is run again; the task list and the
+    config must be the ones it began with. An episode that has not ended `GRACE` seconds after its time limit is ended,
+    and its working folder and its container removed. Interrupted, the batch tells the episodes under way to end, and
+    they leave no summary. `say` takes the lines the batch says as it goes; it prints them where none is given. Returns
+    the command's exit code: 0 where every episode reached an ending of its own, 2 where one or more did not and are
+    to be run again. ValueError where the batch cannot start."""
+    from bambooai import cli
+    say = say or (lambda line: print(line, flush=True))                # at once, also where the output goes to a file
+    if repeats < 1 or workers < 1 or (limit is not None and limit < 0):
+        raise ValueError("--repeats and --workers take 1 or more, --limit 0 or more")
+    listed, beside = tasks(tasks_file), os.path.dirname(os.path.abspath(tasks_file))
+    missing = [name for name in only if name not in {t["task_id"] for t in listed}]
+    if missing:
+        raise ValueError(f"{tasks_file}: no task {', '.join(missing)}")
+    chosen = [t for t in listed if not only or t["task_id"] in only][:limit]
+    for t in chosen:
+        runnable(dataset_folder(t["data"], data_root, beside))          # every dataset's description, before anything runs
+    out, now = os.path.abspath(out), record.utc(time.time())
+    marks = {"tasks": training.fingerprint(tasks_file), "config": training.fingerprint(config)}
+    if os.path.exists(os.path.join(out, SETUP)):
+        if not resume:
+            raise ValueError(f"{out} holds a run already: go on in it with --resume, or name another folder")
+        with open(os.path.join(out, SETUP), encoding="utf-8") as fh:
+            setup = json.load(fh)
+        for what, words in (("tasks", "task list"), ("config", f"config (the one it began with is {CONFIG} in it)")):
+            if setup[what]["sha256"] != marks[what]:
+                raise ValueError(f"{out} was begun with another {words}: go on with the same one, or name another folder")
+        setup.setdefault("resumed_at_utc", []).append(now)
+    else:
+        os.makedirs(out, exist_ok=True)
+        shutil.copyfile(config, os.path.join(out, CONFIG))
+        setup = {"schema_version": record.SCHEMA, "bambooai": training.build(), "started_at_utc": now,
+                 "tasks": {"file": os.path.abspath(tasks_file), "sha256": marks["tasks"], "count": len(listed)},
+                 "config": {"file": CONFIG, "sha256": marks["config"]}}
+    setup.update(options={"repeats": repeats, "workers": workers, "only": list(only), "limit": limit, "time_limit": time_limit, "compute": compute},
+                 meta=dict(meta or {}))                                 # those of the last start
+    with open(os.path.join(out, SETUP), "w", encoding="utf-8") as fh:
+        json.dump(setup, fh, ensure_ascii=False, indent=1)
+    jobs = [(t["task_id"], n) for t in chosen for n in range(repeats)]
+    if resume:                                                          # what ended by itself is passed over
+        jobs = [(name, n) for name, n in jobs if index_line(out, name, n)["infra_error"] is not None]
+    done, running, lock, stopping = [], set(), threading.Lock(), threading.Event()
+
+    def one(job):
+        name, n = job
+        folder, began, ended = os.path.join(out, "episodes", name, str(n)), time.time(), None
+        command = [sys.executable, *EPISODE, os.path.abspath(tasks_file), "--task", name, "--attempt", str(n), "--out", out, "--config", os.path.join(out, CONFIG),
+                   "--data-root", os.path.abspath(data_root), "--time-limit", str(time_limit), "--compute", compute, *(("--home", home) if home else ())]
+        command += [part for key, value in (meta or {}).items() for part in ("--meta", f"{key}={value}")]
+        with lock:
+            if stopping.is_set():
+                return
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, LOG), "wb") as log:           # what the episode's process prints
+                process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+            running.add(process)
+        try:
+            process.wait(timeout=time_limit + GRACE)
+        except subprocess.TimeoutExpired:
+            _ended_now(process)
+            ended = ("aborted", "time_limit", f"the episode had not ended {GRACE} seconds after its time limit of {time_limit}: its process was ended")
+            shutil.rmtree(os.path.join(folder, WORK), ignore_errors=True)
+            if compute == "docker":
+                cli.remove_executors(out, f"{name}/{n}")
+        line = index_line(out, name, n, round(time.time() - began, 1), ended)
+        with lock:
+            running.discard(process)
+            if stopping.is_set() and line["episode_id"] is None:
+                shutil.rmtree(os.path.join(folder, WORK), ignore_errors=True)       # still there where the process had to be ended at once
+                return                                                  # told to end: it left no summary, and has no line
+            done.append(line)
+            with open(os.path.join(out, INDEX), "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(line, ensure_ascii=False) + "\n")
+            say(f"bambooai: [{len(done)}/{len(jobs)}] {name}, attempt {n}: {line['termination_status']}"
+                + (f" - {line['infra_error']['category']}, to be run again" if line["infra_error"] else ""))
+
+    if compute == "docker":
+        cli.executor_image_ready()                                      # built once, here, where it is absent - not by each episode
+        cli.remove_executors(out)                                       # what a command that was killed outright left behind
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
+    try:
+        for _ in pool.map(one, jobs):
+            pass
+    except BaseException:                                               # interrupted: no further episode starts, those under way are told to end
+        with lock:
+            stopping.set()
+            told = list(running)
+        for process in told:
+            process.terminate()                                         # each removes its own container on its way out
+        for process in told:
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                _ended_now(process)
+        raise
+    finally:
+        pool.shutdown(wait=True)
+        if compute == "docker":
+            cli.remove_executors(out)
+    again = sum(1 for line in done if line["infra_error"])
+    say(f"bambooai: {len(done)} episode(s) ended, {len(done) - again} by themselves" + (f"; {again} on a fault of the machines: --resume runs those again" if again else "")
+        + f". The results: {out}")
+    return 2 if again else 0

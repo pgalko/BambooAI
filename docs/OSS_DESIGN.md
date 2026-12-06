@@ -316,15 +316,16 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-06: after 2.9.7, not yet released (patches 0403-0407).** The template has
+- **Status 2026-12-06: after 2.9.7, not yet released (patches 0403-0408).** The template has
   Qwen4-35B-A3B, served by vLLM (`qwen4-35b-a3b`, its levels low, high and xhigh) and by Ollama
-  (`qwen4`), and its cost tier's Reviewer is Sonnet 5.5 in place of Grok 4.7. Three steps of 2.10.0
+  (`qwen4`), and its cost tier's Reviewer is Sonnet 5.5 in place of Grok 4.7. Four steps of 2.10.0
   are built (`docs/TRAINING_DESIGN.md`, agreed 2026-12-06). A reply that a vLLM server cut at the
   max tokens is told to the session as one, as the hosted providers' are. With `BAMBOO_TRAINING=on`
   in `.env` every analysis run from the page leaves a record under `training/sessions/`: a line for
-  each model call, and a summary. And `bambooai episode` runs one task of a task list on a dataset
-  folder, in an executor container of its own, and leaves the same record. The hosted service never
-  records.
+  each model call, and a summary. `bambooai episode` runs one task of a task list on a dataset
+  folder, in an executor container of its own, and leaves the same record. `bambooai run` runs a
+  whole list that way, each task as often as asked and several at once, and goes on where it stopped
+  with `--resume`. The hosted service never records.
 - **Status 2026-12-03: 2.9.7 (patches 0398-0402).** A failed cell's row is red on its mark alone -
   its border, its cross, its label -, and what the error says stands in an output's colour (0401):
   the row no longer looks as if the app had failed. A synthesis reads as one account of its thread

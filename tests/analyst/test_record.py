@@ -443,6 +443,23 @@ check("the executor gone while BambooAI was acting on a reply: the reply's line 
       and lines[0]["infra_error"] is None and summary["termination"]["status"] == "infra_error", (lines[1]["infra_error"], summary["termination"]))
 
 
+def ended_from_outside(system, user):
+    raise KeyboardInterrupt                                  # as Ctrl-C arrives, or a plain kill of a training command, in the middle of a call
+
+
+def passed_on():
+    try:
+        HOST.pd_agent_converse(question="How many rows does the table have?", thread_id=str(THREAD[0]), mode="quick")
+    except KeyboardInterrupt:
+        OUTSIDE.append(True)
+
+
+OUTSIDE = []
+lines, summary, a_run, calls = run([COUNT, ended_from_outside], prepare=passed_on)
+check("a run whose process is being ended from outside leaves the lines it has and no summary, as where the process is killed outright; and what ended it goes on its way",
+      OUTSIDE == [True] and summary is None and len(lines) == 1 and lines[0]["execution"]["status"] == "success", (OUTSIDE, summary and summary["termination"], len(lines)))
+
+
 def slip(system, user):
     raise ValueError("a slip of BambooAI's own")
 

@@ -1943,6 +1943,10 @@ class BambooAI:
                 run.status = "failed"
                 self.store.save(self.notebook)
             return None
+        except BaseException as exc:                           # Ctrl-C, a kill: the process is being ended from outside
+            if self._record is not None:
+                self._record.raised = exc                      # for the run's record: no ending of the run's own, so no summary
+            raise
         finally:
             try:
                 if self._chain_cost() > 0 or self.log_and_call_manager.token_summary.get(self.chain_id):

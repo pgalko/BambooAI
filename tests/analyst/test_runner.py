@@ -195,13 +195,13 @@ def run(task, attempt=0, **more):
 
 
 H.load("field_trial")
-working = lambda: {n for n in os.listdir(tempfile.gettempdir()) if n.startswith("bambooai_episode_")}        # noqa: E731 - the episodes' working folders
-before, there = sorted(os.listdir(BASE)), working()
+before = sorted(os.listdir(BASE))
 code, lines, summary, calls, folder = run(TASK, meta={"policy_version": "17"})
-check("an episode asks the task's question on its dataset and leaves the run's record in the result folder, by task and attempt: two files, and nothing else anywhere",
+check("an episode asks the task's question on its dataset and leaves the run's record in the result folder, by task and attempt: two files, and nothing else anywhere - "
+      "its working folder, which stood beside them while it ran, is gone",
       code == 0 and sorted(os.listdir(folder)) == [record.SUMMARY, record.TURNS] and folder == os.path.join(RESULT, "episodes", "ft-001", "0")
-      and sorted(os.listdir(BASE)) == sorted(before + ["runs"]) and os.getcwd() == BASE and summary["termination"]["status"] == "completed"
-      and working() == there, (code, sorted(os.listdir(BASE)), working() - there))
+      and sorted(os.listdir(BASE)) == sorted(before + ["runs"]) and os.getcwd() == BASE and summary["termination"]["status"] == "completed",
+      (code, sorted(os.listdir(folder)), sorted(os.listdir(BASE))))
 check("the record says which episode it is: the task, the attempt, an id of its own, the task's metadata with what the command adds, and the question",
       (summary["task_id"], summary["attempt_index"], summary["external_metadata"]) == ("ft-001", 0, {"split": "dev", "family": "adjusted-comparison", "policy_version": "17"})
       and summary["episode_id"].startswith("ft-001-0-") and len(summary["episode_id"]) == len("ft-001-0-") + 4 and summary["input_spec"]["prompt"] == FT.QUESTIONS[0]
@@ -398,8 +398,8 @@ try:
         asked = fh.read().splitlines()
     name = "bambooai-episode-" + summary["episode_id"]
     check("with a container the episode has an executor of its own: started without the person's datasets, on a port Docker picks and the command reads back, labelled with "
-          "the result folder - and removed when the episode ends",
-          up and [a.split()[0] for a in asked] == ["image", "run", "port", "rm"] and asked[1].split()[1:] == ["-d", "--name", name, "--label", f"bambooai.run={RESULT}", "-p", "127.0.0.1::5000",
+          "the result folder and with its task and attempt - and removed when the episode ends",
+          up and [a.split()[0] for a in asked] == ["image", "run", "port", "rm"] and asked[1].split()[1:] == ["-d", "--name", name, "--label", f"bambooai.run={RESULT}", "--label", "bambooai.episode=ft-010/0", "-p", "127.0.0.1::5000",
                                                                                                           "-e", "KERNEL_MAX_SESSIONS=4", cli.executor_image()]
           and asked[2] == f"port {name} 5000/tcp" and asked[3] == f"rm -f {name}" and " -v " not in asked[1], asked)
     check("... and the run goes through the executor as the page's does: the table put on it and read there, the file beside it at its place, the cells run in its kernel",
