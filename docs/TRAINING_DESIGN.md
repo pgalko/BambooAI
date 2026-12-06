@@ -1,7 +1,7 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-steps 1 to 4 of section 18 (patches 0405 to 0408). Where a step settled more than this text said, it stands
+steps 1 to 5 of section 18 (patches 0405 to 0409). Where a step settled more than this text said, it stands
 under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
@@ -704,6 +704,48 @@ left out: infrastructure faults       2         0
 
 `--json` writes the same numbers to a file for a program.
 
+**As built (patch 0409).**
+
+```
+bambooai compare OLD NEW [--json FILE] [--home DIR]
+```
+
+- **What is read.** Every `episodes/<task>/<attempt>/episode.json` of each folder, and the `grade.json` beside
+  it. The index is not read: an episode that was run twice has two lines there.
+- **Above the table** stand the two folders, how many episodes of each were read, and the build that made each
+  folder (from its `run.json`).
+- **A row's numbers** are means over the tasks that have a value in both folders. A mark's rows are paired over
+  the tasks that are marked in both.
+- **Marks.** A mark's values become rows in the order the marker wrote them. A true-or-false value becomes a
+  share. More of a mark counts as better. Under each mark that is a number stands the spread: the standard
+  deviation between a task's attempts, averaged over the tasks with two or more attempts.
+- **A mark older than its episode** is not read. That happens when an episode is run again after it was marked.
+  The table counts such marks in a line of its own, so that the marker can be run again.
+- **Left out and counted:** the episodes that ended on a fault of the machines, and those with no summary.
+- **`--json`** writes the table as one object: `old` and `new` (the folder, its episodes, what was left out, the
+  build), `tasks` (`both`, `only_old`, `only_new`) and `rows`. A row has `key`, `label`, `form`, `tasks`, `old`,
+  `new`, `change` and, where one way is better, `better`, `same` and `worse`. A share is written as it is,
+  between 0 and 1.
+- **Nothing is written** into a result folder. With training mode off the command stops with one line.
+
+Where each row comes from in `episode.json`:
+
+| Row | From |
+|---|---|
+| ended with its own report | `termination.status` is `completed` |
+| replies valid as written | of `metrics.turns`, those counted neither in `repaired_replies` nor in `lost_replies` |
+| replies lost per run | `metrics.lost_replies` |
+| of which cut at the max tokens | `metrics.length_cuts`: the replies cut at the max tokens, lost or not |
+| failed cells per run | `metrics.rolled_back_cells` |
+| SHOW per run | `metrics.shows` |
+| READ of the notes per run | `metrics.ctx_reads` |
+| replay reproduced | `verification.replay.status` is `reproduced` |
+| number check clean | `verification.checks.numbers_clean` |
+| turns per run | `metrics.turns` |
+| completion tokens per run | the Analyst's `completion` under `metrics.tokens_by_seat` |
+| of which thinking | the Analyst's `reasoning` there |
+| seconds per run | `duration_seconds` |
+
 ### 14. Tokens (designed and tested; built last)
 
 Reinforcement learning needs, for every reply, the tokens the model chose and how likely it rated each. Only the
@@ -869,6 +911,9 @@ changed after the lock: refused. A folder with five files of which two are liste
 every episode is a process of its own with the scripted model, as under `bambooai run`.
 
 **The comparison.** Two result folders made by the scripted model, with known differences, give the known table.
+Built as `tests/analyst/test_compare.py` (patch 0409). Two folders the suite writes itself, with numbers that can
+be worked out by hand, give the known table. Two folders the runner made with the scripted model are then read
+as they were written.
 
 **Lock.** The routes; the dialog in the page's test suite; the gallery, both themes; in the walk, a dataset
 locked from the Data tab and a task then run on it.
@@ -906,7 +951,7 @@ Each step is one patch that leaves everything working.
    with the episode's own container.
 4. **The batch.** `bambooai run`: repeats, workers, resume, the index, the exit codes, the containers a killed
    command left behind. Built: patch 0408.
-5. **The comparison.** `bambooai compare`, with marks.
+5. **The comparison.** `bambooai compare`, with marks. Built: patch 0409.
 6. **Lock.** The executor's route (v80), the two routes of the dialog, the group.
 7. **Tokens.** The server's side is tested (section 14).
 8. **The release.** README, this document shipped, the retired list, 2.10.0.
@@ -1072,6 +1117,7 @@ Better with the step each belongs to, so that a fault shows while its patch is f
 | A run in the page with the local model leaves a complete record | After step 2 |
 | One episode from the command line, in a container of its own | After step 3 |
 | Two episodes at once, each in its own container, with no file of one in the other | After step 4 |
+| Two result folders of real runs side by side in one table | After step 5 |
 | Tokens in the record, against the real server | After step 7 |
 
 The pipeline's first phase, the task bank, does not have to wait for the build. A dataset folder and a task

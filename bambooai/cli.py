@@ -5,6 +5,7 @@
     bambooai where                       print the working folder
     bambooai run TASKS --out DIR         training mode: every task of a task list, each in an episode of its own (bambooai/runner.py)
     bambooai episode TASKS --out DIR     training mode: one task of a task list, run once and recorded
+    bambooai compare OLD NEW             training mode: two result folders side by side, in one table (bambooai/compare.py)
 
 One working folder, BAMBOO_HOME (default ~/bambooai), owns everything the app writes: .env,
 LLM_CONFIG_template.json (your copy of the seats and prices), bambooai.sqlite, and per user
@@ -427,18 +428,25 @@ def serve(home, host, port, open_browser=True, compute=None, keep_executor=False
         run_simple(host, port, make_app(home), threaded=True, use_reloader=False)
 
 
-def _training(a):
-    """What `run` and `episode` share (docs/TRAINING_DESIGN.md, section 10): the working folder with its .env loaded;
-    training mode on, or one line that says how to turn it on; the task list, read; and, each as given or by its
-    default, the setup's config file, the data root, where the kernels run, what --meta adds and the user's name.
-    ValueError says what cannot be. From here on a plain kill ends the command as Ctrl-C does, so that what it started
-    is removed on its way out."""
-    import signal
+def _training_home(a):
+    """The working folder with its .env loaded, for a command of training mode (docs/TRAINING_DESIGN.md, section 5): with
+    the mode off the command stops here, with one line that says how to turn it on."""
     home = init_home(a.home, quiet=True)
     load_env(home)
-    from bambooai import runner, training
+    from bambooai import training
     if not training.on():
         sys.exit(f"bambooai: training mode is off. Add {training.SWITCH}=on to {os.path.join(home, ENV_FILE)} to use this command.")
+    return home
+
+
+def _training(a):
+    """What `run` and `episode` share (docs/TRAINING_DESIGN.md, section 10): the working folder, with training mode on;
+    the task list, read; and, each as given or by its default, the setup's config file, the data root, where the
+    kernels run, what --meta adds and the user's name. ValueError says what cannot be. From here on a plain kill ends
+    the command as Ctrl-C does, so that what it started is removed on its way out."""
+    import signal
+    home = _training_home(a)
+    from bambooai import runner, training
     listed = runner.tasks(a.tasks)
     if not all("=" in pair for pair in a.meta):
         raise ValueError("--meta takes KEY=VALUE")
@@ -495,6 +503,17 @@ def run_batch(a):
     sys.exit(code)
 
 
+def run_compare(a):
+    """`bambooai compare`: two result folders of `bambooai run` side by side, in one table (bambooai/compare.py;
+    docs/TRAINING_DESIGN.md, section 13). Ends with 1, and a line that says why, where there is nothing to compare."""
+    _training_home(a)
+    from bambooai import compare
+    try:
+        compare.compare(a.old, a.new, a.json)
+    except (ValueError, OSError) as exc:
+        sys.exit(f"bambooai: {exc}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="bambooai", description="BambooAI - the self-hosted edition")
     sub = ap.add_subparsers(dest="cmd")
@@ -527,6 +546,11 @@ def main(argv=None):
         p.add_argument("--time-limit", type=int, default=3600, metavar="SECONDS", help="the longest one episode may take (default 3600)")
         p.add_argument("--compute", choices=("docker", "local"), default=None, help="docker (default; a fresh container for each episode) or local (the kernel here: no isolation)")
         p.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
+    c = sub.add_parser("compare", help="training mode: two result folders of `run` side by side, in one table")
+    c.add_argument("old", help="the result folder that is compared with")
+    c.add_argument("new", help="the result folder that is compared")
+    c.add_argument("--json", default=None, metavar="FILE", help="write the table's numbers to this file too")
+    c.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
     a = ap.parse_args(argv)
     if a.cmd in (None, "serve"):
         home = getattr(a, "home", os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
@@ -541,6 +565,8 @@ def main(argv=None):
         run_batch(a)
     elif a.cmd == "episode":
         run_episode(a)
+    elif a.cmd == "compare":
+        run_compare(a)
 
 
 if __name__ == "__main__":
