@@ -1,12 +1,14 @@
 """The comparison (docs/TRAINING_DESIGN.md, section 13): two result folders of the runner, one table.
 
-    bambooai compare runs/old runs/new [--json FILE]
+    bambooai compare runs/old runs/new [--where KEY=VALUE] [--json FILE]
 
 Episodes are paired by task. A task's value is the mean of its attempts, so the two folders may hold different numbers
 of attempts; a row's number is the mean over the tasks both folders hold; better / same / worse counts tasks. An
 episode that ended on a fault of the machines, or did not end, is left out and counted. A mark is a file the pipeline
 writes beside an episode's record (section 12): each number or true-or-false value at its top is a row, and more of
-it counts as better. Nothing is written but the file --json names. Training mode only (bambooai/training.py)."""
+it counts as better. `--where` keeps the episodes that carry a label: a value of their metadata, which is the task's
+own and what the run's --meta added. Nothing is written but the file --json names. Training mode only
+(bambooai/training.py)."""
 import glob
 import json
 import os
@@ -50,17 +52,28 @@ def _read(path):
         return None
 
 
-def folder(path) -> dict:
+def _labelled(summary, where) -> bool:
+    """Whether an episode carries every label asked for: a value of its metadata, held as text against the one given -
+    a value that is no text as JSON writes it (true, 3)."""
+    carried = summary.get("external_metadata") or {}
+    return all(key in carried and (carried[key] if isinstance(carried[key], str) else json.dumps(carried[key])) == value for key, value in where.items())
+
+
+def folder(path, where=None) -> dict:
     """A result folder, read: `tasks`, each task's attempts that ended by themselves, as their numbers; `left_out`, how
     many episodes ended on a fault of the machines or did not end; `stale_marks`, how many marks are older than their
     episode's summary - the episode was run again after it was marked - and so are not read; `bambooai`, the build
-    that made the folder, where it says. ValueError for a folder that holds no episodes."""
+    that made the folder, where it says. `where`: labels, {key: value} - only the episodes that carry them all are
+    read; one that left no summary carries none to ask, and is counted as left out whatever is asked. ValueError for
+    a folder that holds no episodes."""
     root = os.path.join(path, "episodes")
     if not os.path.isdir(root):
         raise ValueError(f"{path} holds no episodes: name a result folder of `bambooai run`")
     tasks, left_out, stale = {}, 0, 0
     for at in sorted(glob.glob(os.path.join(glob.escape(root), "*", "*") + os.sep)):        # every folder episodes/<task>/<attempt>/
         summary = _read(os.path.join(at, record.SUMMARY))
+        if summary is not None and where and not _labelled(summary, where):
+            continue
         if summary is None or summary.get("infra_error"):
             left_out += 1
             continue
@@ -80,10 +93,11 @@ def _by_task(read, key, tasks, of=statistics.fmean, at_least=1) -> dict:
     return {task: of(values) for task, values in found.items() if len(values) >= at_least}
 
 
-def table(old, new) -> dict:
+def table(old, new, where=None) -> dict:
     """Two folders, as `folder` reads them, side by side: the rows - each with the two means over the tasks that have a
     value in both folders, the change, and how many of those tasks are better, the same and worse -, the tasks only
-    one folder holds, and what each folder left out. This is what --json writes."""
+    one folder holds, what each folder left out, and the labels the two were read by (`where`). This is what --json
+    writes."""
     both, marks = sorted(set(old["tasks"]) & set(new["tasks"])), {}
     for read in (old, new):                                             # each mark the two hold, in the order met: is it a true-or-false one?
         for numbers in (numbers for task in both for numbers in read["tasks"][task]):
@@ -105,7 +119,7 @@ def table(old, new) -> dict:
             rows.append({"key": key + " spread", "label": SPREAD, "form": form, "tasks": None, "change": None,
                          **{name: statistics.fmean(found.values()) if found else None for name, found in zip(("old", "new"), apart)}})
     sides = {name: {key: read[key] for key in ("folder", "episodes", "left_out", "stale_marks", "bambooai")} for name, read in (("old", old), ("new", new))}
-    return {"schema_version": SCHEMA, **sides, "rows": rows,
+    return {"schema_version": SCHEMA, "where": dict(where or {}), **sides, "rows": rows,
             "tasks": {"both": both, "only_old": sorted(set(old["tasks"]) - set(new["tasks"])), "only_new": sorted(set(new["tasks"]) - set(old["tasks"]))}}
 
 
@@ -118,6 +132,11 @@ def _written(value, form, change=False) -> str:
     return f"{number:{'+' if change and number else ''},.{digits}f}" + ("" if change else unit)
 
 
+def _asked(where) -> str:
+    """The labels the folders were read by, as the table and a refusal say them: ', where source=real and family=x'."""
+    return ", where " + " and ".join(f"{key}={value}" for key, value in where.items()) if where else ""
+
+
 def lines(said) -> list:
     """A table, as `table` gives it, in the lines the command prints."""
     out = []
@@ -125,7 +144,7 @@ def lines(said) -> list:
         side, build = said[name], said[name]["bambooai"] or {}
         made = f", BambooAI {build['version']}" + (f" ({build['commit']})" if build.get("commit") else "") if build.get("version") else ""
         out.append(f"{name}: {side['folder']} - {side['episodes']} episode(s){made}")
-    out += [f"tasks in both: {len(said['tasks']['both'])}", "", f"{'':34}{'old':>10}{'new':>10}{'change':>11}    tasks better / same / worse"]
+    out += [f"tasks in both: {len(said['tasks']['both'])}" + _asked(said["where"]), "", f"{'':34}{'old':>10}{'new':>10}{'change':>11}    tasks better / same / worse"]
     for row in (row for row in said["rows"] if row["old"] is not None or row["new"] is not None):       # a mark that only one folder holds has no line
         counted = f"{row['better']:>13} / {row['same']} / {row['worse']}" if "better" in row else ""
         numbers = "".join(f"{_written(row[name], row['form'], name == 'change'):>{width}}" for name, width in (("old", 10), ("new", 10), ("change", 11)))
@@ -136,12 +155,13 @@ def lines(said) -> list:
     return out + [f"only in {name}: {', '.join(said['tasks']['only_' + name])}" for name in ("old", "new") if said["tasks"]["only_" + name]]
 
 
-def compare(old, new, json_file=None, say=print) -> dict:
-    """`bambooai compare`: read two result folders, say the table, and write its numbers to `json_file` where one is
-    named. ValueError where a folder holds no episodes, or the two have no task in common."""
-    said = table(folder(old), folder(new))
+def compare(old, new, json_file=None, say=print, where=None) -> dict:
+    """`bambooai compare`: read two result folders - whole, or the episodes that carry the labels of `where` -, say the
+    table, and write its numbers to `json_file` where one is named. ValueError where a folder holds no episodes, or
+    the two have no task in common."""
+    said = table(folder(old, where), folder(new, where), where)
     if not said["tasks"]["both"]:
-        raise ValueError("the two folders have no task in common that ended by itself in both")
+        raise ValueError("the two folders have no task in common that ended by itself in both" + _asked(said["where"]))
     for line in lines(said):
         say(line)
     if json_file:

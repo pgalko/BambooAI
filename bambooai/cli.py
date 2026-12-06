@@ -532,7 +532,9 @@ def run_compare(a):
     _training_home(a)
     from bambooai import compare
     try:
-        compare.compare(a.old, a.new, a.json)
+        if not all("=" in pair for pair in a.where):
+            raise ValueError("--where takes KEY=VALUE")
+        compare.compare(a.old, a.new, a.json, where=dict(pair.split("=", 1) for pair in a.where))
     except (ValueError, OSError) as exc:
         sys.exit(f"bambooai: {exc}")
 
@@ -574,6 +576,7 @@ def main(argv=None):
     c = sub.add_parser("compare", help="training mode: two result folders of `run` side by side, in one table", **design)
     c.add_argument("old", help="the result folder that is compared with")
     c.add_argument("new", help="the result folder that is compared")
+    c.add_argument("--where", action="append", default=[], metavar="KEY=VALUE", help="only the episodes whose metadata has this value - the task's own, or what --meta added; may be given several times")
     c.add_argument("--json", default=None, metavar="FILE", help="write the table's numbers to this file too")
     c.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
     a = ap.parse_args(argv)

@@ -856,6 +856,8 @@ BAMBOO_TRAINING=on
   bambooai compare runs/baseline runs/trained
   ```
 
+  With `--where source=field` only the tasks that carry that label are read: a value under a task's `metadata`.
+
 A task is one line of JSON: a question, and the locked dataset it is asked on.
 
 ```json

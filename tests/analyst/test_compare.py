@@ -216,6 +216,48 @@ check("where there is nothing to compare the command ends with a line that says 
       all(isinstance(c, str) and c.startswith("bambooai: ") for c in cannot) and "holds no episodes" in cannot[0] and "holds no episodes" in cannot[1]
       and "no task in common" in cannot[2], cannot)
 
+# ---------------------------------------------------------------------------------------------------- only the episodes with a label
+# Four tasks in both folders: s1 and s2 carry the source synthetic, r1 and r2 the source real; r2 also carries two values
+# that are no text, and one with a = of its own. By hand, ended with its own report - was: s1 yes, s2 no, r1 yes, r2 no; now: s1 yes, s2 yes, r1 no, r2 yes.
+WAS, NOW = os.path.join(BASE, "runs", "was"), os.path.join(BASE, "runs", "now")
+for where_, ended_ in ((WAS, ("completed", "max_turns", "completed", "max_turns")), (NOW, ("completed", "completed", "max_turns", "completed"))):
+    for task_, status_ in zip(("s1", "s2", "r1", "r2"), ended_):
+        put(where_, task_, 0, dict(summary(status_), external_metadata={"source": "synthetic" if task_.startswith("s") else "real", **({"hard": True, "seed": 3, "rule": "x=1"} if task_ == "r2" else {})}))
+put(WAS, "r1", 1, dict(summary("infra_error", turns=0, fault={"category": "model_unreachable", "message": "Connection refused"}), external_metadata={"source": "real"}))
+written(os.path.join(WAS, "episodes", "s2", "1", record.TURNS), "")                                # an episode that did not end: no summary, so no label to ask
+read = {name: compare.folder(WAS, where) for name, where in (("all", None), ("real", {"source": "real"}), ("synthetic", {"source": "synthetic"}))}
+check("a folder read by a label holds the episodes that carry it, and counts as left out those of them that ended on a fault - and an episode that left no summary, "
+      "which carries no label to ask, whatever is asked",
+      {name: (sorted(found["tasks"]), found["episodes"], found["left_out"]) for name, found in read.items()}
+      == {"all": (["r1", "r2", "s1", "s2"], 4, 2), "real": (["r1", "r2"], 2, 2), "synthetic": (["s1", "s2"], 2, 1)}, {name: (sorted(found["tasks"]), found["left_out"]) for name, found in read.items()})
+by = {}
+for name, where in (("real", {"source": "real"}), ("synthetic", {"source": "synthetic"}), ("all", None)):
+    by[name] = next(row for row in compare.table(compare.folder(WAS, where), compare.folder(NOW, where), where)["rows"] if row["key"] == "own_report")
+check("the table of a label is the table of its tasks: the real ones went from 1 of 2 to 1 of 2, one better and one worse; the synthetic ones from 1 of 2 to 2 of 2; "
+      "all four from 2 to 3",
+      [(by[n]["tasks"], by[n]["old"], by[n]["new"], by[n]["better"], by[n]["same"], by[n]["worse"]) for n in ("real", "synthetic", "all")]
+      == [(2, 0.5, 0.5, 1, 0, 1), (2, 0.5, 1.0, 1, 1, 0), (4, 0.5, 0.75, 2, 1, 1)], by)
+kept = lambda **where: sorted(compare.folder(NOW, where)["tasks"])                                 # noqa: E731
+check("every label asked for must be carried; a value that is no text is asked for as JSON writes it; a label no episode carries keeps none, whatever value is asked",
+      (kept(source="real", hard="true"), kept(seed="3"), kept(hard="True"), kept(source="real", seed="4"), kept(family="x"), kept(family="null")) == (["r2"], ["r2"], [], [], [], []),
+      (kept(source="real", hard="true"), kept(seed="3"), kept(hard="True"), kept(family="null")))
+LABELS = os.path.join(BASE, "labels.json")
+ended, printed = command(WAS, NOW, "--where", "source=real", "--json", LABELS)
+labels = {}
+if os.path.exists(LABELS):
+    with open(LABELS, encoding="utf-8") as fh:
+        labels = json.load(fh)
+check("`bambooai compare OLD NEW --where KEY=VALUE` says the labels beside the count of tasks, and --json keeps them; without the option the file says none were asked",
+      ended is None and printed.splitlines()[2:3] == ["tasks in both: 2, where source=real"] and labels.get("where") == {"source": "real"}
+      and labels.get("tasks") == {"both": ["r1", "r2"], "only_old": [], "only_new": []} and [(labels[side]["episodes"], labels[side]["left_out"]) for side in ("old", "new")] == [(2, 2), (2, 0)]
+      and filed["where"] == {} and table[2] == "tasks in both: 3", (ended, printed.splitlines()[:3], labels.get("where"), labels.get("tasks")))
+several = command(WAS, NOW, "--where", "source=real", "--where", "rule=x=1")[1].splitlines()
+cannot = [command(WAS, NOW, "--where", "source")[0], command(WAS, NOW, "--where", "source=nowhere")[0]]
+check("several --where are all asked for, and a value may hold a = of its own; one that is no KEY=VALUE, and labels that leave no task in both folders, end the command "
+      "with a line that says so",
+      several[2:3] == ["tasks in both: 1, where source=real and rule=x=1"] and cannot[0] == "bambooai: --where takes KEY=VALUE"
+      and cannot[1] == "bambooai: the two folders have no task in common that ended by itself in both, where source=nowhere", (several[:3], cannot))
+
 # ---------------------------------------------------------------------------------------------------- two folders the runner made
 SEAT = {"model": "scripted", "provider": "vllm", "reasoning_effort": "high", "max_tokens": 16000, "temperature": 0}
 CONFIG = written(os.path.join(BASE, "setup.json"), {

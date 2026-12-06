@@ -2,7 +2,8 @@
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built: all
 eight steps of section 18 (patches 0405 to 0413), and released as BambooAI 2.10.0. Where a step settled more than
-this text said, it stands under *As built* in its section. The decisions stand in section 19.
+this text said, it stands under *As built* in its section. The decisions stand in section 19. Added after the
+release, and not yet released: the comparison's `--where` (patch 0414, section 13).
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
 the second draft and answers to the fourth, and two tests on the serving machine (section 14).
@@ -374,7 +375,7 @@ A text file with one task per line (JSON Lines):
 | `max_turns` | no | Default: the mode's limit in the config |
 | `search` | no | Web search. Default `false` |
 | `figures` | no | The figures step after the report. Default `false` |
-| `metadata` | no | Anything. Copied to the record as it is |
+| `metadata` | no | Anything. Copied to the record as it is. The comparison can read a part of the list by it (section 13) |
 
 Not in 2.10.0: a brief, a follow-up question, a model per task.
 
@@ -711,7 +712,7 @@ BambooAI never writes or changes this file.
 ### 13. The comparison
 
 ```
-bambooai compare runs/old runs/new [--json FILE]
+bambooai compare runs/old runs/new [--where KEY=VALUE] [--json FILE]
 ```
 
 An illustration with invented numbers (50 tasks, 3 attempts each):
@@ -791,6 +792,27 @@ Where each row comes from in `episode.json`:
 | completion tokens per run | the Analyst's `completion` under `metrics.tokens_by_seat` |
 | of which thinking | the Analyst's `reasoning` there |
 | seconds per run | `duration_seconds` |
+
+**As built (patch 0414, after the release): a part of the list.**
+
+```
+bambooai compare OLD NEW --where KEY=VALUE [--where KEY=VALUE] [--json FILE] [--home DIR]
+```
+
+- **What it is for.** A task list often holds parts that are to be read apart: questions on made-up data and
+  questions on real data, or easy ones and hard ones. One run of the whole list gives the table for the whole and,
+  with `--where`, the table for each part. Nothing is run twice.
+- **A label** is a value of an episode's `external_metadata`: what its task holds under `metadata`, and what the
+  run's `--meta` added. BambooAI gives no label a meaning of its own.
+- **What is read.** In both folders, the episodes that carry the value. Given several times, every one must
+  hold.
+- **A value that is no text** is asked for as JSON writes it: `--where hard=true`, `--where seed=3`.
+- **A label that an episode does not carry** matches no value.
+- **Left out.** An episode that ended on a fault of the machines is counted where it carries the labels. One
+  that left no summary carries none to ask: it is counted whatever is asked.
+- **The table** says the labels beside its count of tasks: `tasks in both: 12, where source=real`. `--json`
+  holds them under `where`, an empty object where none were asked.
+- **Where no task is left** in both folders, the command stops with one line that says so.
 
 ### 14. Tokens (designed and tested; built last)
 
@@ -999,7 +1021,7 @@ every episode is a process of its own with the scripted model, as under `bambooa
 **The comparison.** Two result folders made by the scripted model, with known differences, give the known table.
 Built as `tests/analyst/test_compare.py` (patch 0409). Two folders the suite writes itself, with numbers that can
 be worked out by hand, give the known table. Two folders the runner made with the scripted model are then read
-as they were written.
+as they were written. The labels (patch 0414): five checks more, on two folders whose tasks carry them.
 
 **Lock.** The routes; the dialog in the page's test suite; the gallery, both themes; in the walk, a dataset
 locked from the Data tab and a task then run on it. Built (patch 0410): `tests/analyst/test_lock.py`; four checks
@@ -1056,6 +1078,10 @@ Each step is one patch that leaves everything working.
 - **The version in a record** (`bambooai.version`) is the installed package's. A checkout that was installed for
   development says the version it was installed at, until it is installed again. The commit beside it is the
   checkout's own.
+
+**After the release.** Patches on top of 2.10.0, not yet released:
+
+- 0414: `bambooai compare --where`, which reads a part of a task list by its labels (section 13).
 
 ---
 
