@@ -905,7 +905,7 @@ class Session:
                  replay_runner: Optional[Callable] = None, read: Optional[Callable] = None,
                  unit_text: Optional[Callable[[str], Optional[str]]] = None, kernel_prelude: str = "", documents: bool = False,
                  context: bool = False, map_inputs: Optional[Callable[[Run], list]] = None, saved: Optional[Callable] = None,
-                 plain_steps: bool = False):
+                 plain_steps: bool = False, figures: bool = True):
         self.kernel = kernel
         self.nb = notebook
         self.llm = llm            # llm(system, user, **hints) -> (text, usage); hints: review=True on a self-review turn, figures=True on the figures step,
@@ -927,6 +927,7 @@ class Session:
         self.map_inputs = map_inputs            # map_inputs(run) -> the inputs the chain was offered, for the code trace (2026-10-20);
                                                 # None: the map is drawn from run.data alone
         self.plain_steps = plain_steps          # the host shows a run's steps in plain words (the page's code trace): they are written when a run ends
+        self.figures = figures                  # the figures step follows the report; a host that runs episodes for training leaves it out unless the task asks
         self.system = contract(documents, context=context)      # the documents' and the context's sections and READ rows only when present
 
     # ----- the prompt --------------------------------------------------------
@@ -1383,7 +1384,7 @@ class Session:
         # the figures, drawn once, after the report, from the variables the cells left in the kernel (2026-10-11): the
         # report gains a Figures section that cites them, and from here on the section is part of the report - the
         # guards, the replay, a routine and the plain version read it as such
-        figures_section, figures_note = self._figures(run, report_text)
+        figures_section, figures_note = self._figures(run, report_text) if self.figures else ("", "")
         report_text += figures_section
         computed = self.nb.computed_cells(run.id)     # the computation: what the replay re-runs (2026-10-12: the earlier
                                                       # chains' cells on other data are context, not part of this chain's script)

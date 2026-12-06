@@ -75,10 +75,13 @@ def execution(turn, search=True):
 
 def fault_of(exc):
     """A fault that ended a run, as its record names it - (category, message) - where it lay outside BambooAI and outside
-    the model: the executor gone, the model's server not reached, an error the provider returned. None for anything else:
+    the model: a dataset not as described, the executor gone, the model's server not reached, an error the provider
+    returned. None for anything else:
     an error of BambooAI's own. The model layers' errors are told by what their libraries call them, so none is imported."""
     from bambooai.kernel_client import KernelUnavailable
     name, message = type(exc).__name__, " ".join(str(exc).split())[:500] or type(exc).__name__
+    if isinstance(exc, training.DatasetFault):
+        return "dataset_changed", message
     if isinstance(exc, KernelUnavailable):
         return "executor_unreachable", message
     if any(word in name for word in ("Connect", "Timeout", "Transport")):
@@ -142,9 +145,11 @@ class Record:
     """The record of one run, in one folder. `seats`: the seats of the configuration, by name; `switches`: what the run
     may use (search, figures, tokens). The rest names an episode a runner started; a run made in the page has none of it."""
 
-    def __init__(self, folder, episode_id, seats, switches, task_id=None, attempt=None, metadata=None, dataset=None):
+    def __init__(self, folder, episode_id, seats, switches, task_id=None, attempt=None, metadata=None, dataset=None, prompt=None):
         self.dir, self.fault = folder, ""
         self.raised = None                          # the exception that ended the run, where one did: the host sets it
+        self.stopped = ""                           # why the run was stopped, where the one who stopped it said: a runner's time limit
+        self.prompt = prompt                        # an episode's question, for a summary written before any run was made
         self.head = {"schema_version": SCHEMA, "episode_id": episode_id, "task_id": task_id}
         self.attempt, self.metadata, self.dataset = attempt, dict(metadata or {}), dataset
         self.seats, self.switches, self.started = dict(seats or {}), dict(switches or {}), time.time()
@@ -236,7 +241,7 @@ class Record:
         elif status == "asked":
             ended = "asked", "the Analyst ended on a question to the person"
         elif status != "answered":
-            ended = "aborted", "the run was stopped before its report"
+            ended = "aborted", self.stopped or "the run was stopped before its report"
         else:
             ended = _ended(*(self._ending or ("", False, self._turn)), self._of)
         answered, now = status == "answered", time.time()
@@ -246,7 +251,7 @@ class Record:
             "config_snapshot": {"seats": {name: self.seats.get(name) for name in self.metrics["tokens_by_seat"]},      # the seats that were called
                                 "budget": {"mode": (run.mode or "").lower(), **(run.budget or {})} if run is not None else None,
                                 "switches": self.switches},
-            "input_spec": {"prompt": run.question if run is not None else None, "dataset": self.dataset, "data": run.data if run is not None else None},
+            "input_spec": {"prompt": run.question if run is not None else self.prompt, "dataset": self.dataset, "data": run.data if run is not None else None},
             "termination": {"status": ended[0], "reason": ended[1]}, "infra_error": infra,
             "final_output": {"title": run.title, "report_text": run.report[:run.report_end] if run.report_end else run.report,
                              "structured_results": [r.get("text") for _, r in result_records(run)], "replay_script": run.replay_script} if answered else None,

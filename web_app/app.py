@@ -133,7 +133,6 @@ container_orchestrator = ContainerOrchestrator(ORCHESTRATOR_API_URL) if Containe
 def _executor_urls(base_url: str) -> dict:
     return {
         'EXECUTOR_API_BASE_URL': base_url,
-        'EXECUTOR_API_UPLOAD_URL': f"{base_url}/upload_dataset",
         'EXECUTOR_API_UPLOAD_AUX_URL': f"{base_url}/file_utils/upload_aux_dataset",
         'EXECUTOR_API_REMOVE_AUX_URL': f"{base_url}/file_utils/remove_aux_dataset",
         'EXECUTOR_API_DOWNLOAD_GENERATED_URL': f"{base_url}/download_generated_dataset"
@@ -161,14 +160,7 @@ def get_dynamic_executor_urls(user_id: str) -> dict:
         container_info = container_orchestrator.get_or_create_container(user_id, user_compute_tier)
         
         if container_info["status"] == "ready":
-            base_url = f"http://{container_info['ip']}:{container_info['port']}"
-            return {
-                'EXECUTOR_API_BASE_URL': base_url,
-                'EXECUTOR_API_UPLOAD_URL': f"{base_url}/upload_dataset",
-                'EXECUTOR_API_UPLOAD_AUX_URL': f"{base_url}/file_utils/upload_aux_dataset",
-                'EXECUTOR_API_REMOVE_AUX_URL': f"{base_url}/file_utils/remove_aux_dataset",
-                'EXECUTOR_API_DOWNLOAD_GENERATED_URL': f"{base_url}/download_generated_dataset"
-            }
+            return _executor_urls(f"http://{container_info['ip']}:{container_info['port']}")
         else:
             logger.error(f"Failed to get container for user {user_id}")
             return None
@@ -377,97 +369,6 @@ def get_user_model_preference_for_session(session_id):
         logger.error(f"Error retrieving model preference for session {session_id}: {str(e)}")
         return 'free'
 
-def load_csv_with_datetime(file_path):
-    # Read the CSV file
-    df = pd.read_csv(file_path)
-
-    # Function to parse datetime and remove timezone
-    def parse_and_remove_tz(series):
-        return pd.to_datetime(series, format='%Y-%m-%d %H:%M:%S%z', utc=True).dt.tz_localize(None)
-
-    # Iterate through columns and apply vectorized parsing where appropriate
-    for col in df.columns:
-        if df[col].dtype == 'object':
-            # Try to parse the column as datetime
-            try:
-                df[col] = parse_and_remove_tz(df[col])
-            except ValueError:
-                # If parsing fails, leave the column as is
-                pass
-
-    return df
-
-def load_excel_with_datetime(file_path):
-    # Read the Excel file (first sheet)
-    df = pd.read_excel(file_path, engine='openpyxl')
-
-    # Function to parse datetime and remove timezone
-    def parse_and_remove_tz(series):
-        return pd.to_datetime(series, format='%Y-%m-%d %H:%M:%S%z', utc=True).dt.tz_localize(None)
-
-    # Iterate through columns and apply parsing where appropriate
-    for col in df.columns:
-        # Case 1: Already parsed as datetime (Excel often auto-converts)
-        if pd.api.types.is_datetime64_any_dtype(df[col]):
-            try:
-                df[col] = parse_and_remove_tz(df[col])
-            except (ValueError, TypeError):
-                pass
-        # Case 2: String columns that may contain datetime values
-        elif df[col].dtype == 'object':
-            try:
-                df[col] = parse_and_remove_tz(df[col])
-            except (ValueError, TypeError):
-                pass
-
-    return df
-
-# This is temporary, used for testing of .parquet datasets. Will be replaced with a more robust solution.
-def load_parquet_with_datetime(file_path):
-    # Read the Parquet file
-    df = pd.read_parquet(file_path)
-
-    # Function to parse datetime and remove timezone
-    def parse_and_remove_tz(series):
-        return pd.to_datetime(series, format='%Y-%m-%d %H:%M:%S%z', utc=True).dt.tz_localize(None)
-
-    # Iterate through columns and apply vectorized parsing where appropriate
-    for col in df.columns:
-        if pd.api.types.is_datetime64_any_dtype(df[col]):
-            # Try to parse the column as datetime
-            try:
-                df[col] = parse_and_remove_tz(df[col])
-            except ValueError:
-                # If parsing fails, leave the column as is
-                pass
-
-    return df
-
-def load_json_with_datetime(file_path):
-    # Read the JSON file
-    df = pd.read_json(file_path)
-
-    # Function to parse datetime and remove timezone
-    def parse_and_remove_tz(series):
-        return pd.to_datetime(series, format='%Y-%m-%d %H:%M:%S%z', utc=True).dt.tz_localize(None)
-
-    # Iterate through columns and apply parsing where appropriate
-    for col in df.columns:
-        # Case 1: Already parsed as datetime (e.g. from epoch timestamps)
-        if pd.api.types.is_datetime64_any_dtype(df[col]):
-            try:
-                df[col] = parse_and_remove_tz(df[col])
-            except (ValueError, TypeError):
-                pass
-        # Case 2: String columns that may contain datetime values
-        elif df[col].dtype == 'object':
-            try:
-                df[col] = parse_and_remove_tz(df[col])
-            except (ValueError, TypeError):
-                pass
-
-    return df
-
 def load_dataframe_to_bamboo_ai_instance(session_id, df=None, file=None, execution_mode='local'):
     new_df_id = generate_dataframe_id()
     prefs = user_preferences.get(session_id, {'auxiliary_datasets': []})
@@ -482,13 +383,7 @@ def load_dataframe_to_bamboo_ai_instance(session_id, df=None, file=None, executi
             # FileStorage and requests then cannot serialise it (found on the Mac, 2026-09-15); the stream
             # is what both versions hand to requests unchanged
             file.stream.seek(0)
-            files = {'file': (file.filename, file.stream, file.content_type)}
-            executor_response = requests.post(
-                get_dynamic_executor_urls(get_user_id())['EXECUTOR_API_UPLOAD_URL'],
-                files=files,
-                data={'df_id': new_df_id}
-            )
-            executor_response.raise_for_status()
+            get_executor_client(get_user_id()).upload_dataset(file.filename, file.stream, new_df_id, file.content_type)
             df = None
         except requests.RequestException as e:
             raise Exception(f'Error uploading to executor: {str(e)}')
@@ -883,14 +778,7 @@ def upload_file():
         try:
             if GLOBAL_EXECUTION_MODE == 'local':
                 # Only load DataFrame for local mode
-                if file.filename.endswith('.csv'):
-                    df = load_csv_with_datetime(filepath)
-                elif file.filename.endswith('.json'):
-                    df = load_json_with_datetime(filepath)
-                elif file.filename.endswith('.xlsx'):
-                    df = load_excel_with_datetime(filepath)
-                else:  # .parquet
-                    df = load_parquet_with_datetime(filepath)
+                df = utils.load_table(filepath)
                 try:
                     df.attrs['name'] = file.filename          # the DATA header and a run's data record name the file in local mode too (2026-10-10)
                 except Exception:                              # noqa: BLE001

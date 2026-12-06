@@ -84,6 +84,9 @@ class BambooAI:
         self.executor = code_executor.CodeExecutor(mode=self.execution_mode, api_client=self.api_client, user_id=self.user_id)
         self._replay = {}                 # run id -> {"results", "plots", "datasets"} from the replay
         self._record = None               # training mode: the record of the run under way (bambooai/record.py); None in normal use
+        # what a runner sets for an episode (bambooai/runner.py; the page leaves them as they are): whether the figures step
+        # follows the report, whether the steps are put into plain words, and what the episode is, for its record
+        self.figures, self.plain_steps, self.episode = True, True, None
         self._mode_label = 'Deep'
         self.df_name = ''
         self.df = df
@@ -511,14 +514,15 @@ class BambooAI:
         return context_host.code_context(self, notes_path, progress=progress, chain_id=billing_chain_id or self.chain_id, key_mark=mark or None)
 
     def _put_aux_file(self, path, text):
-        """Write an auxiliary file's text where the load keeps it: to the executor in api mode, here otherwise."""
+        """Write an auxiliary file where the load keeps it: to the executor in api mode, here otherwise. `text`: its text,
+        or its bytes as they are (a runner puts a dataset's files, bambooai/runner.py)."""
         try:
             if self.execution_mode == 'api' and self.api_client is not None:
                 return bool(self.api_client.upload_aux_file(path, text))
             d = os.path.dirname(path)
             if d:
                 os.makedirs(d, exist_ok=True)
-            with open(path, 'w', encoding='utf-8', newline='') as f:
+            with (open(path, 'wb') if isinstance(text, bytes) else open(path, 'w', encoding='utf-8', newline='')) as f:
                 f.write(text)
             return True
         except Exception as exc:                              # noqa: BLE001
@@ -1905,12 +1909,14 @@ class BambooAI:
                           read=self._read, unit_text=self._unit_text, kernel_prelude=self._kernel_prelude(),
                           documents=bool(self._documents_prelude()), context=bool(self._context_prelude()),
                           data_description=self._data_description(), kernel_factory=self._new_kernel,
-                          replay_runner=self._run_replay, map_inputs=self._map_inputs, saved=self._saved_analysis, plain_steps=True)
+                          replay_runner=self._run_replay, map_inputs=self._map_inputs, saved=self._saved_analysis, plain_steps=self.plain_steps,
+                          figures=self.figures)
         try:
             # training mode (docs/TRAINING_DESIGN.md, section 7): the run is recorded from here to the `finally` below -
             # the log manager hands the record every model call. None in normal use and on the hosted service
             self._record = self.log_and_call_manager.record = training.record_for(self.thread_id, self.chain_id, self.models.config,
-                                                                                  search=self._search is not None)
+                                                                                  search=self._search is not None, figures=self.figures,
+                                                                                  episode=self.episode)
             if src is not None:
                 run = session.go_on(src.id, after, hint, run_id=str(self.chain_id), data=data_record, reran=reran)
             else:
@@ -2007,7 +2013,11 @@ class BambooAI:
         return sources_mod.of_report(run.report, [t.stdout for t in self.notebook.searches(run.id)]) if self.notebook is not None else []
 
     # -------------------------------------------------------------- lifecycle
-    def stop(self):
+    def stop(self, why=""):
+        """Stop the run under way: it ends before its next model call. `why`: the reason, for the run's record in training
+        mode - a runner's time limit; the page gives none."""
+        if why and self._record is not None:
+            self._record.stopped = why
         self.kill_signal = True
         self._stop_event.set()
 

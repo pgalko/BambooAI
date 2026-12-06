@@ -404,3 +404,27 @@ def aux_page(path, offset=0, limit=50, order_by=None, ascending=True):
     page = page_frame(cached[1], offset, limit, order_by, ascending)
     page['df_id'] = 'aux:' + path
     return page
+
+
+def load_table(path):
+    """A table file as a frame, where the kernel runs on this machine (in the page, and in a runner's episode): .csv,
+    .json, .xlsx or .parquet by its name. A column of times written with their zone ('2026-01-01 08:00:00+0100') becomes
+    one of times in UTC without one: in a .csv the columns of text are tried, in a .parquet those that are times already,
+    in the two others both; a column that is none is left as it is."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == '.csv':
+        df, tried = pd.read_csv(path), ('text',)
+    elif ext == '.json':
+        df, tried = pd.read_json(path), ('times', 'text')
+    elif ext == '.xlsx':
+        df, tried = pd.read_excel(path, engine='openpyxl'), ('times', 'text')
+    else:
+        df, tried = pd.read_parquet(path), ('times',)
+    for col in df.columns:
+        kind = 'times' if pd.api.types.is_datetime64_any_dtype(df[col]) else 'text' if df[col].dtype == 'object' else ''
+        if kind in tried:
+            try:
+                df[col] = pd.to_datetime(df[col], format='%Y-%m-%d %H:%M:%S%z', utc=True).dt.tz_localize(None)
+            except (ValueError, TypeError):
+                pass
+    return df

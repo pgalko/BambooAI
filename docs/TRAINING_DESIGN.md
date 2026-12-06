@@ -1,7 +1,7 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-steps 1 and 2 of section 18 (patches 0405 and 0406). Where a step settled more than this text said, it stands
+steps 1 to 3 of section 18 (patches 0405 to 0407). Where a step settled more than this text said, it stands
 under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
@@ -291,6 +291,21 @@ longer wanted is deleted as a folder.
 Windows and people are varied the way loading already works: the Dataset cache dialog loads any window whose days
 it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wanted is locked under its own name.
 
+**As built (patch 0407).**
+
+- **A dataset with a `document` cannot be run yet.** The runner refuses it with a line that says so. Documents
+  come with the lock (step 6); the first task bank has none (decision 19).
+- **A file's fingerprint** is checked where the description gives one. Where it gives none, the file's own is
+  taken at the run and written to the record. A listed file that is not there is the same fault as a changed
+  one: `dataset_changed`.
+- **Where the files stand.** The main table is named by `shown_as`. Every other file stands at
+  `datasets/<user>/<placed_at>` as the kernel sees it, and the prompt shows that path. `<user>` is the name the
+  page has for the person on that machine: `local`, unless `.env` sets `BAMBOO_USER`. So a file reads at the same
+  path in an episode as in the page. `placed_at` may hold folders; it may not lead out of the user's files.
+- **A `codebook` file** is put where the notes' codes are counted from.
+- **A description is checked for its form before anything runs**: a name, a list of files, a known role and a
+  path for each, at most one main table, one notes file, one codes file and one list of codes.
+
 ### 9. The task list
 
 A text file with one task per line (JSON Lines):
@@ -317,6 +332,9 @@ A text file with one task per line (JSON Lines):
 | `metadata` | no | Anything. Copied to the record as it is |
 
 Not in 2.10.0: a brief, a follow-up question, a model per task.
+
+**As built (patch 0407).** A field the list above does not name is refused, so that a misspelt one is not passed
+over. `task_id` must be able to name a folder. Each id is used once in a file, and an empty line is passed over.
 
 ### 10. The runner
 
@@ -390,6 +408,29 @@ runs/new/
 | 1 | The batch could not start: a bad task file or config, no executor, the mode off |
 
 `bambooai episode` runs one episode. `run` starts it once per episode; it can also be used for a single try.
+
+**As built (patch 0407): `bambooai episode`.**
+
+```
+bambooai episode TASKS --out DIR [--task ID] [--attempt N] [--config FILE] [--data-root DIR]
+                 [--meta KEY=VALUE] [--time-limit SECONDS] [--compute docker|local] [--home DIR]
+```
+
+- **`--task`** names the task where the file holds more than one. The record goes to
+  `DIR/episodes/<task>/<attempt>/`. An episode that is run again replaces its earlier record.
+- **`--config`** defaults to the config the page uses in the working folder: `config/<user>/LLM_CONFIG.json`.
+- **It ends with** 0 where the run reached an ending of its own, good or bad; with 2 on a fault of the machines
+  around it, which is to be run again; with 1, and a line that says why, where it could not start.
+- **An episode that was no run**, because the dataset was not as described or no executor could be started,
+  leaves an empty `turns.jsonl` and a summary that says why.
+- **The time limit** is counted from the moment the question is asked. Starting the container and putting the
+  files come before it. At the limit the run is stopped before its next model call and ends as `aborted`, with
+  the reason; that is an ending of its own. A call that never returns is not cut short by it: the batch of step
+  4 ends such a process.
+- **Its working folder** is a temporary one, removed when the episode ends. Nothing but the record's two files
+  stays. The container has no datasets volume, so nothing of the person's own data is in it.
+- **Usage.** The command takes the keys and the model server's address from the working folder's `.env`, and
+  writes no usage row, thread or log of the person's own.
 
 ### 11. The record of a run
 
@@ -722,9 +763,10 @@ What else it showed:
 | `bambooai/models/vllm_models.py` | Notes the reason a reply ended, the count of thinking tokens and the thinking control as it was sent. Tells the session when a reply was cut (decision 11). Sends a seat's `sampling`. Later: tokens | Read from what the server already sends; the request is unchanged unless the seat has `sampling` or the run has `--tokens`. The cut reply is the one change to normal use, and a decided one |
 | `bambooai/models/__init__.py` | Hands a seat's `sampling` to the adapter, the way a model's own facts are handed over today. Names the seat to the log manager with each call | A seat without the key hands over nothing. Only a record reads the seat |
 | `bambooai/cli.py` | The commands `run`, `episode`, `compare`. Starting an executor takes a name and a port | `serve` calls it with today's name and port |
-| `bambooai/executor_client.py` | Two methods: put a main table (today a few lines inside `web_app/app.py`, moved here so there is one copy), and fetch one | The page's upload calls the moved lines; the walk covers it |
+| `bambooai/executor_client.py` | Two methods: put a main table (once a few lines inside `web_app/app.py`, moved here so there is one copy), and fetch one. A file beside the table can be sent as its bytes | The page's upload calls the moved lines; the walk covers it |
+| `bambooai/utils.py` | One loader of a table file for the kernel on this machine: the four in `web_app/app.py`, moved and made one | The page's upload calls it; the walk in the local edition covers it |
 | `containers/executor/code_executor_api.py` | One read-only route that hands back the main table as a file (image v80) | It changes no state. The hosted service never calls it |
-| `web_app/app.py` | Tells the page whether training mode is on; registers the two routes when it is | Off: no route, nothing in the page |
+| `web_app/app.py` | Tells the page whether training mode is on; registers the two routes when it is. Its upload of a main table and its loading of a table file call their one copy | Off: no route, nothing in the page |
 | `web_app/static/js/dataset-manager.js`, one stylesheet, `templates/index.html` | The group | Drawn only when the page was told the mode is on |
 | `pyproject.toml` | The version; this document shipped in the package | The package test checks the file list |
 
@@ -804,8 +846,10 @@ Each step is one patch that leaves everything working.
    baseline is measured. Built: patch 0405.
 2. **The record.** The switch, the record, the vLLM adapter's two notes, the test of no drift. Runs in the page
    are recorded from here on. Built: patch 0406.
-3. **One episode.** A dataset's description, a task, `bambooai episode`, the figures flag.
-4. **The batch.** `bambooai run`: repeats, workers, resume, the index, the exit codes, a container per episode.
+3. **One episode.** A dataset's description, a task, `bambooai episode`, the figures flag. Built: patch 0407,
+   with the episode's own container.
+4. **The batch.** `bambooai run`: repeats, workers, resume, the index, the exit codes, the containers a killed
+   command left behind.
 5. **The comparison.** `bambooai compare`, with marks.
 6. **Lock.** The executor's route (v80), the two routes of the dialog, the group.
 7. **Tokens.** The server's side is tested (section 14).
@@ -970,6 +1014,7 @@ Better with the step each belongs to, so that a fault shows while its patch is f
 | The executor image builds and runs on the training machine | Now, with 2.9.7 as it is: `bambooai serve` there builds an image of the same kind. Again after step 6, which changes the image |
 | A reply cut at the max tokens is told so, against the real server | After step 1 |
 | A run in the page with the local model leaves a complete record | After step 2 |
+| One episode from the command line, in a container of its own | After step 3 |
 | Two episodes at once, each in its own container, with no file of one in the other | After step 4 |
 | Tokens in the record, against the real server | After step 7 |
 

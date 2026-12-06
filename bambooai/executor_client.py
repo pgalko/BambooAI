@@ -144,11 +144,17 @@ class ExecutorAPIClient:
             self.log_to_file(f"read_aux_dataset error: {exc}")
         return None
 
-    def upload_aux_file(self, path: str, text: str) -> bool:
-        """Write an auxiliary file's text to the executor at the path the load gave it (datasets/<user>/<key mark>/<name>):
-        the codes file and the context file with its renderings (docs/CONTEXT_DESIGN.md §4 F1). The upload route
-        saves under datasets/<user_id>/<filename>, so the folder between is sent as the user id - the same route,
-        no image change."""
+    def upload_dataset(self, name: str, stream, df_id: str, content_type: str = 'application/octet-stream') -> None:
+        """Put a main table on the executor under `df_id`: the file as it is, read there by the type its name ends in. The
+        page's upload and a runner's episode (bambooai/runner.py) both come here. Raises where the executor does not take it."""
+        response = requests.post(f"{self.base_url}/upload_dataset", files={'file': (name, stream, content_type)}, data={'df_id': df_id})
+        response.raise_for_status()
+
+    def upload_aux_file(self, path: str, text) -> bool:
+        """Write an auxiliary file's text - or its bytes as they are - to the executor at the path the load gave it
+        (datasets/<user>/<key mark>/<name>): the codes file and the context file with its renderings
+        (docs/CONTEXT_DESIGN.md §4 F1), a dataset's files for an episode. The upload route saves under
+        datasets/<user_id>/<filename>, so the folder between is sent as the user id - the same route, no image change."""
         try:
             rel = path.replace('\\', '/')
             rel = rel[len('datasets/'):] if rel.startswith('datasets/') else rel
@@ -156,7 +162,7 @@ class ExecutorAPIClient:
             if not folder or not name:
                 self.log_to_file(f"upload_aux_file: not a datasets path: {path}")
                 return False
-            r = requests.post(f"{self.base_url}/file_utils/upload_aux_dataset", files={'file': (name, text.encode('utf-8'))},
+            r = requests.post(f"{self.base_url}/file_utils/upload_aux_dataset", files={'file': (name, text if isinstance(text, bytes) else text.encode('utf-8'))},
                               data={'user_id': folder}, timeout=120)
             if r.status_code == 200:
                 return True
