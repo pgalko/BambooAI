@@ -129,19 +129,28 @@ def listing(described) -> dict:
     return {**{k: v for k, v in described.items() if k != "folder"}, "files": [{k: v for k, v in f.items() if k != "source"} for f in described["files"]]}
 
 
-def lock(name, parts, source=None) -> dict:
-    """A dataset locked under `name` (section 8): a folder of its own under training/datasets/, each part written into it
-    and, beside them, the description with every file's fingerprint. `parts`, in the order they are listed: each a
-    dict with its `role`, its `bytes` and its `name` - what the page shows the main table as, a file's place under the
-    user's files, a document's file name - and, for the main table, its `rows` and `columns`. The folder appears under
-    its name whole, or not at all. Returns the description. ValueError for a name that cannot be a folder's or is in
-    use - a dataset is never changed -, and where there is nothing to lock."""
-    from bambooai import record
+def _free(name) -> str:
+    """The folder a dataset named `name` would be locked into. ValueError, with the sentence to show, where no name is
+    given, where the name cannot be a folder's, and where it is in use: a dataset is never changed."""
+    if not name:
+        raise ValueError("Give the dataset a name.")
     if not isinstance(name, str) or not NAME.match(name):
         raise ValueError("A dataset's name is made of letters, digits, dots, dashes and underscores, and begins with a letter or a digit.")
     final = os.path.join(folder("datasets"), name)
     if os.path.exists(final):
         raise ValueError(f"A dataset named {name} is locked already, and a dataset is never changed. Lock under another name.")
+    return final
+
+
+def lock(name, parts, source=None) -> dict:
+    """A dataset locked under `name` (section 8): a folder of its own under training/datasets/, each part written into it
+    and, beside them, the description with every file's fingerprint. `parts`, in the order they are listed: each a
+    dict with its `role`, its `bytes` and its `name` - what the page shows the main table as, a file's place under the
+    user's files, a document's file name - and, for the main table, its `rows` and `columns`. The folder appears under
+    its name whole, or not at all. Returns the description. ValueError for a name that is not free (`_free`), and where
+    there is nothing to lock."""
+    from bambooai import record
+    final = _free(name)
     if not parts:
         raise ValueError("There is nothing on the Data tab to lock.")
     made, files = final + ".part", []
@@ -252,8 +261,10 @@ def _held(host) -> tuple:
 
 
 def lock_data_tab(host, name) -> dict:
-    """Lock what is on a host's Data tab under `name`. The host remembers it, so that a run made in the page while the
-    Data tab holds the same things says in its record which dataset it was made on (section 11)."""
+    """Lock what is on a host's Data tab under `name`. The name is looked at first, so that one that is refused costs no
+    fetch of the table. The host remembers what was locked, so that a run made in the page while the Data tab holds the
+    same things says in its record which dataset it was made on (section 11)."""
+    _free(name)
     parts, source = data_tab(host)
     described = lock(name, parts, source)
     host.locked = (_held(host), described)

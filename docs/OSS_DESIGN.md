@@ -316,7 +316,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-06: after 2.9.7, not yet released (patches 0403-0411; executor image v80).** The
+- **Status 2026-12-06: after 2.9.7, not yet released (patches 0403-0412; executor image v80).** The
   template has Qwen4-35B-A3B, served by vLLM (`qwen4-35b-a3b`, its levels low, high and xhigh) and
   by Ollama (`qwen4`), and its cost tier's Reviewer is Sonnet 5.5 in place of Grok 4.7. Seven steps
   of 2.10.0 are built (`docs/TRAINING_DESIGN.md`, agreed 2026-12-06). A reply that a vLLM server cut

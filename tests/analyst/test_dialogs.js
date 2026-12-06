@@ -82,6 +82,12 @@ check('the group asks the two routes of training mode, and neither where the mod
   && !/training\/(remove|delete|unlock)/.test(dm));
 check('the template tells the page whether training mode is on, before the scripts, in a line that stays valid where the template is not rendered',
   html.includes(`window.TRAINING_MODE = "{{ 'on' if training_mode else '' }}" === "on";`) && html.indexOf('window.TRAINING_MODE') < html.indexOf("filename='js/core.js'"));
+check('the line under the lock answers the last press alone (0412): it goes, the name with it, when the dialog opens, and it goes when a name is typed; a refusal puts the '
+  + 'cursor in the name box',
+  /function showModal\(\) \{[\s\S]{0,200}loadDatasets\(\);\s*clearLock\(true\);/.test(dm)
+  && dm.includes("addEventListener('input', e => { if (e.target.id === 'trainingLockName') clearLock(false); })")
+  && /function clearLock\(name\) \{[\s\S]{0,260}status\.style\.display = 'none'; status\.textContent = '';[\s\S]{0,40}if \(box && name\) box\.value = '';/.test(dm)
+  && dm.includes("showLocked(d.datasets || []); } else box.focus();"));
 check('the training group has its styles in dialogs.css', ['.ds-locked', '.ds-locked-holds', '.ds-training-lock', '.ds-training-note'].every(c => dcss.includes('#datasetManagerModal ' + c)));
 // ---- 2.8: the old memory is retired - the Memory dialog and the rating step are gone, Save as favourite is one click ----
 const staticDir = path.join(__dirname, '..', '..', 'web_app', 'static');

@@ -106,6 +106,7 @@ window.DatasetManager = (function() {
         if (filter) filter.addEventListener('input', () => renderTree());
         document.addEventListener('click', e => { if (e.target.id === 'trainingLockButton') lockDataTab(); });                      // training mode: the one action
         document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'trainingLockName') lockDataTab(); });
+        document.addEventListener('input', e => { if (e.target.id === 'trainingLockName') clearLock(false); });                     // ... a name typed anew has no answer yet
         document.addEventListener('click', function(e) {
             const b = e.target.closest('#datasetDetails [data-act]');
             if (!b || b.disabled) return;
@@ -487,6 +488,7 @@ window.DatasetManager = (function() {
         if (modal) {
             modal.style.display = 'flex';
             loadDatasets();
+            clearLock(true);                                                       // training mode: no line and no name from an earlier visit
         }
     }
     
@@ -534,6 +536,14 @@ window.DatasetManager = (function() {
         if (window.TRAINING_MODE !== true) return;
         window.authService.fetch('/training/datasets').then(r => r.ok ? r.json() : null).then(d => { if (d) showLocked(d.datasets || []); }).catch(() => {});
     }
+    // The line under the action answers the last press and nothing else (2026-12-06, the product owner: a refusal of an
+    // earlier press stood there and read as the answer to the next). It goes when the dialog opens - the name with it -
+    // and when a name is typed.
+    function clearLock(name) {
+        const box = document.getElementById('trainingLockName'), status = document.getElementById('trainingLockStatus');
+        if (status) { status.style.display = 'none'; status.textContent = ''; }
+        if (box && name) box.value = '';
+    }
     async function lockDataTab() {
         const box = document.getElementById('trainingLockName'), button = document.getElementById('trainingLockButton'), status = document.getElementById('trainingLockStatus');
         if (!box || !button || !status || button.disabled) return;
@@ -544,7 +554,7 @@ window.DatasetManager = (function() {
             const r = await window.authService.fetch('/training/lock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: box.value.trim() }) });
             const d = await r.json().catch(() => ({}));
             say(r.ok ? 'success' : 'error', d.message || (r.ok ? 'Locked.' : 'The dataset could not be locked.'));
-            if (r.ok) { box.value = ''; showLocked(d.datasets || []); }
+            if (r.ok) { box.value = ''; showLocked(d.datasets || []); } else box.focus();     // refused: the name is what to change
         } catch (e) {
             say('error', 'The dataset could not be locked.');
         } finally {

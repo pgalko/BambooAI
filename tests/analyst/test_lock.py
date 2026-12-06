@@ -121,9 +121,11 @@ check("a locked dataset reads as a run reads one, and holds against its fingerpr
 again = refused(training.lock, "field-trial-6-seasons", [dict(PARTS[0], bytes=b"another table")])
 check("a dataset is never changed: locking refuses a name in use, and what stands under it stays as it was",
       "locked already" in again and "never changed" in again and read(os.path.join(at, "primary.parquet")) == TABLE, again)
-names = {bad: refused(training.lock, bad, PARTS[:1]) for bad in ("", "two words", "../outside", ".hidden", "a/b", None)}
-check("a name that cannot be a folder's is refused, and so is a lock of nothing; a place outside the user's files is refused before anything is written, and no half-made "
-      "folder is left", all("letters, digits" in why for why in names.values()) and "nothing on the Data tab" in refused(training.lock, "empty", [])
+names = {bad: refused(training.lock, bad, PARTS[:1]) for bad in ("two words", "../outside", ".hidden", "a/b", 7)}
+check("a name that cannot be a folder's is refused, no name is asked for in a plain sentence, and a lock of nothing is refused; a place outside the user's files is refused "
+      "before anything is written, and no half-made folder is left",
+      all("letters, digits" in why for why in names.values()) and [refused(training.lock, none, PARTS[:1]) for none in ("", None)] == ["Give the dataset a name."] * 2
+      and "nothing on the Data tab" in refused(training.lock, "empty", [])
       and "no place under" in refused(training.lock, "outside", PARTS[:1] + [{"role": "auxiliary", "name": "../../etc/soil.csv", "bytes": SURVEY}])
       and sorted(os.listdir(DATASETS)) == ["field-trial-6-seasons"] and not os.path.exists(os.path.join(BASE, "etc")), (names, sorted(os.listdir(DATASETS))))
 nameless = training.lock("no-name", [dict(PARTS[0], name="")])
@@ -307,6 +309,12 @@ old = hosting.BambooAI(user_id="local", executor_api_url=URL + "/nowhere", execu
 old.df_id = "page-frame-2"
 check("an executor image from before this release cannot hand the table back: the lock says so, and what to do", "restart `bambooai serve`" in refused(training.lock_data_tab, old, "from-an-old-image")
       and not os.path.exists(os.path.join(DATASETS, "from-an-old-image")))
+taken, _data_tab = [], training.data_tab
+training.data_tab = lambda of: taken.append(of) or _data_tab(of)
+early = [refused(training.lock_data_tab, host, name) for name in ("", "two words", "field-trial-page")]
+training.data_tab = _data_tab
+check("a name is looked at before the Data tab is taken, so that one that is refused fetches nothing: no name, a name that is no folder's, a name in use",
+      taken == [] and early[0] == "Give the dataset a name." and "letters, digits" in early[1] and "locked already" in early[2], (len(taken), early))
 
 # ---------------------------------------------------------------------------------------------------- the dialog's two routes
 fake_auth = types.ModuleType("auth")
@@ -334,7 +342,7 @@ with wc.session_transaction() as s:
 answers.append(wc.post("/training/lock", json={"name": "nothing-here"}))
 check("a refusal comes back as the sentence to show: a name in use, a name that is no folder's, no name, nothing on the Data tab",
       [a.status_code for a in answers] == [400] * 4 and "locked already" in answers[0].get_json()["message"] and "letters, digits" in answers[1].get_json()["message"]
-      and "letters, digits" in answers[2].get_json()["message"] and "nothing on the Data tab" in answers[3].get_json()["message"], [a.get_json() for a in answers])
+      and answers[2].get_json()["message"] == "Give the dataset a name." and "nothing on the Data tab" in answers[3].get_json()["message"], [a.get_json() for a in answers])
 app_source = read(os.path.join(ROOT, "web_app", "app.py"), "r")
 check("the web app has the two routes in training mode alone, and tells the page whether the mode is on",
       "if training.on():" in app_source and app_source.index("if training.on():") < app_source.index("app.register_blueprint(training_bp)") < app_source.index("if training.on():") + 400

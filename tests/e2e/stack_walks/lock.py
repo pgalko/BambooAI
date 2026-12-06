@@ -52,6 +52,19 @@ def walk_lock(page, st, mod, wa, edition, user, workdir):
           "error" in page.get_attribute("#trainingLockStatus", "class") and "never changed" in page.inner_text("#trainingLockStatus")
           and page.locator("#trainingDatasetList .ds-locked").count() == 1, page.inner_text("#trainingLockStatus"))
     page.click("#datasetManagerModal .close")
+    page.click("#datasetManagerPill")
+    page.wait_for_function("() => document.getElementById('datasetManagerModal').style.display === 'flex' && document.getElementById('generatedDatasetList').textContent.trim() !== ''", timeout=30000)
+    check("the line under the action answers the last press alone: when the dialog is opened again the refusal is gone, and the name with it",
+          not page.locator("#trainingLockStatus").is_visible() and page.inner_text("#trainingLockStatus") == "" and page.input_value("#trainingLockName") == ""
+          and page.locator("#trainingDatasetList .ds-locked").count() == 1, (page.inner_text("#trainingLockStatus"), page.input_value("#trainingLockName")))
+    page.click("#trainingLockButton")
+    page.wait_for_function("() => { const s = document.getElementById('trainingLockStatus'); return s.style.display !== 'none' && /error|success/.test(s.className); }", timeout=60000)
+    said, stands = page.inner_text("#trainingLockStatus"), page.evaluate("() => document.activeElement && document.activeElement.id")
+    page.keyboard.type("f")
+    check("with no name the answer is a plain sentence and the cursor stands in the name box; a name typed there clears the line",
+          said == "Give the dataset a name." and stands == "trainingLockName" and page.input_value("#trainingLockName") == "f" and not page.locator("#trainingLockStatus").is_visible(),
+          (said, stands, page.input_value("#trainingLockName"), page.inner_text("#trainingLockStatus")))
+    page.click("#datasetManagerModal .close")
     tasks, out = os.path.join(workdir, "walk_tasks.jsonl"), os.path.join(workdir, "runs", "walk")
     with open(tasks, "w", encoding="utf-8") as fh:
         fh.write(json.dumps({"task_id": "walk-001", "prompt": mod.QUESTIONS[0], "data": "field-trial-walk"}) + "\n")

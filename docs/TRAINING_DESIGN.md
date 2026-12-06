@@ -1,7 +1,7 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-steps 1 to 7 of section 18 (patches 0405 to 0411). Where a step settled more than this text said, it stands
+steps 1 to 7 of section 18 (patches 0405 to 0412). Where a step settled more than this text said, it stands
 under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
@@ -342,6 +342,14 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
   restart `bambooai serve`, which builds the new image.
 - **A config that holds no seats** is refused by `run` and `episode` before anything runs. The template of seats
   by tier in the working folder is such a file. The page's own config is `config/<user>/LLM_CONFIG.json`.
+
+**As built (patch 0412): the lock's answers.** After the product owner's first use of the dialog:
+
+- **The line under the action answers the last press, and nothing else.** It goes when the dialog is opened
+  again, and the name in the box with it. It goes when a name is typed.
+- **With no name** the answer is *Give the dataset a name.*
+- **A name is looked at before anything is fetched.** One that is refused costs no export of the table.
+- **After a refusal** the cursor stands in the name box.
 
 ### 9. The task list
 
@@ -991,7 +999,8 @@ as they were written.
 **Lock.** The routes; the dialog in the page's test suite; the gallery, both themes; in the walk, a dataset
 locked from the Data tab and a task then run on it. Built (patch 0410): `tests/analyst/test_lock.py`; four checks
 in `tests/analyst/test_dialogs.js`; the gallery's state `dlg_dataset_training`; the walk's scene `lock`. The whole
-walk now runs with training mode's switch on, in both editions.
+walk now runs with training mode's switch on, in both editions. The lock's answers (patch 0412) have a check more
+in each of the two suites, and two more in the walk's scene.
 
 **Hosted.** With `AUTH_MODE=auth0` and the switch on: nothing is recorded, the group is not drawn, the routes do
 not exist. Built (patch 0410): the walk's scene `lock` in the hosted edition.
