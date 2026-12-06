@@ -316,21 +316,24 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-06: after 2.9.7, not yet released (patches 0403-0412; executor image v80).** The
-  template has Qwen4-35B-A3B, served by vLLM (`qwen4-35b-a3b`, its levels low, high and xhigh) and
-  by Ollama (`qwen4`), and its cost tier's Reviewer is Sonnet 5.5 in place of Grok 4.7. Seven steps
-  of 2.10.0 are built (`docs/TRAINING_DESIGN.md`, agreed 2026-12-06). A reply that a vLLM server cut
-  at the max tokens is told to the session as one, as the hosted providers' are. With
-  `BAMBOO_TRAINING=on` in `.env` every analysis run from the page leaves a record under
-  `training/sessions/`: a line for each model call, and a summary. `bambooai episode` runs one task
-  of a task list on a dataset folder, in an executor container of its own, and leaves the same
-  record. `bambooai run` runs a whole list that way, each task as often as asked and several at
-  once, and goes on where it stopped with `--resume`. `bambooai compare` puts two of its result
-  folders side by side in one table. In training mode the Dataset cache dialog locks what is on the
-  Data tab as a dataset that never changes; for that the executor has one read-only route more
-  (image v80: rebuilt at the next `serve`). With `--tokens`, `run` and `episode` ask a vLLM server
-  for the tokens of the Analyst's replies and how likely it rated each, and the record keeps them.
-  The hosted service never records, and has neither the group nor its routes.
+- **Status 2026-12-06: 2.10.0 (patches 0403-0413; executor image v80).** Training mode, for the
+  post-training of a local model for the Analyst's seat and for benchmarks
+  (`docs/TRAINING_DESIGN.md`, agreed 2026-12-06, shipped in the package). With `BAMBOO_TRAINING=on`
+  in `.env` every analysis run from the page leaves a record under `training/sessions/`: a line for
+  each model call, and a summary. `bambooai episode` runs one task of a task list on a dataset
+  folder, in an executor container of its own, and leaves the same record. `bambooai run` runs a
+  whole list that way, each task as often as asked and several at once, and goes on where it stopped
+  with `--resume`. `bambooai compare` puts two of its result folders side by side in one table. The
+  Dataset cache dialog locks what is on the Data tab as a dataset that never changes; for that the
+  executor has one read-only route more (image v80). With `--tokens`, `run` and `episode` ask a vLLM
+  server for the tokens of the Analyst's replies and how likely it rated each, and the record keeps
+  them. The hosted service never records, and has neither the group nor its routes. With the
+  release: a reply that a vLLM server cut at the max tokens is told to the session as one, as the
+  hosted providers' are; the template has Qwen4-35B-A3B, served by vLLM (`qwen4-35b-a3b`, its levels
+  low, high and xhigh) and by Ollama (`qwen4`); and its cost tier's Reviewer is Sonnet 5.5 in place
+  of Grok 4.7, through OpenRouter as the tier's other seats are, so that one key runs the default
+  preset as before. The hosted editions rebuild the executor image as v80 and restart the
+  orchestrator; no migration.
 - **Status 2026-12-03: 2.9.7 (patches 0398-0402).** A failed cell's row is red on its mark alone -
   its border, its cross, its label -, and what the error says stands in an output's colour (0401):
   the row no longer looks as if the app had failed. A synthesis reads as one account of its thread

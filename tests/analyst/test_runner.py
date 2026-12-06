@@ -401,6 +401,15 @@ if ended == 0:
         told = [json.loads(ln) for ln in fh]
 check("`bambooai episode --tokens` with the Analyst's seat on vLLM: the lines of its replies carry their tokens",
       ended == 0 and len(told) >= 5 and all((ln["token_capture"] or {}).get("capture_complete") is True for ln in told), (ended, len(told)))
+helps = []
+for name in ("run", "episode", "compare"):
+    said_out = io.StringIO()
+    with contextlib.redirect_stdout(said_out), contextlib.suppress(SystemExit):
+        cli.main([name, "--help"])
+    helps.append(said_out.getvalue().rstrip())
+check("the help of each command of training mode ends with where its design is: in a checkout, the tree's own docs/TRAINING_DESIGN.md",
+      cli.design_document() == os.path.join(ROOT, "docs", "TRAINING_DESIGN.md") and os.path.isfile(cli.design_document())
+      and [h.endswith(cli.design_document()) for h in helps] == [True] * 3, [h[-120:] for h in helps])
 
 # ---------------------------------------------------------------------------------------------------- an executor of its own
 BIN, LOG = os.path.join(BASE, "bin"), os.path.join(BASE, "docker.log")

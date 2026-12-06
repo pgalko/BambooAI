@@ -97,6 +97,11 @@ OPENROUTER_API_KEY=
 # SWEATSTACK_CLIENT_ID=
 # SWEATSTACK_CLIENT_SECRET=
 
+# --- training mode (the README's "Model training and benchmarking") -------------------
+# on: every analysis is recorded under training/, the Dataset cache dialog can lock a dataset, and the commands
+# `bambooai run`, `bambooai episode` and `bambooai compare` work. For your own machine only.
+# BAMBOO_TRAINING=on
+
 # --- the server ----------------------------------------------------------------------
 # WEB_SEARCH_MODE=off        (the analyst does not search the web)
 APP_PORT=5001
@@ -109,6 +114,13 @@ LLM_CONFIG_ENCRYPTION_KEY={encryption_key}
 def _package_root():
     """The installed code: the folder that holds the bambooai, analyst, delve and web_app packages."""
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def design_document():
+    """Where the design of training mode is on this machine (docs/TRAINING_DESIGN.md): shipped beside the installed
+    code, or in a checkout's docs folder. The help of `run`, `episode` and `compare` ends with it."""
+    shipped = os.path.join(_package_root(), "bambooai_docs", "TRAINING_DESIGN.md")
+    return shipped if os.path.exists(shipped) else os.path.join(_package_root(), "docs", "TRAINING_DESIGN.md")
 
 
 def _refuse_code_folder(home):
@@ -539,13 +551,14 @@ def main(argv=None):
     i = sub.add_parser("init", help="create the working folder and its files, then stop")
     i.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
     sub.add_parser("where", help="print the working folder")
-    r = sub.add_parser("run", help="training mode: run every task of a task list, each in an episode of its own")
+    design = {"epilog": f"How training mode works, with its files and formats: {design_document()}", "formatter_class": argparse.RawDescriptionHelpFormatter}
+    r = sub.add_parser("run", help="training mode: run every task of a task list, each in an episode of its own", **design)
     r.add_argument("--repeats", type=int, default=1, metavar="K", help="attempts for each task (default 1)")
     r.add_argument("--workers", type=int, default=1, metavar="N", help="episodes at once (default 1)")
     r.add_argument("--resume", action="store_true", help="go on in a result folder: pass over what ended by itself, run again what did not")
     r.add_argument("--only", default=None, metavar="ID,ID", help="these tasks alone")
     r.add_argument("--limit", type=int, default=None, metavar="N", help="the first N tasks alone")
-    e = sub.add_parser("episode", help="training mode: run one task of a task list once, and record it")
+    e = sub.add_parser("episode", help="training mode: run one task of a task list once, and record it", **design)
     e.add_argument("--task", default=None, help="the task's id, where the list holds more than one")
     e.add_argument("--attempt", type=int, default=0, help="the attempt's number (default 0)")
     for p in (r, e):                                        # what the two share
@@ -558,7 +571,7 @@ def main(argv=None):
         p.add_argument("--compute", choices=("docker", "local"), default=None, help="docker (default; a fresh container for each episode) or local (the kernel here: no isolation)")
         p.add_argument("--tokens", action="store_true", help="ask the model's server for the tokens of the Analyst's replies and how likely it rated each (a seat on vLLM)")
         p.add_argument("--home", default=os.environ.get("BAMBOO_HOME", DEFAULT_HOME))
-    c = sub.add_parser("compare", help="training mode: two result folders of `run` side by side, in one table")
+    c = sub.add_parser("compare", help="training mode: two result folders of `run` side by side, in one table", **design)
     c.add_argument("old", help="the result folder that is compared with")
     c.add_argument("new", help="the result folder that is compared")
     c.add_argument("--json", default=None, metavar="FILE", help="write the table's numbers to this file too")

@@ -56,6 +56,12 @@ check("the template: each of its four levels seats Web Search on OpenRouter with
       "no level has a Google Search seat left - the Executor is this seat, the Summarizer ran nothing",
       all(s["Web Search"] == {"reasoning_effort": "none", "model": DEEPSEEK, "provider": "openrouter", "search_engine": "perplexity", "max_tokens": 8000, "temperature": 0}
           and not [n for n in s if n.startswith("Google Search")] for s in levels.values()), {lv: s.get("Web Search") for lv, s in levels.items()})
+check("the template: one key runs the free level and the cost level, the default - every seat of the two is on OpenRouter (2.10.0: the cost level's Reviewer, Claude Sonnet "
+      "5.5, reaches its model there too)",
+      all(d["provider"] == "openrouter" for lv in ("free", "cost") for d in levels[lv].values())
+      and (levels["cost"]["Reviewer"]["model"], levels["cost"]["Reviewer"]["reasoning_effort"], levels["cost"]["Reviewer"]["max_tokens"]) == ("anthropic/claude-sonnet-5.5", "high", 24000)
+      and "anthropic/claude-sonnet-5.5" in TPL["model_properties"],
+      {lv: sorted({d["provider"] for d in levels[lv].values()}) for lv in ("free", "cost")})
 check("the template's search engines: Perplexity at $0.005 a search, Parallel in its fast mode at $0.001, each with the tool parameters it is asked with",
       TPL["search_engines"] == {"perplexity": {"per_search": 0.005, "parameters": {"engine": "perplexity"}},
                                 "parallel": {"per_search": 0.001, "parameters": {"engine": "parallel", "mode": "fast"}}}, TPL.get("search_engines"))

@@ -57,6 +57,7 @@ The underlying principle is simple: AI-generated analysis should be open to the 
   - [Dataset cache and Intervals.icu store](#dataset-cache-and-intervalsicu-store)
 - [Where the Code Runs](#where-the-code-runs)
 - [Command line](#command-line)
+- [Model training and benchmarking](#model-training-and-benchmarking)
 - [Architecture](#architecture)
 - [Usage and logs](#usage-and-logs)
 - [Development](#development)
@@ -440,6 +441,7 @@ supported.
 | `EXECUTION_MODE`, `EXECUTOR_API_BASE_URL` | Use your own executor with `EXECUTION_MODE=api` and its URL. This overrides `BAMBOO_COMPUTE`. |
 | `REMOTE_OLLAMA`, `REMOTE_VLLM` | Local model server base URLs, for example `http://localhost:11434`. |
 | `BAMBOO_USER` | Identity for per-user paths (default `local`). |
+| `BAMBOO_TRAINING` | `on` turns on [training mode](#model-training-and-benchmarking): runs are recorded, and the `run`, `episode` and `compare` commands work. Off by default. |
 | `SWEATSTACK_CLIENT_ID`, `SWEATSTACK_CLIENT_SECRET` | SweatStack app registration; the integration is unavailable without these. |
 | `APP_PORT` | Web app port (default `5001`). |
 | `SESSION_COOKIE_NAME`, `FLASK_SECRET`, `LLM_CONFIG_ENCRYPTION_KEY` | Server settings; the last two secrets are generated on first use. |
@@ -485,9 +487,9 @@ defined in the template):
 }
 ```
 
-The default `cost` preset uses OpenRouter throughout (DeepSeek with Grok for review); `performance` uses
-Claude for several seats, and `max` moves those to Opus. Supported providers include OpenRouter, OpenAI,
-Anthropic, Google, Groq, Mistral, xAI, DeepSeek, Ollama and vLLM.
+The default `cost` preset uses OpenRouter throughout (DeepSeek, with Claude Sonnet 5.5 for review);
+`performance` uses Claude for several seats, and `max` moves those to Opus. Supported providers include
+OpenRouter, OpenAI, Anthropic, Google, Groq, Mistral, xAI, DeepSeek, Ollama and vLLM.
 
 `Pathfinder`, `Memory Reader` and `Memory Pieces` may be left out. The Pathfinder and the reader of the saved
 analyses then use the `Analyst` seat, and the reader's second model the `Reader` seat. A config written before 2.9
@@ -661,6 +663,9 @@ unsupported choices are
 mapped to a supported level, and `none` disables thinking. A reply that reaches the seat's `max_tokens` is
 reported as cut off, as with the hosted providers. Use `0.0` token prices for a self-hosted server.
 
+A seat may also carry `"sampling"`, for example `"sampling": {"top_p": 0.95, "top_k": 20}`: further sampling
+settings, sent to the server as they stand.
+
 Set its address in `.env`:
 
 ```dotenv
@@ -810,7 +815,56 @@ same as local inference.
 bambooai serve [--home DIR] [--port N] [--host H] [--compute docker|local] [--keep-executor] [--no-browser]
 bambooai init  [--home DIR]      create the working folder and its files without starting
 bambooai where                   print the working folder
+bambooai run TASKS --out DIR     training mode: run a list of tasks, each as an episode of its own
+bambooai episode TASKS --out DIR training mode: run one task once
+bambooai compare OLD NEW         training mode: put two result folders side by side in one table
 ```
+
+The last three are described under [Model training and benchmarking](#model-training-and-benchmarking);
+each has `--help`.
+
+## Model training and benchmarking
+
+BambooAI can supply the training of a small local model for the Analyst seat, and measure the result. In
+**training mode** it records every run in full, runs lists of tasks from the command line, and compares two
+setups. It does not mark answers and it does not train: a separate pipeline reads the records. Training mode
+is for a self-hosted installation; the hosted service has none of it.
+
+Turn it on in `~/bambooai/.env`, then restart `bambooai serve`:
+
+```dotenv
+BAMBOO_TRAINING=on
+```
+
+- **The record.** Every analysis leaves a folder with two files. `turns.jsonl` has one line per model call:
+  the prompt, the reply as it came, how it was read, and what its cell did. `episode.json` says how the run
+  ended, with its counts and checks. Analyses made in the app are recorded under `training/sessions/`.
+- **Locked datasets.** The Dataset cache dialog gains **Lock what is on the Data tab**. It saves a copy that
+  never changes under `training/datasets/<name>/`, so every run on it sees the same data.
+- **`bambooai run`** runs a list of tasks, each in a fresh executor container, and writes a record for each:
+
+  ```bash
+  bambooai run tasks.jsonl --out runs/baseline --repeats 4 --workers 2
+  ```
+
+  `--config` names the model setup: the local model for a benchmark, or a frontier model as the teacher that
+  writes training data. `--resume` goes on where a run stopped. `--tokens` adds the tokens of the Analyst's
+  replies and their probabilities, from a vLLM server. `bambooai episode` runs one task once.
+- **`bambooai compare`** puts two result folders side by side in one table:
+
+  ```bash
+  bambooai compare runs/baseline runs/trained
+  ```
+
+A task is one line of JSON: a question, and the locked dataset it is asked on.
+
+```json
+{"task_id": "t-001", "prompt": "Which regime gave the highest mean yield?", "data": "field-trial-2026"}
+```
+
+The formats, every option and the contract for a training pipeline are in
+[`docs/TRAINING_DESIGN.md`](docs/TRAINING_DESIGN.md). The document ships with the package:
+`bambooai run --help` says where it is.
 
 ## Architecture
 
@@ -842,6 +896,8 @@ browser ── HTTP / SSE ── web_app (Flask) ── HTTP ── executor con
   made of saved analyses.
 - `analyst/explain.py` answers a question about a selected passage of a finished analysis, or about one of its plots.
 - `analyst/plain.py` puts the steps of a finished analysis into plain words for the code trace.
+- `bambooai/record.py`, `bambooai/runner.py`, `bambooai/compare.py` and `bambooai/training.py` implement training
+  mode: the record of a run, the runner of task lists, the comparison, and locked datasets.
 - `tools/stack/` provides an offline test stack with scripted model responses and fake
   Intervals.icu/Endura services.
 
@@ -890,8 +946,8 @@ Further design and maintenance notes: [`docs/DESIGN_CHECKLIST.md`](docs/DESIGN_C
 [`docs/INCREMENTAL_LOADS_DESIGN.md`](docs/INCREMENTAL_LOADS_DESIGN.md),
 [`docs/CODEMAP_DESIGN.md`](docs/CODEMAP_DESIGN.md), [`docs/REACH_DESIGN.md`](docs/REACH_DESIGN.md),
 [`docs/DATASETS_DESIGN.md`](docs/DATASETS_DESIGN.md), [`docs/USAGE_DESIGN.md`](docs/USAGE_DESIGN.md),
-[`docs/ARCHITECT_DESIGN.md`](docs/ARCHITECT_DESIGN.md), [`docs/BRANCH_DESIGN.md`](docs/BRANCH_DESIGN.md) and
-[`HANDOVER.md`](HANDOVER.md).
+[`docs/ARCHITECT_DESIGN.md`](docs/ARCHITECT_DESIGN.md), [`docs/BRANCH_DESIGN.md`](docs/BRANCH_DESIGN.md),
+[`docs/TRAINING_DESIGN.md`](docs/TRAINING_DESIGN.md) and [`HANDOVER.md`](HANDOVER.md).
 
 ## Contributing
 

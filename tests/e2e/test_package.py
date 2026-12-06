@@ -100,7 +100,7 @@ def main():
                            capture_output=True, text=True, cwd=work).stdout           # not from the checkout's directory
     site = next((l.split("SITE=", 1)[1].strip() for l in probe.splitlines() if "SITE=" in l), "")
     check("the installed copy is the virtualenv's, not the checkout", site.startswith(venv), site)
-    for f in ("web_app/templates/index.html", "web_app/static/js/workspace-gate.js", "web_app/LLM_CONFIG_template.json", "analyst/contract.md", "analyst/contract_context.md", "analyst/codebook_seed.json", "analyst/codemap/__init__.py", "analyst/codemap/view.py", "delve/kernel.py"):
+    for f in ("web_app/templates/index.html", "web_app/static/js/workspace-gate.js", "web_app/LLM_CONFIG_template.json", "analyst/contract.md", "analyst/contract_context.md", "analyst/codebook_seed.json", "analyst/codemap/__init__.py", "analyst/codemap/view.py", "delve/kernel.py", "bambooai_docs/TRAINING_DESIGN.md"):
         check(f"installed: {f}", os.path.exists(os.path.join(site, f)))
     env = dict(os.environ, PYTHONPATH=STACK)
     PRE = "import sandbox; sandbox.install(); "              # only packages that are not installed are faked; nothing on a full install
@@ -116,6 +116,15 @@ def main():
     check("init is safe to repeat (nothing recreated, the .env kept)", r2.returncode == 0 and open(os.path.join(home, ".env")).read() == env_text, r2.stdout)
     r3 = run(["init", "--home", ROOT])
     check("a code checkout is refused as a working folder", r3.returncode != 0 and "code checkout" in (r3.stdout + r3.stderr), (r3.returncode, (r3.stdout + r3.stderr)[-200:]))
+    # ---- training mode (2.10.0): off in a new .env, where its switch waits as a line to uncomment; its design ships
+    # beside the code, alone of the docs folder, and the help of its commands says where
+    said = run(["run", "--help"]).stdout
+    shipped = os.path.join(site, "bambooai_docs", "TRAINING_DESIGN.md")
+    beside = os.listdir(os.path.dirname(shipped)) if os.path.isdir(os.path.dirname(shipped)) else None
+    check("training mode: a new .env holds its switch as a line to uncomment; the design ships with the package, alone of its folder, and `bambooai run --help` says "
+          "where it is",
+          "\n# BAMBOO_TRAINING=on\n" in env_text and "\nBAMBOO_TRAINING=" not in env_text and beside == ["TRAINING_DESIGN.md"] and said.rstrip().endswith(shipped),
+          (beside, said[-200:]))
 
     # ---- bambooai serve
     port = free_port()

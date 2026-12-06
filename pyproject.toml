@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bambooai"
-version = "2.9.7"
+version = "2.10.0"
 description = "An LLM-driven data analyst that works in a persistent Python kernel, one cell at a time, and reproduces its own results before it reports them."
 readme = "docs/PYPI_README.md"     # PyPI cannot resolve the repository-relative images of README.md
 requires-python = ">=3.11"
@@ -71,13 +71,20 @@ Repository = "https://github.com/pgalko/BambooAI"
 [tool.setuptools]
 py-modules = ["logger_config"]
 packages = ["bambooai", "bambooai.db", "bambooai.models", "analyst", "analyst.codemap", "delve",
-            "web_app", "web_app.auth", "web_app.integrations", "orchestration", "bambooai_executor_image"]
+            "web_app", "web_app.auth", "web_app.integrations", "orchestration", "bambooai_executor_image", "bambooai_docs"]
 
 [tool.setuptools.package-dir]
 # the executor image's build context, shipped as it is in the repository (Dockerfile unchanged)
 bambooai_executor_image = "containers/executor"
+# the design of training mode, shipped as it stands in the repository; the help of `bambooai run` says where it is
+bambooai_docs = "docs"
 
 [tool.setuptools.package-data]
 analyst = ["contract.md", "contract_documents.md", "contract_context.md", "contract_reviews.md", "contract_brief.md", "contract_hint.md", "reviewer.md", "architect.md", "cold.md", "draft.md", "explain.md", "next_questions.md", "plain.md", "reader.md", "reader_pieces.md", "synthesis.md", "codebook_seed.json"]
 web_app = ["LLM_CONFIG_template.json", "templates/*.html", "static/**/*"]
 bambooai_executor_image = ["Dockerfile", "requirements.txt"]
+bambooai_docs = ["TRAINING_DESIGN.md"]
+
+[tool.setuptools.exclude-package-data]
+# the PyPI page's text stands in the same folder, and setuptools would take it along as a file of the package
+bambooai_docs = ["PYPI_README.md"]

@@ -1,8 +1,8 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
-**Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built so far:
-steps 1 to 7 of section 18 (patches 0405 to 0412). Where a step settled more than this text said, it stands
-under *As built* in its section. The decisions stand in section 19.
+**Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built: all
+eight steps of section 18 (patches 0405 to 0413), and released as BambooAI 2.10.0. Where a step settled more than
+this text said, it stands under *As built* in its section. The decisions stand in section 19.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
 the second draft and answers to the fourth, and two tests on the serving machine (section 14).
@@ -950,7 +950,12 @@ datasets. One route that returns the table as a file is simpler and leaves no tr
 other than vLLM's: what they already note is enough for the record.
 
 **Retired with the release** (decision 12). `benchmarking/20251125_task_eval_BambooAI.yaml`, the hand-scored list
-of November 2025. Until then it is a guide for the new task list (section 24).
+of November 2025, left the repository with 2.10.0 (patch 0413). It stays a guide for the new task list
+(section 24), from the repository's history:
+
+```
+git show v2.9.7:benchmarking/20251125_task_eval_BambooAI.yaml
+```
 
 ### 16. Editions
 
@@ -1038,7 +1043,19 @@ Each step is one patch that leaves everything working.
 5. **The comparison.** `bambooai compare`, with marks. Built: patch 0409.
 6. **Lock.** The executor's route (v80), the two routes of the dialog, the group. Built: patch 0410.
 7. **Tokens.** The server's side is tested (section 14). Built: patch 0411.
-8. **The release.** README, this document shipped, the retired list, 2.10.0.
+8. **The release.** README, this document shipped, the retired list, 2.10.0. Built: patch 0413.
+
+**As built (patch 0413): the release.**
+
+- **This document ships in the package**, as `bambooai_docs/TRAINING_DESIGN.md` beside the code. The help of
+  `bambooai run`, `episode` and `compare` ends with where it is on the machine at hand.
+- **A new `.env`** holds the switch as a line to uncomment. `bambooai init` never rewrites a `.env` that is
+  there: the line is added by hand.
+- **The README** has the section *Model training and benchmarking*, the switch among its environment variables,
+  the three commands under *Command line*, and a seat's `sampling` in its vLLM part.
+- **The version in a record** (`bambooai.version`) is the installed package's. A checkout that was installed for
+  development says the version it was installed at, until it is installed again. The commit beside it is the
+  checkout's own.
 
 ---
 
@@ -1219,7 +1236,8 @@ The task list and its marking are the pipeline's work (decision 1). The product 
 3. **They are demanding.** They show some sophistication and a degree of difficulty. A list of easy lookups
    measures little and teaches little.
 
-**The old list is a guide.** `benchmarking/20251125_task_eval_BambooAI.yaml` holds 74 questions in 10 kinds of
+**The old list is a guide.** `benchmarking/20251125_task_eval_BambooAI.yaml`, as it stood until 2.10.0
+(section 15 says how to read it from the history), holds 74 questions in 10 kinds of
 analysis. Each names the tables it needs, from one to five, and 52 of them need a join. Each was scored by hand:
 solved or not, and how many corrections it took. It has no answer key, and most of its questions spell out the
 method. Worth keeping for the new list: its kinds of analysis, and its use of several tables at once. To change:
