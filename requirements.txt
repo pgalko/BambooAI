@@ -1,4 +1,4 @@
-openai
+openai>=1.30,<4
 tiktoken
 pandas
 numpy

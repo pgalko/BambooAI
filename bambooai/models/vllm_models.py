@@ -24,10 +24,6 @@ import threading
 import time
 import openai
 import tiktoken
-try:
-    import httpx
-except ImportError:                                     # the openai client depends on httpx; be tolerant
-    httpx = None
 
 from bambooai.models import prompt_cache, resilience
 from bambooai.utils import StoppableStreamWrapper
@@ -190,10 +186,11 @@ def init(api_keys=None):
     # The read timeout is unbounded: a local model may evaluate a 30k-token prompt for minutes before its
     # first token; the stream is guarded instead (three phases - unbounded first chunk, an idle deadline
     # once output began, a tail deadline after finish - the same guard the OpenRouter adapter uses).
-    kwargs = {'api_key': openai_api_key, 'base_url': base_url, 'max_retries': 0}
-    if httpx:
-        kwargs['timeout'] = httpx.Timeout(connect=30.0, read=None, write=120.0, pool=None)
-    return openai.OpenAI(**kwargs)
+    # The timeout is made with the client's own class. Until 2.10.1 it was made with httpx's: the client has been
+    # built on httpx2 since its 3.0, httpx2 refuses another library's timeout since its 2.17, and on a fresh
+    # install the client could not be built (tests/analyst/test_adapter_clients.py builds it).
+    return openai.OpenAI(api_key=openai_api_key, base_url=base_url, max_retries=0,
+                         timeout=openai.Timeout(connect=30.0, read=None, write=120.0, pool=None))
 
 def llm_call(messages: str, model: str, temperature: str, max_tokens: str, response_format: str = None, api_keys=None):  
     """

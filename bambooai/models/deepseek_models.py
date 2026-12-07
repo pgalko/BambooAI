@@ -21,8 +21,10 @@ def init():
         # A stalled upstream must surface as an error, not a dead stream
         # the browser blames on the network - same bound every hardened
         # provider carries.
-        openai_client = openai.OpenAI(**resilience.timeout_kwargs("openai"))
-        openai_client.api_key = API_KEY
+        # The key goes to the constructor: the SDK refuses a client built
+        # without one, so until 2.10.1 this adapter worked only where
+        # OPENAI_API_KEY was set beside its own.
+        openai_client = openai.OpenAI(api_key=API_KEY, **resilience.timeout_kwargs("openai"))
         openai_client.base_url = "https://api.deepseek.com"
         #openai_client.base_url = "https://integrate.api.nvidia.com/v1"
         return openai_client

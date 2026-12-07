@@ -2,7 +2,9 @@
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built: all
 eight steps of section 18 (patches 0405 to 0413) and four small patches after them (0414 to 0417), and released
-as BambooAI 2.10.0. Where the build settled more than this text said, it stands under *As built* in its section.
+as BambooAI 2.10.0. 2.10.1 mends one fault of that release: a fresh install could not build the client for the
+vLLM server (patch 0419, section 18). Where the build settled more than this text said, it stands under *As built*
+in its section.
 The decisions stand in section 19. Before the release the pipeline's agent read the result, and the product owner
 tried it on his own machines. What that corrected in this text is marked *after the review*; what was tried
 stands in section 23.
@@ -1155,6 +1157,12 @@ Each step is one patch that leaves everything working.
   files' times (section 12).
 - 0418: the release with these four in it. The tag sits on it. This text was corrected in it, after the
   pipeline agent's review and after the product owner's checks (section 23).
+
+**After the release.** 2.10.1 (patch 0419). In a fresh install of 2.10.0 the client for the vLLM server could not
+be built, and an episode ended on its first turn with a `TypeError` that reads *Invalid timeout*. The adapter made
+the client's timeout with another library than the one the client is built on. It now uses the client's own class.
+The record, the runner and the comparison are as they were: a machine that runs episodes on the local model needs
+2.10.1, and nothing else changes for it.
 
 ---
 

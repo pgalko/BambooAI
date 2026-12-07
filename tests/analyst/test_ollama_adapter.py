@@ -27,16 +27,8 @@ class _Enc:
 tk.encoding_for_model = lambda name: _Enc()
 sys.modules["tiktoken"] = tk
 
-# httpx is absent here: a Timeout that remembers its fields, and the error class the adapter lists
+# httpx is absent here: the error class the adapter lists
 hx = types.ModuleType("httpx")
-
-
-class _Timeout:
-    def __init__(self, timeout=None, connect=None, read=None, write=None, pool=None):
-        self.connect, self.read, self.write, self.pool = connect, read, write, pool
-
-
-hx.Timeout = _Timeout
 hx.TransportError = type("TransportError", (Exception,), {})
 sys.modules["httpx"] = hx
 
@@ -187,7 +179,7 @@ om.OLLAMA_IDLE_TIMEOUT = 300.0
 os.environ.pop("REMOTE_OLLAMA", None); os.environ.pop("OLLAMA_API_KEY", None)
 om.init(); li = FakeClient.last_init
 check("the default host is the local daemon", li["host"] == "http://localhost:11434", li)
-check("the read timeout is unbounded (the idle deadline guards the stream)", li["timeout"] is None or getattr(li["timeout"], "read", 1) is None, li["timeout"])
+check("the timeout is four plain numbers - connect, read, write, pool - the read unbounded (the idle deadline guards the stream)", li["timeout"] == (30.0, None, 120.0, None), li["timeout"])
 os.environ["REMOTE_OLLAMA"] = "https://ollama.com"; os.environ["OLLAMA_API_KEY"] = "k-1"
 om.init(); li = FakeClient.last_init
 check("direct cloud: the key becomes the Authorization header", li["headers"] == {"Authorization": "Bearer k-1"}, li["headers"])

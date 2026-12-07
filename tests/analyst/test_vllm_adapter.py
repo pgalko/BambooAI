@@ -29,8 +29,8 @@ class _Enc:
 tk.encoding_for_model = lambda name: _Enc()
 sys.modules["tiktoken"] = tk
 
-# httpx: a Timeout that remembers its fields
-hx = types.ModuleType("httpx")
+# openai: the client surface the adapter uses, the error classes it names, and a Timeout that remembers its fields
+oa = types.ModuleType("openai")
 
 
 class _Timeout:
@@ -38,12 +38,7 @@ class _Timeout:
         self.connect, self.read, self.write, self.pool = connect, read, write, pool
 
 
-hx.Timeout = _Timeout
-hx.TransportError = type("TransportError", (Exception,), {})
-sys.modules["httpx"] = hx
-
-# openai: the client surface the adapter uses, and the error classes it names
-oa = types.ModuleType("openai")
+oa.Timeout = _Timeout
 
 
 class APIError(Exception):
@@ -222,7 +217,8 @@ check("connection trouble is in TRANSPORT_ERRORS for the dispatcher's retry; a b
 # ---- the client
 os.environ.pop("REMOTE_VLLM", None); os.environ.pop("VLLM_API_KEY", None)
 vm.init(); li = FakeClient.last_init
-check("the default server is localhost:8000/v1 and the read timeout is unbounded", li["base_url"] == "http://localhost:8000/v1" and li["timeout"].read is None and li["max_retries"] == 0, li)
+check("the default server is localhost:8000/v1; the timeout is made with the client's own class, the read unbounded",
+      li.get("base_url") == "http://localhost:8000/v1" and isinstance(li.get("timeout"), oa.Timeout) and li["timeout"].read is None and li.get("max_retries") == 0, li)
 os.environ["REMOTE_VLLM"] = "192.168.1.201:8000"; os.environ["VLLM_API_KEY"] = "k-1"
 vm.init(); li = FakeClient.last_init
 check("a bare host:port gets http:// and /v1; VLLM_API_KEY is the key when set", li["base_url"] == "http://192.168.1.201:8000/v1" and li["api_key"] == "k-1", li)

@@ -316,6 +316,15 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
+- **Status 2026-12-08: 2.10.1 (patch 0419; executor image v80).** A fresh install of 2.10.0 could
+  not build the client for a vLLM server, and a run on the local model ended on its first turn. The
+  adapter made the client's timeout with the httpx library; the openai client is built on httpx2,
+  which has refused another library's timeout since its 2.17 (2026-11-30). The adapter now uses the
+  client's own class, `openai.Timeout`. The Ollama adapter gives its timeout as plain numbers, and
+  the DeepSeek adapter builds its client with its own key alone. `openai` is asked for below its
+  next major (`>=1.30,<4`). `tests/analyst/test_adapter_clients.py` builds each of these clients,
+  with the providers' own packages where they are installed. The executor image is unchanged; no
+  migration.
 - **Status 2026-12-07: 2.10.0 (patches 0403-0418; executor image v80).** Training mode, for the
   post-training of a local model for the Analyst's seat and for benchmarks
   (`docs/TRAINING_DESIGN.md`, agreed 2026-12-06, shipped in the package). With `BAMBOO_TRAINING=on`

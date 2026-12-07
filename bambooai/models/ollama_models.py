@@ -107,8 +107,9 @@ def init(api_keys=None):
     key = os.environ.get('OLLAMA_API_KEY')
     if key and 'ollama.com' in host:
         headers['Authorization'] = f"Bearer {key}"
-    timeout = httpx.Timeout(connect=30.0, read=None, write=120.0, pool=None) if httpx else None
-    kwargs = {'host': host, 'timeout': timeout}
+    # connect, read, write, pool - as plain numbers, which the HTTP library under the client reads whichever it is:
+    # a timeout made with one library is refused by another (the vLLM adapter's fault that 2.10.1 mended)
+    kwargs = {'host': host, 'timeout': (30.0, None, 120.0, None)}
     if headers:
         kwargs['headers'] = headers
     return Client(**kwargs)
