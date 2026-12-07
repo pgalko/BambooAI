@@ -1,11 +1,11 @@
 # Training and benchmarking — design v1.0 (agreed 2026-12-06)
 
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built: all
-eight steps of section 18 (patches 0405 to 0413), and released as BambooAI 2.10.0. Where a step settled more than
-this text said, it stands under *As built* in its section. The decisions stand in section 19. Added after the
-release, and not yet released: the comparison's `--where` (patch 0414, section 13), the rule that holds a
-notes file to its name (patch 0415, section 8), the lock's answer as plain text (patch 0416, section 8), and a
-mark that names the episode it marked (patch 0417, section 12).
+eight steps of section 18 (patches 0405 to 0413) and four small patches after them (0414 to 0417), and released
+as BambooAI 2.10.0. Where the build settled more than this text said, it stands under *As built* in its section.
+The decisions stand in section 19. Before the release the pipeline's agent read the result, and the product owner
+tried it on his own machines. What that corrected in this text is marked *after the review*; what was tried
+stands in section 23.
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
 the second draft and answers to the fourth, and two tests on the serving machine (section 14).
@@ -355,7 +355,7 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
 - **A name is looked at before anything is fetched.** One that is refused costs no export of the table.
 - **After a refusal** the cursor stands in the name box.
 
-**As built (patch 0415, after the release): a notes file is held to its name.**
+**As built (patch 0415): a notes file is held to its name.**
 
 - **What was wrong.** A file with the role `context` under another name than `context_notes_…` was accepted.
   A host knows the notes by the file's name alone, so the run went through with no notes, and nothing said so.
@@ -371,7 +371,7 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
   none of them is a file beside the table. The loaders' other names: the rule knows the two names of the notes
   and nothing else.
 
-**As built (patch 0416, after the release): the lock's answer is plain text.** The line under the action stood
+**As built (patch 0416): the lock's answer is plain text.** The line under the action stood
 in the framed box of the dialog's other status line, that of a load from the cache. In this group it is text
 alone, with no frame and no padding of a box, and its colour says what kind of answer it is. The status line of
 a load keeps its box.
@@ -456,6 +456,18 @@ was killed outright leaves containers behind, and the next `run` on the same fol
 **Waiting for the model.** Before the first piece of a reply arrives there is no limit, because a model may think
 for minutes and a request may wait its turn on the server. Once a reply has begun, a silence of 120 seconds ends
 it (`BAMBOO_STREAM_IDLE_TIMEOUT` in `.env`). The episode's own time limit bounds the whole.
+
+**A request that stalls** (after the review).
+
+- Connecting to the local model's server takes 30 seconds at most. A server that cannot be reached, a connection
+  that dropped, a 5xx while the server reloads and a 429 while it is saturated are asked again after 5, 10 and 20
+  seconds. If that fails too, the episode ends on a fault of the machines.
+- A request that never brings its first piece is not ended by itself, and the time limit is looked at between
+  two model calls only. The batch ends such an episode 300 seconds after its time limit and removes its container
+  at once. `--resume` runs it again.
+- So `--time-limit` is set on purpose: from the `duration_seconds` of a baseline run, with room. Not too tight:
+  an episode that reaches the limit between two calls ends as `aborted`, an ending of its own that is not run
+  again.
 
 **The result folder**
 
@@ -681,6 +693,15 @@ as an infrastructure fault.
   the adapter tells BambooAI so, else `null`.
 - **`raw_reasoning`** is the thinking text as it was streamed to the page. The Reader's and the search's calls
   have none. Where BambooAI asks a model again after an answer that dropped, the line holds the answer that came.
+- **`raw_reasoning` differs by provider** (after the review). On vLLM it is the model's own thinking, whole. On
+  a Claude model it is the provider's summary of the thinking, and it is there only on the calls where the model
+  chose to think: a hosted teacher's line can have none.
+- **A `forced_report` line has the shape of a turn** (after the review). Its prompt is the usual one, with
+  everything the run found and a last line that asks for the report. The reply is expected in the usual three
+  sections, with `REPORT` as its action. `parse_status` is filled as on a turn: `valid`; or `repaired` with
+  `unmarked_report`, where the report came as plain text and the whole reply was taken for it; or `lost`, where
+  the reply was empty. `action.type` is `report`, `execution` is `null`, and `turn` is one above the limit where
+  the turns ran out.
 - **`parse_status.notes` can hold two names.** A reply cut at the max tokens carries `cut_at_length` beside what
   it lacked: `empty_reply` when it was cut during the thinking. A marker with nothing under it is
   `no_action_under_marker`.
@@ -733,7 +754,7 @@ nothing below the top level. The form the pipeline will write (decision 18):
 Each of the six values at the top becomes a row of the comparison. What is under `details` is the marker's own.
 BambooAI never writes or changes this file.
 
-**As built (patch 0417, after the release): a mark names the episode it marked.**
+**As built (patch 0417): a mark names the episode it marked.**
 
 ```json
 {"schema_version": "1.0", "episode_id": "ft-001-0-6f1c", "passed": true, "score": 0.85}
@@ -832,7 +853,7 @@ Where each row comes from in `episode.json`:
 | of which thinking | the Analyst's `reasoning` there |
 | seconds per run | `duration_seconds` |
 
-**As built (patch 0414, after the release): a part of the list.**
+**As built (patch 0414): a part of the list.**
 
 ```
 bambooai compare OLD NEW --where KEY=VALUE [--where KEY=VALUE] [--json FILE] [--home DIR]
@@ -950,6 +971,9 @@ What else it showed:
   reply of 2,000 tokens about 0.06 MB.
 - **Going on with `--resume`.** `--tokens` belongs to a start, as `--workers` does. A run that is gone on in
   without it records no tokens for the episodes of that start, and each summary says so.
+- **`weight_versions` is copied as the server sends it** (after the review). BambooAI gives it no meaning.
+  Whether it changes when an adapter is loaded anew under the same name is the server's behaviour. Until that is
+  seen, the label given with `--meta` is the one to rely on (decision 24).
 - **Tested here against a scripted server only.** The adapter reads pieces written by hand in the form the test
   above showed. The commands run with the scripted model, which makes ids up. The real server is the check of
   section 23.
@@ -1122,13 +1146,15 @@ Each step is one patch that leaves everything working.
   development says the version it was installed at, until it is installed again. The commit beside it is the
   checkout's own.
 
-**After the release.** Patches on top of 2.10.0, not yet released:
+**After the eight steps.** Four small patches, in the same release, and the patch that closes it:
 
 - 0414: `bambooai compare --where`, which reads a part of a task list by its labels (section 13).
 - 0415: a dataset is refused where a notes file's name and its role disagree (section 8).
 - 0416: the lock's answer in the dialog is plain text, with no frame around it (section 8).
 - 0417: a mark may name the episode it marked, and is then told as out of date by that name and not by the
   files' times (section 12).
+- 0418: the release with these four in it. The tag sits on it. This text was corrected in it, after the
+  pipeline agent's review and after the product owner's checks (section 23).
 
 ---
 
@@ -1164,7 +1190,8 @@ Each step is one patch that leaves everything working.
 18. `grade.json` has its numbers and true-or-false values at the top and everything else under `details`
     (section 12).
 19. Tasks with documents are out of the first task bank. The role `document` stays in a dataset's description.
-20. A teacher's config sets the model's prices to zero (section 21, point 4).
+20. A teacher's config sets the model's prices to zero (section 21, point 4). After the review: all four price
+    fields, for every model the config names.
 
 **The pipeline's author, 2026-12-06**, in answer to the open points of v0.4:
 
@@ -1219,6 +1246,16 @@ Each step is one patch that leaves everything working.
    model's prices to zero (decision 20). Its prompts then read as the local model's will, and the dollar limit
    never closes a run. The turn limit and the max tokens bound the spend, and the true cost is the provider's
    bill.
+
+   After the review, said more exactly:
+   - The line reads `TASK: turn 4; up to 15 turns and $1.50 (spent $0.00).` The dollar limit is fixed by the
+     mode: 0.30 for quick, 1.50 for deep, 4.00 for adaptive. Once a run has used `READ`, the line also says how
+     many reads are left.
+   - **A model's entry has four price fields**: `prompt_tokens`, `completion_tokens`, `cache_read_tokens` and
+     `cache_write_tokens`. All four are set to 0. With the two cache prices left, a hosted model's cached prompt
+     still costs, and the line shows it.
+   - **The spend is that of every model call of the run**: the Analyst's, and the Reader's behind each `READ`.
+     So the Reader's model has its prices at zero too, in every config of the pipeline.
 5. **Temperature is 0 on every seat of the shipped configuration.** Several attempts per task need a temperature
    above 0, set in that run's config. A benchmark should run at the serving setting.
 6. **A reply has three states** (section 11). A format slip does not end a run. It is repaired, or it costs a
@@ -1279,7 +1316,7 @@ to 24.
   requests. The adapter's code is tested here against a scripted server only.
 - **The executor image on the training machine.** Nothing in its build file or in its list of packages is tied
   to one kind of processor, but only a build on that machine proves it.
-- **A real teacher.** Every reply in the tests is scripted.
+- **A real teacher.** Every reply in the tests is scripted. One episode was tried before the release (below).
 
 **Checks on real machines, and when.** The pipeline proposed to make them once the whole of 2.10.0 is built.
 Better with the step each belongs to, so that a fault shows while its patch is fresh:
@@ -1297,6 +1334,24 @@ Better with the step each belongs to, so that a fault shows while its patch is f
 
 The pipeline's first phase, the task bank, does not have to wait for the build. A dataset folder and a task
 list are written to sections 8 and 9, and the build will not change those without saying so here.
+
+**Tried on the product owner's machines.** Each check of the table, with its step, on 2026-12-06. Before the
+release, on 2026-12-07:
+
+- **Three of the four patches after the eight steps**: the table of a part of a task list (0414); a notes file
+  under another name refused, and the episode run once it was renamed (0415); the lock's answer as plain text
+  (0416).
+- **A seat's sampling.** One episode with `{"top_p": 0.95, "top_k": 20}` and one with
+  `{"top_p": 1.0, "top_k": -1}`, each at temperature 1.0. The local model's server took both, and
+  `generation_params` shows them as they went out.
+- **A hosted teacher.** One episode of three calls, with all four prices of every model at zero. Every call
+  costs 0.0, and every prompt reads `spent $0.00`, the later ones included, which read the provider's cache.
+  `finish_reason` is `null` on its normal replies. Every reply was `valid`. No call brought thinking text: the
+  question was too easy for the model to think.
+
+**Still not tried:** a hosted teacher's thinking text arriving in the record; a hosted teacher over a whole task
+list; a mark that names its episode (0417) on real result folders; `weight_versions` after an adapter is loaded
+anew.
 
 ### 24. The task list: what the product owner asks of it
 

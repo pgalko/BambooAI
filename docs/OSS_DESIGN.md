@@ -316,17 +316,7 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
-- **Status 2026-12-07: after 2.10.0, not yet released (patches 0414-0417).** `bambooai compare`
-  takes `--where KEY=VALUE` and then reads, in both result folders, the episodes that carry a label:
-  a value of the task's `metadata` or of the run's `--meta`. One run of a task list gives the table
-  for the whole list and for each part of it (`docs/TRAINING_DESIGN.md`, section 13). A dataset's
-  description is refused where a notes file's name and its role disagree: a host knows the notes and
-  their codes by the name a file is placed under (`context_notes_`, `context_codes_`), and a run on
-  such a dataset went through with no notes (section 8). The lock's answer in the Dataset cache
-  dialog is plain text, with no frame around it. A mark (`grade.json`) may name the episode it
-  marked: the comparison then tells a mark of an earlier run by that name, and not by the two files'
-  times, which a copy without its times and a clock that differs both upset (section 12).
-- **Status 2026-12-06: 2.10.0 (patches 0403-0413; executor image v80).** Training mode, for the
+- **Status 2026-12-07: 2.10.0 (patches 0403-0418; executor image v80).** Training mode, for the
   post-training of a local model for the Analyst's seat and for benchmarks
   (`docs/TRAINING_DESIGN.md`, agreed 2026-12-06, shipped in the package). With `BAMBOO_TRAINING=on`
   in `.env` every analysis run from the page leaves a record under `training/sessions/`: a line for
@@ -343,7 +333,18 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   low, high and xhigh) and by Ollama (`qwen4`); and its cost tier's Reviewer is Sonnet 5.5 in place
   of Grok 4.7, through OpenRouter as the tier's other seats are, so that one key runs the default
   preset as before. The hosted editions rebuild the executor image as v80 and restart the
-  orchestrator; no migration.
+  orchestrator; no migration. In the same release, from the four patches made after its first
+  release patch (0414-0417): `bambooai compare` takes `--where KEY=VALUE` and then reads, in both
+  result folders, the episodes that carry a label: a value of the task's `metadata` or of the run's
+  `--meta`. One run of a task list gives the table for the whole list and for each part of it
+  (`docs/TRAINING_DESIGN.md`, section 13). A dataset's description is refused where a notes file's
+  name and its role disagree: a host knows the notes and their codes by the name a file is placed
+  under (`context_notes_`, `context_codes_`), and a run on such a dataset went through with no notes
+  (section 8). The lock's answer in the Dataset cache dialog is plain text, with no frame around it.
+  A mark (`grade.json`) may name the episode it marked: the comparison then tells a mark of an
+  earlier run by that name, and not by the two files' times, which a copy without its times and a
+  clock that differs both upset (section 12). The release's last patch (0418) takes these four in;
+  the tag sits on it.
 - **Status 2026-12-03: 2.9.7 (patches 0398-0402).** A failed cell's row is red on its mark alone -
   its border, its cross, its label -, and what the error says stands in an output's colour (0401):
   the row no longer looks as if the app had failed. A synthesis reads as one account of its thread
