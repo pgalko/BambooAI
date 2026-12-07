@@ -59,10 +59,20 @@ def _labelled(summary, where) -> bool:
     return all(key in carried and (carried[key] if isinstance(carried[key], str) else json.dumps(carried[key])) == value for key, value in where.items())
 
 
+def _of_an_earlier_run(graded, summary, mark, summed) -> bool:
+    """Whether a mark is of an earlier run of its episode than the summary beside it. A mark that names the episode it
+    marked (`episode_id`) is held to the name: a copy of the folder, or another machine's clock, changes the two files'
+    times and not what they say. A mark that names none is held to the times."""
+    named = graded.get("episode_id")
+    if named:
+        return named != summary.get("episode_id")
+    return os.path.exists(mark) and os.path.getmtime(mark) < os.path.getmtime(summed)
+
+
 def folder(path, where=None) -> dict:
     """A result folder, read: `tasks`, each task's attempts that ended by themselves, as their numbers; `left_out`, how
-    many episodes ended on a fault of the machines or did not end; `stale_marks`, how many marks are older than their
-    episode's summary - the episode was run again after it was marked - and so are not read; `bambooai`, the build
+    many episodes ended on a fault of the machines or did not end; `stale_marks`, how many marks are of an earlier run
+    of their episode - it was run again after it was marked - and so are not read; `bambooai`, the build
     that made the folder, where it says. `where`: labels, {key: value} - only the episodes that carry them all are
     read; one that left no summary carries none to ask, and is counted as left out whatever is asked. ValueError for
     a folder that holds no episodes."""
@@ -71,17 +81,19 @@ def folder(path, where=None) -> dict:
         raise ValueError(f"{path} holds no episodes: name a result folder of `bambooai run`")
     tasks, left_out, stale = {}, 0, 0
     for at in sorted(glob.glob(os.path.join(glob.escape(root), "*", "*") + os.sep)):        # every folder episodes/<task>/<attempt>/
-        summary = _read(os.path.join(at, record.SUMMARY))
+        summed = os.path.join(at, record.SUMMARY)
+        summary = _read(summed)
         if summary is not None and where and not _labelled(summary, where):
             continue
         if summary is None or summary.get("infra_error"):
             left_out += 1
             continue
         numbers, mark = measures(summary), os.path.join(at, MARK)
-        if os.path.exists(mark) and os.path.getmtime(mark) < os.path.getmtime(os.path.join(at, record.SUMMARY)):
+        graded = _read(mark) or {}
+        if _of_an_earlier_run(graded, summary, mark, summed):
             stale += 1
         else:
-            numbers.update({MARKED + key: value for key, value in (_read(mark) or {}).items() if isinstance(value, (int, float))})
+            numbers.update({MARKED + key: value for key, value in graded.items() if isinstance(value, (int, float))})
         tasks.setdefault(os.path.basename(os.path.dirname(os.path.dirname(at))), []).append(numbers)
     return {"folder": os.path.abspath(path), "tasks": tasks, "episodes": sum(len(attempts) for attempts in tasks.values()), "left_out": left_out,
             "stale_marks": stale, "bambooai": (_read(os.path.join(path, runner.SETUP)) or {}).get("bambooai")}

@@ -119,6 +119,16 @@ check("a mark's numbers and true-or-false values at its top are an episode's; wh
       and not [key for key in old["tasks"]["c"][0] if key.startswith("mark")], old["tasks"]["a"][0])
 check("a mark that is older than its episode's summary - the episode was run again after it was marked - is not read, and is counted",
       new["stale_marks"] == 1 and not [key for key in new["tasks"]["c"][0] if key.startswith("mark")] and "mark: score" in new["tasks"]["b"][0], new["stale_marks"])
+# Three episodes whose marks say, or do not say, which run they marked - apart from the two folders, whose files a later check counts
+NAMED = os.path.join(BASE, "named")
+put(NAMED, "a", 0, dict(summary(), episode_id="a-0-1f2e"), {"passed": True, "episode_id": "a-0-1f2e"}, marked_before=True)      # the older file of the two: a copy that kept no times
+put(NAMED, "b", 0, dict(summary(), episode_id="b-0-77aa"), {"passed": True, "episode_id": "b-0-0000"})                          # the newer file, and of an earlier run
+put(NAMED, "c", 0, dict(summary(), episode_id="c-0-3c3c"), {"passed": True}, marked_before=True)                                # names no run: the files' times say
+named = compare.folder(NAMED)
+check("a mark that names the episode it marked is held to the name, not to the two files' times: it is read where it names the run beside it, though its file is the older "
+      "one, and left out where it names another run, though its file is the newer one; a mark that names none goes by the times; the name is text, and makes no row",
+      {task: sorted(key for key in named["tasks"][task][0] if key.startswith("mark")) for task in "abc"} == {"a": ["mark: passed"], "b": [], "c": []} and named["stale_marks"] == 2,
+      ({task: sorted(key for key in named["tasks"][task][0] if key.startswith("mark")) for task in "abc"}, named["stale_marks"]))
 
 said = compare.table(old, new)
 rows = {row["key"]: row for row in said["rows"]}

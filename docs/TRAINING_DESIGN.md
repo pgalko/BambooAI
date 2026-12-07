@@ -4,7 +4,8 @@
 eight steps of section 18 (patches 0405 to 0413), and released as BambooAI 2.10.0. Where a step settled more than
 this text said, it stands under *As built* in its section. The decisions stand in section 19. Added after the
 release, and not yet released: the comparison's `--where` (patch 0414, section 13), the rule that holds a
-notes file to its name (patch 0415, section 8), and the lock's answer as plain text (patch 0416, section 8).
+notes file to its name (patch 0415, section 8), the lock's answer as plain text (patch 0416, section 8), and a
+mark that names the episode it marked (patch 0417, section 12).
 
 **How it came about.** Five drafts in one day: the product owner's decisions, the pipeline author's review of
 the second draft and answers to the fourth, and two tests on the serving machine (section 14).
@@ -732,6 +733,20 @@ nothing below the top level. The form the pipeline will write (decision 18):
 Each of the six values at the top becomes a row of the comparison. What is under `details` is the marker's own.
 BambooAI never writes or changes this file.
 
+**As built (patch 0417, after the release): a mark names the episode it marked.**
+
+```json
+{"schema_version": "1.0", "episode_id": "ft-001-0-6f1c", "passed": true, "score": 0.85}
+```
+
+- **What for.** A mark made before its episode was run again must not be read. BambooAI told that by the two
+  files' times: `grade.json` against `episode.json`. That goes wrong where a result folder is copied without its
+  times, and where the marker runs on a machine whose clock differs.
+- **The rule.** A mark may hold `episode_id`: the `episode_id` of the summary it was made from. Where it does,
+  the mark is read when the two are equal and left out when they differ. The files' times are not looked at.
+- **A mark that names no episode** is held to the files' times, as before.
+- **Why it holds.** An episode that is run again gets a new `episode_id`. The id is text, so it makes no row.
+
 ### 13. The comparison
 
 ```
@@ -790,7 +805,8 @@ bambooai compare OLD NEW [--json FILE] [--home DIR]
   share. More of a mark counts as better. Under each mark that is a number stands the spread: the standard
   deviation between a task's attempts, averaged over the tasks with two or more attempts.
 - **A mark older than its episode** is not read. That happens when an episode is run again after it was marked.
-  The table counts such marks in a line of its own, so that the marker can be run again.
+  The table counts such marks in a line of its own, so that the marker can be run again. A mark that names its
+  episode is told by that name, not by the files' times (patch 0417, section 12).
 - **Left out and counted:** the episodes that ended on a fault of the machines, and those with no summary.
 - **`--json`** writes the table as one object: `old` and `new` (the folder, its episodes, what was left out, the
   build), `tasks` (`both`, `only_old`, `only_new`) and `rows`. A row has `key`, `label`, `form`, `tasks`, `old`,
@@ -1045,7 +1061,8 @@ every episode is a process of its own with the scripted model, as under `bambooa
 **The comparison.** Two result folders made by the scripted model, with known differences, give the known table.
 Built as `tests/analyst/test_compare.py` (patch 0409). Two folders the suite writes itself, with numbers that can
 be worked out by hand, give the known table. Two folders the runner made with the scripted model are then read
-as they were written. The labels (patch 0414): five checks more, on two folders whose tasks carry them.
+as they were written. The labels (patch 0414): five checks more, on two folders whose tasks carry them. A mark
+that names its episode (patch 0417): one check more.
 
 **Lock.** The routes; the dialog in the page's test suite; the gallery, both themes; in the walk, a dataset
 locked from the Data tab and a task then run on it. Built (patch 0410): `tests/analyst/test_lock.py`; four checks
@@ -1110,6 +1127,8 @@ Each step is one patch that leaves everything working.
 - 0414: `bambooai compare --where`, which reads a part of a task list by its labels (section 13).
 - 0415: a dataset is refused where a notes file's name and its role disagree (section 8).
 - 0416: the lock's answer in the dialog is plain text, with no frame around it (section 8).
+- 0417: a mark may name the episode it marked, and is then told as out of date by that name and not by the
+  files' times (section 12).
 
 ---
 
