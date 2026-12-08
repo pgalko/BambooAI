@@ -78,6 +78,8 @@ class FakeClient:
     def __init__(self, **kw):
         FakeClient.last_init = kw
         self.chat = NS(completions=NS(create=self._create))
+        self.completions = NS(create=self._create)             # the completions route (0424): the same script, in that route's pieces
+        self.base_url, self.api_key = kw.get("base_url"), kw.get("api_key")
 
     def _create(self, **params):
         FakeClient.calls.append(params)
@@ -458,6 +460,171 @@ pc.reset()
 out, pane, req = stream(MSGS, "high", script=CHOSEN, **Q4_AS)
 check("with the choices not asked for the request is what it always was and nothing is noted for the token view - even where a server sends them",
       "logprobs" not in req and "top_logprobs" not in req and "extra_body" not in req and "token_view" not in pc.last_meta() and out[0] == "\n\n391", (req, pc.last_meta()))
+# ---- a reply with a start (0424, docs/TOKEN_VIEW_DESIGN.md section 6): written on from tokens given, by the completions route
+def wrote(ids=(), text="", finish=None, tops=4):
+    """A piece of the completions route's stream: its text, and for each of its tokens the number, the token's own text,
+    its rating and the choices by their texts - one more than asked for, as that route may give them."""
+    rated = NS(tokens=[str(i) for i in ids], token_logprobs=[-i / 100 for i in ids],
+               top_logprobs=[{str(i) + ("", "b", "c", "d")[k]: -(i + k) / 100 for k in range(tops)} for i in ids]) if tops else None
+    return NS(choices=[NS(text=text, finish_reason=finish, token_ids=list(ids), logprobs=rated)], usage=None, model="served-name")
+
+
+def counted(prompt, completion):
+    return NS(choices=[], usage=NS(prompt_tokens=prompt, completion_tokens=completion, total_tokens=prompt + completion), model="served-name")
+
+
+NUMBERS = {" mean": [77], "392": [88], "</think>": [24], " two tokens": [5, 6], "<|end|>": [34]}
+_numbered = []
+
+
+def numbers(client, body):
+    """In /tokenize's place: the prompt's numbers for a chat's messages, a text's by NUMBERS."""
+    _numbered.append(body)
+    if body.get("prompt") == "refused":
+        raise vm.NoStart("The model's server gave no numbers to start a reply from (HTTP 404: no such route).")
+    return [11, 12, 13] if "messages" in body else list(NUMBERS.get(body.get("prompt"), []))
+
+
+def started(start, script, choices=3, effort="high"):
+    """One reply written on from `start`: (what the adapter returned, the pane, the request, what it noted)."""
+    del _numbered[:]
+    vm.set_token_choices(choices); vm.set_reply_start(start); pc.reset()
+    try:
+        out, pane, req = stream(MSGS, effort, script=script, **Q4_AS)
+    finally:
+        vm.set_reply_start(None); vm.set_token_choices(0)
+    return out, pane, req, pc.last_meta()
+
+
+def refused(start, script):
+    """A start that cannot be gone on from: (what was raised, what the person was told, what the completions route was asked)."""
+    try:
+        started(start, script)
+        return None, LAST[0].system, list(FakeClient.calls)
+    except vm.NoStart as exc:
+        return str(exc), LAST[0].system, list(FakeClient.calls)
+
+
+_numbers_was, vm._numbers = vm._numbers, numbers
+RECORD = {"kept": 2, "choices": [{"at": 2, "part": "thinking", "place": 3, "chosen": " mean", "instead_of": " median", "made_in": "9"}]}
+IN_THINKING = {"kept": [row("t", 21), row("t", 22)], "chosen": [" mean", -0.99], "choices": [[" median", -0.9], [" mean", -0.99]], "part": "t", "ends": [24, "</think>"], "stops": 34, "record": RECORD}
+ON = [wrote([31], " more"), wrote([24], "</think>"), wrote([32], "\n\n"), wrote([33], "391"), wrote([34], "", finish="stop"), counted(6, 5)]
+BEGAN = [row("t", 21), row("t", 22), ["t", 77, " mean", -0.99, [[" median", -0.9], [" mean", -0.99]]]]
+out, pane, req, meta = started(IN_THINKING, ON)
+check("a reply with a start: the server is asked for the prompt as numbers - the messages through the model's template, with the seat's thinking control as the chat route "
+      "takes it - and for the number of the choice; then the completions route is asked to write on from the prompt's numbers, the kept tokens' and the choice's, with the "
+      "seat's temperature, the reply's limit less what the start holds, the choices and vLLM's return_token_ids - and no messages, no thinking control",
+      _numbered == [{"model": "qwen4-35b-a3b", "messages": MSGS, "add_generation_prompt": True, "reasoning_effort": "high"}, {"model": "qwen4-35b-a3b", "prompt": " mean", "add_special_tokens": False}]
+      and req == {"model": "qwen4-35b-a3b", "prompt": [11, 12, 13, 21, 22, 77], "temperature": 0, "max_tokens": 15997, "stream": True, "stream_options": {"include_usage": True},
+                  "logprobs": 3, "extra_body": {"return_token_ids": True}}, (_numbered[1:], req))
+check("... and the reply is whole: the pane is given the kept thinking and the choice, then what the server writes as thinking until the token that ended the thinking in "
+      "the first reply - whose own text is neither thinking nor answer - and as answer after it; what comes back is the answer, with the server's counts",
+      "".join(pane.thought) == "2122 mean more" and out[0] == "\n\n391" and "".join(pane.text) == "\n\n391" and out[2:4] == (6, 5), (pane.thought, pane.text, out[:4]))
+check("... and its tokens are one run: the kept ones as they were kept, the chosen one with the part it stands in, then the server's - each with its number, its own text, "
+      "its rating and the three highest-rated choices of the four the route names, the part told by what its piece carried. They are whole when the server counted as many "
+      "as it sent; the note says what a run keeps of the start, for the tokens' line and for the log's entry, and the request's settings without the prompt",
+      meta.get("token_view") == {"tokens": BEGAN + [row("t", 31), row("", 24), row("a", 32), row("a", 33), row("", 34)], "whole": True, "start": RECORD}
+      and meta.get("reply_start") == RECORD and meta.get("request") == {"temperature": 0, "max_tokens": 15997, "logprobs": 3, "return_token_ids": True}
+      and meta.get("finish_reason") == "stop" and meta.get("model_version") == "served-name" and meta.get("reasoning_effort") == "high", meta)
+out, pane, req, meta = started({**IN_THINKING, "kept": [row("t", 21), row("", 24), row("a", 25)], "chosen": ["392", -0.5], "choices": [["391", -0.2], ["392", -0.5]], "part": "a"},
+                               [wrote([24], " and"), wrote([35], " t/ha"), wrote([36], "", finish="stop"), counted(8, 3)])
+check("a start in the answer: the thinking is closed, and all the server writes is answer - a token with the number of the one that ended the thinking too; the pane has the "
+      "kept thinking and, as answer, the kept tokens, the choice and what follows",
+      "".join(pane.thought) == "21" and out[0] == "25392 and t/ha" and req["prompt"] == [11, 12, 13, 21, 24, 25, 88] and req["max_tokens"] == 15996
+      and [r[0] for r in meta["token_view"]["tokens"]] == ["t", "", "a", "a", "a", "a", ""] and meta["token_view"]["tokens"][3] == ["a", 88, "392", -0.5, [["391", -0.2], ["392", -0.5]]]
+      and meta["token_view"]["whole"] is True, (pane.thought, out[0], req, meta.get("token_view")))
+out, pane, req, meta = started({**IN_THINKING, "chosen": ["</think>", -2.0]}, [wrote([32], "\n\nOK"), wrote([34], "", finish="stop"), counted(6, 2)])
+check("a choice that is the token which ended the thinking closes it: it is text of neither part, and what the server writes is answer",
+      "".join(pane.thought) == "2122" and out[0] == "\n\nOK" and req["prompt"] == [11, 12, 13, 21, 22, 24]
+      and [r[0] for r in meta["token_view"]["tokens"]] == ["t", "t", "", "a", ""], (pane.thought, out[0], req["prompt"], meta.get("token_view")))
+out, pane, req, meta = started(IN_THINKING, [wrote([31, 24, 32], " more</think>\n\nOK"), wrote([24], ""), wrote([34], "", finish="stop"), counted(6, 5)])
+out2, pane2, req2, meta2 = started(IN_THINKING, [wrote([31], " more"), wrote([24], ""), wrote([33], "391"), wrote([34], "", finish="stop"), counted(6, 4)])
+check("servers differ in what a piece brings: where one piece brings the token that ends the thinking among others, the text before it is thinking and the text after it "
+      "answer; where the server leaves that token's text out, its piece carries none, and the answer begins with the next",
+      "".join(pane.thought) == "2122 mean more" and out[0] == "\n\nOK" and "".join(pane2.thought) == "2122 mean more" and out2[0] == "391"
+      and [r[0] for r in meta2["token_view"]["tokens"]][3:] == ["t", "", "a", ""], (pane.thought, out[0], pane2.thought, out2[0], meta2.get("token_view")))
+out, pane, req, meta = started(IN_THINKING, ON, choices=0)
+check("where the token view asks for no choices a reply is written on all the same: the route is asked for no ratings, the numbers still come - by them the end of the "
+      "thinking is told -, and nothing is noted for the token view; the log's entry still says the reply had a start",
+      "logprobs" not in req and req["extra_body"] == {"return_token_ids": True} and "token_view" not in meta and meta.get("reply_start") == RECORD
+      and "".join(pane.thought) == "2122 mean more" and out[0] == "\n\n391", (req, meta))
+vm.set_token_capture(True)
+out, pane, req, meta = started(IN_THINKING, ON)
+vm.set_token_capture(False)
+check("a run's capture is of a reply the model wrote from its first token: none is made of a reply with a start, whatever was wished for the call",
+      "token_capture" not in meta and meta.get("token_view", {}).get("whole") is True, meta)
+vm.set_seat_sampling({"top_p": 0.95, "top_k": 20, "max_tokens": 5})
+out, pane, req, meta = started(IN_THINKING, ON, effort="none")
+vm.set_seat_sampling(None)
+check("the seat's sampling rides in the extra body beside return_token_ids; with thinking switched off the switch goes with the messages, where the template reads it, "
+      "and not to the completions route; the note says the level as the server got it",
+      req["extra_body"] == {"top_p": 0.95, "top_k": 20, "return_token_ids": True} and req["max_tokens"] == 15997 and "chat_template_kwargs" not in req
+      and _numbered[0] == {"model": "qwen4-35b-a3b", "messages": MSGS, "add_generation_prompt": True, "chat_template_kwargs": {"enable_thinking": False}}
+      and meta.get("request") == {"temperature": 0, "max_tokens": 15997, "logprobs": 3, "top_p": 0.95, "top_k": 20, "return_token_ids": True}
+      and meta.get("reasoning_effort") == "none", (req, _numbered[0], meta))
+two, none, lost, ended = (refused({**IN_THINKING, "chosen": [text, -1.0]}, ON) for text in (" two tokens", " unknown", "refused", "<|end|>"))
+check("a choice the server does not read as one token cannot be gone on from, nor the token the first reply ended with, and where the server gives no numbers no reply "
+      "is started: the person is told which, nothing is asked of the completions route, and the call ends there",
+      ended[0] == "This choice is the token that ends the reply: there is nothing to write on from it." and ended[1] == [ended[0]] and ended[2] == [] and
+      two[0] == "The model's server reads the choice ' two tokens' as 2 tokens, not one: it cannot be gone on from." and two[1] == [two[0]] and two[2] == []
+      and none[0] == "The model's server reads the choice ' unknown' as 0 tokens, not one: it cannot be gone on from." and none[2] == []
+      and lost[0] == "The model's server gave no numbers to start a reply from (HTTP 404: no such route)." and lost[1] == [lost[0]] and lost[2] == [], (two, none, lost, ended))
+try:
+    started(IN_THINKING, [BadRequestError("maximum context length is 65536 tokens")])
+    _raised = None
+except APIError as exc:
+    _raised = exc
+check("what the start holds is shown once the server has begun to write: a request the server refuses leaves the pane without the kept thinking, and is explained as "
+      "any refused request is",
+      isinstance(_raised, BadRequestError) and LAST[0].thought == [] and any("does not fit the server's context" in m for m in LAST[0].system), (_raised, LAST[0].thought, LAST[0].system))
+del _numbered[:]
+out, pane, req = stream(MSGS, "high", script=SCRIPT, **Q4_AS)
+check("the next call, which has no start, goes to the chat route as it always did, and asks for no numbers",
+      "messages" in req and "prompt" not in req and out[0] == "\n\n391" and _numbered == [], (list(req), _numbered))
+# ... the numbers themselves: the server's own /tokenize
+import io  # noqa: E402
+import urllib.error  # noqa: E402
+vm._numbers = _numbers_was
+
+
+class _Answer:
+    def __init__(self, body): self.body = body
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def read(self): return self.body
+
+
+def _numbers_with(opener, base="http://server:8000/v1/", key="k-1"):
+    """What _numbers gives, or says, where the server is reached through `opener`."""
+    was, vm.urllib.request.urlopen = vm.urllib.request.urlopen, opener
+    try:
+        return vm._numbers(NS(base_url=base, api_key=key), {"model": "m", "prompt": "x", "add_special_tokens": False})
+    except vm.NoStart as said:
+        return str(said)
+    finally:
+        vm.urllib.request.urlopen = was
+
+
+def _raises(exc):
+    def opener(request, timeout=None):
+        raise exc
+    return opener
+
+
+_opened = []
+got = _numbers_with(lambda request, timeout=None: _opened.append((request.full_url, dict(request.header_items()), json.loads(request.data.decode("utf-8")), timeout))
+                    or _Answer(b'{"count": 2, "tokens": [5, 6]}'))
+bare = _numbers_with(lambda request, timeout=None: _opened.append((request.full_url,)) or _Answer(b'{"tokens": [7]}'), base="http://server:8000")
+no_route = _numbers_with(_raises(urllib.error.HTTPError("http://server:8000/tokenize", 404, "Not Found", {}, io.BytesIO(b'{"detail": "Not Found"}'))))
+unreached = _numbers_with(_raises(urllib.error.URLError("connection refused")))
+garbled = _numbers_with(lambda request, timeout=None: _Answer(b"not json"))
+check("the numbers are asked of the server's own /tokenize, which stands beside /v1: with the client's address and key, as JSON. A refusal, a server not reached and an "
+      "answer that cannot be read are each told as no numbers to start from, with what was said",
+      got == [5, 6] and _opened[0][0] == "http://server:8000/tokenize" and _opened[0][1].get("Authorization") == "Bearer k-1" and _opened[0][1].get("Content-type") == "application/json"
+      and _opened[0][2] == {"model": "m", "prompt": "x", "add_special_tokens": False} and _opened[0][3] == 120 and bare == [7] and _opened[1][0] == "http://server:8000/tokenize"
+      and no_route == 'The model\'s server gave no numbers to start a reply from (HTTP 404: {"detail": "Not Found"}).'
+      and unreached.startswith("The model's server gave no numbers to start a reply from (") and "connection refused" in unreached
+      and garbled.startswith("The model's server gave no numbers to start a reply from ("), (got, _opened, no_route, unreached, garbled))
 # ---- OpenRouter llm_call: the seat's reasoning effort now rides on the non-streaming path too (2026-10-14: the coder on
 # flash spent its whole 16k budget thinking and returned nothing; the Reader and the Promoter paid the same tax unseen)
 om.init = lambda api_keys=None: FakeClient()
@@ -592,6 +759,35 @@ check("ModelManager.llm_stream: a call that asks for its tokens' choices has the
       _asked[0].get("top_logprobs") == 3 and _asked[0].get("logprobs") is True and _views.rows[0] == {"tokens": ROWS, "whole": True}
       and "top_logprobs" not in _asked[1] and "logprobs" not in _asked[1] and _views.rows[1] is None
       and "top_logprobs" not in _asked[2] and "logprobs" not in _asked[2] and _views.rows[2] is None, (_asked, _views.rows))
+# ... and what a reply begins with (0424, section 6): handed to a vLLM seat's adapter for the call that has a start, and taken back
+# for the next; a seat on another provider is refused it. Once the log has kept a call's tokens, the mark of their line is what
+# the caller finds of them
+class _Marks:
+    def __init__(self, mark): self.mark, self.rows = mark, []
+    def write_to_log(self, *a, **k):
+        self.rows.append(k.get("call_meta") or {})
+        return self.mark
+vm._numbers = numbers
+_marks, _asked, _found, _TWO = _Marks("abc123abc123"), [], [], [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+for _log_, _kw, _script in ((_marks, {"choices": 3, "start": IN_THINKING}, ON), (_marks, {"choices": 3}, CHOSEN), (_marks, {}, CHOSEN), (_Marks(None), {"choices": 3}, CHOSEN)):
+    FakeClient.calls.clear(); FakeClient.script[:] = _script
+    _mm.llm_stream(Prompts(), _log_, _Pane(), _TWO, agent="Local", chain_id="c", reasoning_models=["qwen4-35b-a3b"], **_kw)
+    _asked.append(FakeClient.calls[-1]); _found.append(pc.last_meta().get("token_view"))
+try:
+    _mm.llm_stream(Prompts(), _marks, _Pane(), _TWO, agent="Analyst", chain_id="c", start=IN_THINKING)
+    _other = None
+except ValueError as exc:
+    _other = str(exc)
+vm._numbers = _numbers_was
+check("ModelManager.llm_stream: a call with a start has it handed to a vLLM seat's adapter, which writes the reply on, and the log's entry is given what a run keeps of the "
+      "start; the seat's next call has none and goes to the chat route. Once the log has kept a call's tokens, what the caller finds of them is the mark of their line - "
+      "nothing for a call that did not ask, an empty mark where they could not be kept. A seat on another provider cannot start a reply, and says so; the model layer "
+      "tells which seats can",
+      _asked[0].get("prompt") == [11, 12, 13, 21, 22, 77] and _marks.rows[0].get("reply_start") == RECORD and _marks.rows[0]["token_view"]["start"] == RECORD
+      and "messages" in _asked[1] and "prompt" not in _asked[1] and "reply_start" not in _marks.rows[1] and "start" not in _marks.rows[1]["token_view"]
+      and _found == ["abc123abc123", "abc123abc123", None, ""]
+      and _other == "A reply can be written on from a token only on a server that runs the model itself: this seat's provider is openrouter."
+      and _mm.starts_replies("Local") is True and _mm.starts_replies("Analyst") is False, (_asked[:2], _found, _other))
 # a call logged under another name than its seat's (2026-11-15, the Pathfinder on the analyst's seat): the seat gives the
 # model and the effort, the label is what the log - and so the usage record - says made the call
 class _Log:

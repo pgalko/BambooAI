@@ -151,6 +151,22 @@ def token_view(thinking, text, choices):
     return {"tokens": thought + mark + rows("a", text, 5000 + len(thought) + len(mark)), "whole": bool(text)}
 
 
+def set_reply_start(start):
+    """The dispatcher's hand-off for a reply with a start (docs/TOKEN_VIEW_DESIGN.md, section 6), as the vLLM adapter takes
+    it: what the next streamed reply begins with, or None."""
+    _wish.start = start if isinstance(start, dict) else None
+
+
+def written_on(start, thinking, text, choices):
+    """What a server gives that writes a reply on from a start, made up: the start's tokens - those kept, then the one
+    chosen in place of the one written - and after them the rest of the scripted reply, token for token as
+    token_view() cuts it. Returns (the thinking, the text, the rows)."""
+    at = len(start["kept"])
+    rows = (list(start["kept"]) + [[start["part"], 9000 + at, start["chosen"][0], start["chosen"][1], start["choices"]]]
+            + token_view(thinking, text, choices)["tokens"][at + 1:])
+    return "".join(r[2] for r in rows if r[0] == "t"), "".join(r[2] for r in rows if r[0] == "a"), rows
+
+
 def set_call_reasoning(effort, reasoning_models):
     """The dispatcher's hand-off for llm_call (2026-10-14): recorded, so the stack walks the real branch - the first
     live pass on 0149 failed in it on an attribute the units had planted by hand."""
@@ -171,6 +187,9 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id, m
                reasoning_effort=None, api_keys=None, stop_event=None):
     t0 = time.time()
     thinking, text = _reply(messages)
+    start, begun = getattr(_wish, "start", None), None
+    if start:                                               # the reply goes on from a start: what is kept, the choice, then the scripted rest
+        thinking, text, begun = written_on(start, thinking, text, getattr(_wish, "choices", 0))
     if PAUSE:
         waited = 0.0
         while waited < PAUSE and not (stop_event is not None and stop_event.is_set()):
@@ -193,5 +212,8 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id, m
         prompt_cache.record_meta(token_capture=token_capture(messages, thinking, text))
     if getattr(_wish, "choices", 0):
         from bambooai.models import prompt_cache
-        prompt_cache.record_meta(token_view=token_view(thinking, text, _wish.choices))
+        prompt_cache.record_meta(token_view={"tokens": begun, "whole": bool(text), "start": start["record"]} if start else token_view(thinking, text, _wish.choices))
+    if start:
+        from bambooai.models import prompt_cache
+        prompt_cache.record_meta(reply_start=start["record"])
     return text, list(messages), pt, ct, pt + ct, round(elapsed, 3), round(ct / elapsed, 1)

@@ -18,10 +18,19 @@ Facts established against vLLM 0.30 serving Qwen3.8-27B (2026-10-02):
   * What a call notes for the run log, and for the record of a run in training mode (bambooai/record.py): the
     request's settings as they went out, why the reply ended, how many of its tokens were thinking, and the name the
     server answered under.
+  * A reply can be written on from tokens given (probed 2026-12-09, docs/TOKEN_VIEW_DESIGN.md sections 3 and 6):
+    /tokenize, which stands beside /v1, gives a chat's prompt as the model's numbers, with the thinking control as
+    the chat route reads it; /v1/completions takes numbers as its prompt and streams what the model writes after
+    them, each token with its number, its rating and the highest-rated choices. That route has no reasoning parser:
+    what it writes is thinking until the token that ends the thinking comes.
 """
+import json
 import os
 import threading
 import time
+import urllib.error
+import urllib.request
+from types import SimpleNamespace
 import openai
 import tiktoken
 
@@ -59,6 +68,12 @@ def set_token_choices(wanted):
     """The dispatcher's hand-off for the page's token view (docs/TOKEN_VIEW_DESIGN.md, section 4): how many of the model's
     highest-rated tokens the call about to be made is asked for at each place of its reply; 0, none. Per thread."""
     _props_local.choices = max(0, int(wanted or 0))
+
+
+def set_reply_start(start):
+    """The dispatcher's hand-off for a reply with a start (docs/TOKEN_VIEW_DESIGN.md, section 6): what the reply about to
+    be asked for begins with (bambooai/token_view.py, start) - or None, which every other call says. Per thread."""
+    _props_local.start = start if isinstance(start, dict) else None
 
 
 def _with_tokens(params):
@@ -99,6 +114,79 @@ def _take_choices(view, choice, part):
         view.append([part, ids[i] if len(ids) == len(rated) else None, getattr(item, 'token', ''), getattr(item, 'logprob', None), tops])
 
 
+class NoStart(RuntimeError):
+    """A reply could not be started from the tokens given. Its text is what the person is told."""
+
+
+def _numbers(client, body):
+    """What the server's own /tokenize gives for `body` - a text, or a chat's messages as the model's template writes
+    them out - as the model's numbers. The route stands beside /v1 and the client has no call for it: it is asked as
+    the probe of 2026-12-09 asked it, with the client's address and key."""
+    root = str(client.base_url).rstrip('/')
+    request = urllib.request.Request((root[:-3] if root.endswith('/v1') else root) + '/tokenize', data=json.dumps(body).encode('utf-8'),
+                                     headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {client.api_key}'})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as answer:
+            return list(json.loads(answer.read().decode('utf-8')).get('tokens') or [])
+    except urllib.error.HTTPError as exc:                       # the server's refusal, with what it said
+        raise NoStart(f"The model's server gave no numbers to start a reply from (HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[:200]}).") from exc
+    except (OSError, ValueError, AttributeError) as exc:        # not reached, or an answer that is no JSON object
+        raise NoStart(f"The model's server gave no numbers to start a reply from ({str(exc)[:200]}).") from exc
+
+
+def _begun(start, number):
+    """What a reply with a start begins with, the chosen token's number known: (its rows - the kept tokens, then the
+    chosen one with the part it stands in -, the thinking's text, the answer's text, whether the thinking is still
+    open). A choice that is the token which ended the thinking closes it, and is text of neither part."""
+    part = '' if start.get('ends') and number == start['ends'][0] else start['part']
+    rows = list(start['kept']) + [[part, number, start['chosen'][0], start['chosen'][1], start['choices']]]
+    return rows, ''.join(row[2] for row in rows if row[0] == 't'), ''.join(row[2] for row in rows if row[0] == 'a'), part == 't'
+
+
+def _piece(reasoning=None, content=None, finish=None, rated=(), ids=(), usage=None, model=None):
+    """A piece as a chat's stream brings it, made here: its text as thinking or as answer, and its tokens."""
+    choice = SimpleNamespace(delta=SimpleNamespace(content=content, reasoning=reasoning, tool_calls=None), finish_reason=finish,
+                             logprobs=SimpleNamespace(content=list(rated)), token_ids=list(ids))
+    return SimpleNamespace(choices=[choice], usage=usage, model=model)
+
+
+def _written_on(stream, thought, said, thinking, ends, wanted):
+    """A reply that goes on from a start, as the pieces a chat's stream brings. First what the start holds - `thought`,
+    the thinking's text, and `said`, the answer's -, once the server has begun to write: the wait for its first piece
+    stays the stream guard's unbounded one. Then what the completions route writes, piece by piece. That route knows
+    no thinking: where `thinking` is still open, what comes is thinking until the token that ended the thinking in
+    the reply the start is from (`ends`: its number and its text), and answer after it; that token's own text is
+    neither. Each token keeps its rating and its `wanted` highest-rated choices, in the chat route's form."""
+    def best(tops, at):
+        rated = sorted((tops[at] or {}).items(), key=lambda c: -c[1] if isinstance(c[1], (int, float)) else float('inf')) if at < len(tops) else []
+        return [SimpleNamespace(token=text, logprob=logprob) for text, logprob in rated[:wanted]]
+
+    ends, first = ends or [None, ''], True
+    for piece in stream:
+        if first:
+            first = False
+            if thought:
+                yield _piece(reasoning=thought)
+            if said:
+                yield _piece(content=said)
+        choice = piece.choices[0] if getattr(piece, 'choices', None) else None
+        if choice is None:                                      # the last piece: the server's counts
+            yield piece
+            continue
+        text, ids, rated = getattr(choice, 'text', None) or '', list(getattr(choice, 'token_ids', None) or []), getattr(choice, 'logprobs', None)
+        tokens, ratings, tops = (list(getattr(rated, name, None) or []) for name in ('tokens', 'token_logprobs', 'top_logprobs'))
+        content = [SimpleNamespace(token=token, logprob=ratings[at] if at < len(ratings) else None, top_logprobs=best(tops, at)) for at, token in enumerate(tokens)]
+        if not thinking:
+            reasoning, answer = '', text
+        elif ends[0] is not None and ends[0] in ids:            # the token that ends the thinking: its own text is neither
+            thinking = False
+            reasoning, _, answer = text.partition(ends[1]) if ends[1] and ends[1] in text else (text, '', '')
+        else:
+            reasoning, answer = text, ''
+        yield _piece(reasoning or None, answer or None, getattr(choice, 'finish_reason', None), content, ids,
+                     getattr(piece, 'usage', None), getattr(piece, 'model', None))
+
+
 def _with_sampling(params):
     """The request with the seat's `sampling` in its extra body, as it stands - but for the fields the request sets
     itself and the thinking control, which have keys of their own on the seat's line and are not read from it."""
@@ -108,9 +196,9 @@ def _with_sampling(params):
 
 
 def _as_sent(params):
-    """The request's settings as they went out: what stands beside the model and the messages, the extra body's fields
-    among it, as the server reads them."""
-    return {**{k: v for k, v in params.items() if k not in ('model', 'messages', 'stream', 'stream_options', 'extra_body')}, **params.get('extra_body', {})}
+    """The request's settings as they went out: what stands beside the model and the messages - or the prompt, where a
+    reply is written on from numbers -, the extra body's fields among it, as the server reads them."""
+    return {**{k: v for k, v in params.items() if k not in ('model', 'messages', 'prompt', 'stream', 'stream_options', 'extra_body')}, **params.get('extra_body', {})}
 
 
 # Transport trouble the dispatcher re-asks the turn for (5 / 10 / 20 s): the server unreachable,
@@ -268,9 +356,13 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     usage_reasoning = None                                       # ... how many of the completion tokens were thinking, where it says
     finish = served = None                                       # why the reply ended ("length": cut at the max tokens); the name the server answered under
     sent = {}                                                    # the thinking control, and the settings, as the request carried them
-    # the reply's tokens, where they are asked for: None otherwise, and the request is then exactly what it always was
-    capture = {'prompt_token_ids': None, 'completion_token_ids': [], 'completion_logprobs': [], 'weight_versions': None} if getattr(_props_local, 'capture', False) else None
-    view = [] if getattr(_props_local, 'choices', 0) else None    # the token view's rows, where it asks: each token with its choices
+    start = getattr(_props_local, 'start', None)                 # a reply with a start (set_reply_start): None for every other call
+    begun = []                                                   # ... the rows of what it begins with: the kept tokens, then the chosen one
+    wanted = getattr(_props_local, 'choices', 0)                 # how many choices the token view asks for at each token; 0: none
+    # the reply's tokens, where they are asked for: None otherwise, and the request is then exactly what it always was.
+    # A run's capture is of a reply the model wrote from its first token: none is made of a reply with a start
+    capture = {'prompt_token_ids': None, 'completion_token_ids': [], 'completion_logprobs': [], 'weight_versions': None} if getattr(_props_local, 'capture', False) and not start else None
+    view = [] if wanted else None                                # the token view's rows, where it asks: each token with its choices
 
     openai_client = init(api_keys)
     
@@ -296,6 +388,31 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
         sent.update(effort=control.get('reasoning_effort'), off='extra_body' in control, request=_as_sent(params))
         logger.info(f"vllm: {model} effort={sent['effort']} thinking_off={sent['off']} max_tokens={max_tokens}")
         return _tail_guarded(openai_client.chat.completions.create(**params), output_manager, chain_id)
+
+    def get_started(model, messages, temperature, max_tokens):
+        """One streaming request that writes a reply on from its start (docs/TOKEN_VIEW_DESIGN.md, section 6): the prompt
+        as the server's numbers - the messages through the model's template, with the seat's thinking control -, the
+        start's numbers after it, to the completions route, under the seat's sampling. The reply's limit is the seat's,
+        less what the start holds. A choice the server does not read as one token cannot be gone on from, nor one that
+        is the token the first reply ended with: after it the model has nothing of the turn to write."""
+        control = _reasoning_kwargs(model, reasoning_models, reasoning_effort)
+        prompt = _numbers(openai_client, {'model': model, 'messages': messages, 'add_generation_prompt': True,
+                                          **{k: v for k, v in control.items() if k != 'extra_body'}, **control.get('extra_body', {})})
+        chosen = _numbers(openai_client, {'model': model, 'prompt': start['chosen'][0], 'add_special_tokens': False})
+        if not prompt or len(chosen) != 1:
+            raise NoStart("The model's server gave no numbers for the prompt: the reply cannot be started." if not prompt
+                          else f"The model's server reads the choice {start['chosen'][0]!r} as {len(chosen)} tokens, not one: it cannot be gone on from.")
+        if start.get('stops') is not None and chosen[0] == start['stops']:
+            raise NoStart("This choice is the token that ends the reply: there is nothing to write on from it.")
+        rows, thought, said, still = _begun(start, chosen[0])
+        params = _with_sampling({'model': model, 'prompt': prompt + [row[1] for row in rows], 'temperature': temperature,
+                                 'max_tokens': max(1, int(max_tokens) - len(rows)), 'stream': True, 'stream_options': {'include_usage': True},
+                                 **({'logprobs': wanted} if wanted else {})})
+        params = {**params, 'extra_body': {**params.get('extra_body', {}), 'return_token_ids': True}}
+        sent.update(effort=control.get('reasoning_effort'), off='extra_body' in control, request=_as_sent(params))
+        begun.extend(rows)
+        logger.info(f"vllm: {model} a reply written on from {len(rows)} tokens after a prompt of {len(prompt)}; effort={sent['effort']} thinking_off={sent['off']}")
+        return _tail_guarded(_written_on(openai_client.completions.create(**params), thought, said, still, start.get('ends'), wanted), output_manager, chain_id)
     
     try:
         start_time = time.time()
@@ -317,7 +434,9 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
         prompt_tokens_used += 3  # reply primer
         _preflight(output_manager, chain_id, model, prompt_tokens_used, max_tokens)
         
-        raw_stream = get_response(model, messages, temperature, max_tokens, response_format)
+        raw_stream = get_started(model, messages, temperature, max_tokens) if start else get_response(model, messages, temperature, max_tokens, response_format)
+        if view is not None:
+            view.extend(begun)                                  # a start's tokens stand first, as they were kept
         stoppable_stream = StoppableStreamWrapper(raw_stream, stop_event)
 
         for chunk in stoppable_stream:
@@ -376,6 +495,10 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
         output_manager.display_system_messages(explanation)
         logger.warning(explanation)
         raise
+    except NoStart as e:                                        # a reply that could not be started: said as it is
+        output_manager.display_system_messages(str(e))
+        logger.warning(str(e))
+        raise
     except Exception as e:
         if isinstance(e, StopIteration) and "cleanup request" in str(e):
             output_manager.display_system_messages("INFO: The process was stopped by the server.")
@@ -397,8 +520,10 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     if capture is not None:                                     # whole when the prompt's ids are there and the three counts agree: ids, probabilities, the server's own
         capture['capture_complete'] = bool(capture['prompt_token_ids']) and len(capture['completion_token_ids']) == len(capture['completion_logprobs']) == usage_completion > 0
         prompt_cache.record_meta(token_capture=capture)
-    if view is not None:                                        # whole when every token the server counted came with its rating
-        prompt_cache.record_meta(token_view={'tokens': view, 'whole': len(view) == usage_completion > 0})
+    if view is not None:                                        # whole when every token the server counted came with its rating; a start's are not the server's
+        prompt_cache.record_meta(token_view={'tokens': view, 'whole': len(view) - len(begun) == usage_completion > 0, **({'start': start['record']} if start else {})})
+    if start:                                                   # for the run log and a run's record: the reply is not the model's own from its first token
+        prompt_cache.record_meta(reply_start=start['record'])
     if finish == 'length':                                      # the page's line, the log, and `truncated` for the session
         resilience.report_truncation(model, max_tokens, output_manager, chain_id)
     return full_reply_content, messages, prompt_tokens_used, completion_tokens_used, total_tokens_used, elapsed_time, tokens_per_second

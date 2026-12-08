@@ -234,6 +234,7 @@ class LogAndCallManager:
         (OpenRouter's web search: bambooai/web_search.py) each is charged at that engine's `per_search`; where
         it names none they are Google's grounding, charged per model via
         token_cost_dict[model]['grounding_search_request'] past the month's free searches.
+        Returns the mark of the line the call's tokens were kept as (bambooai/token_view.py), '' where none were.
         """
         # --- Extract optional billing meta from messages (non-breaking) ---
         search_billed = 0
@@ -433,6 +434,7 @@ class LogAndCallManager:
 
             with open(self.run_log_file_path, 'w') as json_file:
                 json.dump(existing_json_logs, json_file, indent=2, cls=FlexibleJSONEncoder)
+        return mark
 
     def consolidate_logs(self):     
         # Read current run logs

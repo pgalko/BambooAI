@@ -201,7 +201,10 @@ class Record:
             "usage": {"prompt_tokens": entry.get("prompt_tokens"), "completion_tokens": entry.get("completion_tokens"),
                       "reasoning_tokens": entry.get("reasoning_tokens"), "cached_prompt_tokens": entry.get("cached_tokens"), "cost": entry.get("cost")},
             "latency_ms": int(round(float(entry.get("elapsed_time") or 0.0) * 1000)),
-            "parse_status": None, "action": None, "execution": None, "infra_error": None, "token_capture": entry.get("token_capture")}
+            "parse_status": None, "action": None, "execution": None, "infra_error": None, "token_capture": entry.get("token_capture"),
+            # a reply with a start (docs/TOKEN_VIEW_DESIGN.md, section 7) is not the model's own from its first token: the line
+            # says what was kept of another reply and the choices that stand. No other line has the field
+            **({"reply_start": entry["reply_start"]} if entry.get("reply_start") else {})}
         self._calls += 1
         self._lines.append(line)
         if step in ANALYST:

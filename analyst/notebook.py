@@ -209,7 +209,10 @@ class Run:
     budget: dict = field(default_factory=dict)    # the limits the run was given (session.Budget's fields; 2.9): a branch of it runs under them
     figure_asked: bool = False                    # asked with a figure (pd_agent_converse's `image`): the picture rode with every prompt and is not on
                                                   # the record, so no branch can be given it
-    branch: dict = field(default_factory=dict)    # a branch (docs/BRANCH_DESIGN.md): {of: the chain whose turn it went on from, turn: that turn}
+    branch: dict = field(default_factory=dict)    # a branch (docs/BRANCH_DESIGN.md): {of: the chain whose turn it went on from, turn: that turn};
+                                                  # one from a token of the next turn's reply (docs/TOKEN_VIEW_DESIGN.md, section 6) has `token`
+                                                  # too: {kept: how many of that reply's tokens, choices: the choices that stand, each {at, part,
+                                                  # place, chosen, instead_of, made_in: the chain that was started with it}} - and `turn` may be 0
     hints: List[dict] = field(default_factory=list)   # what the person said when they went on from a turn, in order: [{turn, text}] - this
                                                   # branch's, and those the turns it keeps were made under
 
@@ -234,7 +237,10 @@ def branch_points(run: Run) -> List[int]:
 
 
 def kept_turns(run: Run, turn: int) -> List[Turn]:
-    """A run's turns up to its working turn `turn`, that one included: what a branch that goes on from it keeps."""
+    """A run's turns up to its working turn `turn`, that one included: what a branch that goes on from it keeps. None
+    for turn 0: a branch from a token of the run's first reply keeps no turn."""
+    if not turn:
+        return []
     cut = next(i for i, t in enumerate(run.turns) if (t.carry or {}).get("turn") == turn)
     return run.turns[:cut + 1]
 
@@ -287,15 +293,19 @@ class Notebook:
         self.runs[run.id] = run
         return run
 
-    def branch(self, of: str, turn: int, hint: str = "", run_id: Optional[str] = None) -> Run:
+    def branch(self, of: str, turn: int, hint: str = "", run_id: Optional[str] = None, token: Optional[dict] = None) -> Run:
         """A branch of run `of` after its turn `turn`: a run beside it - the same parent, question, brief (with the
         conversation that made it and the drafts of its figures), budget, mode and data - with a copy of its turns up
         to that one, each marked kept; a turn that run kept with the mark of a cell run again keeps the mark. It
         records the chain that turn is a turn of its own (owner). The hint joins those the kept turns were made
         under: a branch of a branch carries both where it goes on from a turn after the first hint's. ValueError
-        where the run has no such turn to go on from."""
+        where the run has no such turn to go on from.
+        `token`: the branch goes on from a token of the reply of the turn after `turn` (docs/TOKEN_VIEW_DESIGN.md,
+        section 6) - what it keeps of that reply and the choices that stand, as its `branch` then holds them. That
+        reply was written under the hint given at `turn`, where one was: such a branch carries it too. From a token
+        of the run's first reply `turn` is 0, and no turn is kept."""
         src = self.runs[str(of)]
-        if turn not in branch_points(src):
+        if turn not in branch_points(src) and not (token and turn == 0):
             raise ValueError(f"run {src.id} has no turn {turn} to go on from")
         run = self.new_run(src.question, src.parent, run_id=run_id)
         run.turns = [copy.deepcopy(t) for t in kept_turns(src, turn)]
@@ -303,8 +313,9 @@ class Notebook:
             t.kept = t.kept or "kept"
         run.brief, run.framing, run.drafts = copy.deepcopy(src.brief), copy.deepcopy(src.framing), copy.deepcopy(src.drafts)
         run.budget, run.mode, run.data = dict(src.budget), src.mode, copy.deepcopy(src.data)
-        run.branch = {"of": self.owner(src, turn).id, "turn": turn}
-        run.hints = [dict(h) for h in src.hints or [] if h["turn"] < turn] + ([{"turn": turn, "text": hint.strip()}] if (hint or "").strip() else [])
+        run.branch = {"of": self.owner(src, turn).id, "turn": turn, **({"token": copy.deepcopy(token)} if token else {})}
+        run.hints = ([dict(h) for h in src.hints or [] if h["turn"] < turn or (token and h["turn"] == turn)]
+                     + ([{"turn": turn, "text": hint.strip()}] if (hint or "").strip() else []))
         return run
 
     def owner(self, run: Run, turn: int) -> Run:

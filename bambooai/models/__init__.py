@@ -93,6 +93,10 @@ class ModelManager:
     def get_model_properties(self):
         return self.config.get("model_properties", {})
 
+    def starts_replies(self, agent):
+        """Whether the seat's provider can write a reply on from tokens given (docs/TOKEN_VIEW_DESIGN.md, section 6)."""
+        return hasattr(self._try_import(f"{self._init(agent)[1]}_models"), 'set_reply_start')
+
     def _init(self, agent):
         agent_configs = self.config.get("agent_configs", [])
 
@@ -324,12 +328,14 @@ class ModelManager:
     def llm_stream(self, prompt_manager, log_and_call_manager, output_manager, messages: str, agent: str = None,
                    chain_id: str = None, tools: str = None, reasoning_models: list = None,
                    reasoning_effort: str = None, stop_event: threading.Event = None, label: str = None, tokens: bool = False,
-                   choices: int = 0):
+                   choices: int = 0, start: dict = None):
         # label: the name the call is logged and its usage recorded under, when a role runs on another seat's model
         # (2026-11-15: the Pathfinder on the analyst's seat). A chain's log counts a seat's calls by this name.
         # tokens: the reply's tokens are asked for (2.10.0, docs/TRAINING_DESIGN.md section 14): for an adapter that can (vLLM)
         # choices: how many of the model's highest-rated tokens are asked for at each place of the reply, for the page's
         # token view (docs/TOKEN_VIEW_DESIGN.md section 4); 0: none. For the same adapter
+        # start: what the reply begins with, where it goes on from a token of another (the same, section 6; token_view.start).
+        # Only an adapter that can write a reply on takes one; on any other seat the call is refused
         timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
 
         model, provider, max_tokens, temperature, response_format, api_type = self._init(agent)
@@ -397,6 +403,11 @@ class ModelManager:
             _set_choices = getattr(provider_module, 'set_token_choices', None)
             if _set_choices:                                   # ... and so for the token view's wish
                 _set_choices(choices)
+            _set_start = getattr(provider_module, 'set_reply_start', None)
+            if _set_start:                                     # ... and for what the reply begins with: None, a reply of the model's own
+                _set_start(start)
+            elif start:
+                raise ValueError(f"A reply can be written on from a token only on a server that runs the model itself: this seat's provider is {provider}.")
 
             # TURN-LEVEL RETRY ON A TRANSPORT DEATH.
             #
@@ -505,13 +516,15 @@ class ModelManager:
             # sent, whether the answer was cut off, and the cap it was cut off
             # against. Same channel, same reset-before-dispatch discipline.
             _meta = prompt_cache.last_meta()
-            log_and_call_manager.write_to_log(label or agent, chain_id, timestamp, model, local_llm_messages, content_received,
+            mark = log_and_call_manager.write_to_log(label or agent, chain_id, timestamp, model, local_llm_messages, content_received,
                                             prompt_tokens_used, completion_tokens_used, total_tokens_used,
                                             elapsed_time, tokens_per_second,
                                             cached_tokens=_cached,
                                             cache_write_tokens=_cache_write,
                                             call_meta=_meta,
                                             seat={'name': agent, 'provider': provider, 'temperature': temperature, 'max_tokens': max_tokens})
+            if 'token_view' in _meta:                          # the call's tokens are kept by now (docs/TOKEN_VIEW_DESIGN.md): what the
+                prompt_cache.record_meta(token_view=mark if isinstance(mark, str) else '')    # caller finds of them is the mark of their line
 
             if tools:
                 # Pass only well-formed triplets to callers (strip meta & anything malformed)

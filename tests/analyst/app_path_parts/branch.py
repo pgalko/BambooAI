@@ -241,3 +241,96 @@ check("0319: a branch takes the chain, the turn and the hint, and nothing else a
       _only is not None and _only.id != _fr and _only.branch == {"of": _first.id, "turn": 2} and BAMBOO.notebook.runs[_fr].status == "framing"
       and "ran" not in _talk.next_questions[0]["questions"][0], (_only and _only.id, _fr, _talk.next_questions))
 _talk.next_questions = []
+
+# ---- a branch from a token (0424, docs/TOKEN_VIEW_DESIGN.md section 6), through the instance: the turn before the token's reply, the kernel
+# ---- at the state that turn left, the start of the first reply made from the reply's kept tokens and handed to the model layer
+import math as _math
+from bambooai import token_view as _tv
+from bambooai.models import prompt_cache as _pcache
+_TOK_ROWS = [["a", 500 + _n, _w, _math.log(0.6), [[_w, _math.log(0.6)], [_w.upper() + "!", _math.log(0.3)]]] for _n, _w in enumerate(["###", "NOTE", "###", " more"])]
+_handed_tk, _stream_tk = [], BAMBOO.llm_stream
+def _keeping(*a, **kw):
+    """The model layer, keeping the tokens of each of the Analyst's own replies as the real one does - the caller finds the mark of their line -
+    and what such a call was handed."""
+    reply = _stream_tk(*a, **kw)
+    own = bool(state["calls"]) and "TASK: turn" in state["calls"][-1][1]
+    _pcache.record_meta(token_view=_tv.keep(BAMBOO.log_and_call_manager.log_dir, kw.get("chain_id"), "Analyst", {"tokens": _TOK_ROWS, "whole": True}) if own else "")
+    if own:
+        _handed_tk.append(kw.get("start"))
+    return reply
+
+def _at_token(script, of, token):
+    """A branch of chain `of` from a token: (its run or None, what the page was sent, what the model layer was handed as the start of each of the Analyst's replies)."""
+    state.update(i=0, script=script); n0, was = len(_handed_tk), BAMBOO.chain_id
+    BAMBOO.pd_agent_converse(thread_id="2909", chain_id=of, question="", token=token)
+    sent = []
+    while not q.empty(): sent.append(json.loads(q.get()))
+    return (BAMBOO.notebook.runs.get(str(BAMBOO.chain_id)) if BAMBOO.chain_id != was else None), sent, _handed_tk[n0:]
+
+def _said(sent):
+    return next((m["error"] for m in sent if "error" in m), "")
+
+_which_tk = _cell("print('here:', sorted(n for n in ('uno', 'due', 'tre') if n in globals()))")
+BAMBOO.llm_stream, _view_was, BAMBOO.token_view = _keeping, BAMBOO.token_view, True
+BAMBOO.models.starts_replies = lambda agent: True
+try:
+    _tk = _chain([_cell("uno = 1\nprint('uno')"), _cell("due = uno + 1\nprint('due', due)"), _cell("tre = due + 1\nprint('tre', tre)"), _REPORT], _talk.id)
+    _marks_tk = [t.usage.get("token_view") for t in _tk.turns if not t.step and t.kind != "review"]
+    _b_tk, _sent_tk, _starts_tk = _at_token([_which_tk, _REPORT], _tk.id, {"mark": _marks_tk[2], "part": "reply", "i": 3, "choice": 1})
+    _rec_tk = {"kept": 3, "choices": [{"at": 3, "part": "reply", "place": 4, "chosen": " MORE!", "instead_of": " more", "made_in": _b_tk.id if _b_tk else None}]}
+    _id_tk = next((m for m in _sent_tk if m.get("type") == "id"), {})
+    check("token branch (0424), through the instance: each of the Analyst's turns keeps the mark of the line its reply's tokens were kept as. A branch from a token of a "
+          "turn's reply goes on after the turn before - the kernel at the state that turn left, the turns up to it kept -, it needs no hint, and its first reply is asked for "
+          "with the start made from that reply's kept tokens: those before the place, and the choice taken; no later reply has one. The run and the page are told the chain, "
+          "the turn and the choice, which names the new chain as the one it was made in",
+          len(_marks_tk) == 4 and all(isinstance(m, str) and len(m) == 12 for m in _marks_tk) and len(set(_marks_tk)) == 4
+          and _b_tk is not None and _b_tk.status == "answered" and _b_tk.branch == {"of": _tk.id, "turn": 2, "token": _rec_tk} and _b_tk.hints == []
+          and [t.kept for t in _b_tk.turns if not t.step] == ["kept", "kept", "", ""] and _b_tk.cells()[-1].stdout.strip() == "here: ['due', 'uno']"
+          and len(_starts_tk) == 2 and _starts_tk[1] is None and _starts_tk[0]["record"] == _rec_tk and _starts_tk[0]["kept"] == json.loads(json.dumps(_TOK_ROWS[:3]))
+          and _starts_tk[0]["chosen"] == [" MORE!", _math.log(0.3)] and _starts_tk[0]["part"] == "a" and _starts_tk[0]["ends"] is None and _starts_tk[0]["stops"] is None
+          and (_id_tk.get("branch_of"), _id_tk.get("branch_turn")) == (int(_tk.id), 2)
+          and next((m for m in _sent_tk if m.get("type") == "pane_run_start"), {}).get("branch") == {"of": int(_tk.id), "turn": 2, "hint": "", "token": _rec_tk},
+          (_marks_tk, _b_tk and _b_tk.branch, _starts_tk, _id_tk))
+    _f_tk, _sent_f, _starts_f = _at_token([_which_tk, _REPORT], _tk.id, {"mark": _marks_tk[0], "part": "reply", "i": 1, "choice": 1})
+    check("token branch: from a token of the run's first reply nothing is kept - the branch goes on from turn 0, in the kernel as the chain before left it - and that reply "
+          "is the one with the start",
+          _f_tk is not None and _f_tk.status == "answered" and _f_tk.branch["of"] == _tk.id and _f_tk.branch["turn"] == 0 and _f_tk.branch["token"]["kept"] == 1
+          and _f_tk.branch["token"]["choices"][0]["made_in"] == _f_tk.id and not any(t.kept for t in _f_tk.turns) and _f_tk.cells()[0].stdout.strip() == "here: []"
+          and len(_starts_f) == 2 and _starts_f[0]["record"] == _f_tk.branch["token"] and _starts_f[1] is None
+          and next((m for m in _sent_f if m.get("type") == "id"), {}).get("branch_turn") == 0, (_f_tk and _f_tk.branch, _f_tk and [c.stdout for c in _f_tk.cells()], _starts_f))
+    _own_tk = _b_tk.turns[2].usage.get("token_view")
+    _again_tk, _, _starts_a = _at_token([_which_tk, _REPORT], _b_tk.id, {"mark": _own_tk, "part": "reply", "i": 2, "choice": 1})
+    _kept_tk, _, _starts_k = _at_token([_which_tk, _REPORT], _b_tk.id, {"mark": _marks_tk[1], "part": "reply", "i": 1, "choice": 1})
+    check("token branch: a branch is gone on from as any chain - from a token of a reply it wrote itself, whose tokens are in its own file, and from a token of a turn it "
+          "kept, whose tokens are in the file of the chain that wrote the turn; each is a branch of the chain the turn before is a turn of",
+          _again_tk is not None and _again_tk.branch["of"] == _tk.id and _again_tk.branch["turn"] == 2 and _again_tk.branch["token"]["kept"] == 2
+          and _again_tk.branch["token"]["choices"] == [{"at": 2, "part": "reply", "place": 3, "chosen": "###!", "instead_of": "###", "made_in": _again_tk.id}]
+          and _kept_tk is not None and _kept_tk.branch["of"] == _tk.id and _kept_tk.branch["turn"] == 1 and _kept_tk.branch["token"]["choices"][0]["chosen"] == "NOTE!"
+          and [t.kept for t in _kept_tk.turns if not t.step][:2] == ["kept", ""], (_again_tk and _again_tk.branch, _kept_tk and _kept_tk.branch))
+    _n_tk = len(BAMBOO.notebook.runs)
+    _no = {"no such line": _said(_at_token([], _tk.id, {"mark": "0" * 12, "part": "reply", "i": 3, "choice": 1})[1]),
+           "no mark": _said(_at_token([], _tk.id, {"part": "reply", "i": 3, "choice": 1})[1]),
+           "past the reply": _said(_at_token([], _tk.id, {"mark": _marks_tk[2], "part": "reply", "i": 9, "choice": 1})[1]),
+           "the written": _said(_at_token([], _tk.id, {"mark": _marks_tk[2], "part": "reply", "i": 3, "choice": 0})[1]),
+           "another thread's": _said(_at_token([], "999999", {"mark": _marks_tk[2], "part": "reply", "i": 3, "choice": 1})[1])}
+    BAMBOO.token_view = False
+    _no["switched off"] = _said(_at_token([], _tk.id, {"mark": _marks_tk[2], "part": "reply", "i": 3, "choice": 1})[1])
+    BAMBOO.token_view, BAMBOO.models.starts_replies = True, lambda agent: False
+    _no["another server"] = _said(_at_token([], _tk.id, {"mark": _marks_tk[2], "part": "reply", "i": 3, "choice": 1})[1])
+    BAMBOO.models.starts_replies = lambda agent: True
+    BAMBOO.df, BAMBOO.df_id = df.head(50), "d7"
+    _no["other data"] = _said(_at_token([], _tk.id, {"mark": _marks_tk[2], "part": "reply", "i": 3, "choice": 1})[1])
+    BAMBOO.df, BAMBOO.df_id = df, "d1"
+    check("token branch: where there is nothing to go on from the person is told why, and nothing starts - no chain, no call: a turn whose tokens were not kept, a place the "
+          "reply does not have, the token the model wrote, an analysis that is not in the thread; the token view switched off; a seat whose server cannot write a reply "
+          "on; other data loaded than the analysis ran on",
+          _no == {"no such line": "The tokens of this turn were not kept: it cannot be gone on from at a token.", "no mark": "The tokens of this turn were not kept: it cannot be gone on from at a token.",
+                  "past the reply": "The reply has no such token.", "the written": "This is the token the model wrote: there is no other way to go on from it.",
+                  "another thread's": "The analysis to go on from is not in this thread.",
+                  "switched off": "The token view is switched off: set BAMBOO_TOKEN_VIEW=on to go on from a token.",
+                  "another server": "The Analyst's seat is not on a server that can write a reply on from a token.", "other data": _no["other data"]}
+          and _no["other data"].startswith("Load the data this analysis ran on first") and len(BAMBOO.notebook.runs) == _n_tk, _no)
+finally:
+    BAMBOO.llm_stream, BAMBOO.token_view = _stream_tk, _view_was
+    del BAMBOO.models.starts_replies
+    _pcache.reset()

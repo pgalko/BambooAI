@@ -544,6 +544,63 @@ lines, summary, a_run, calls = run([COUNT, REPORT])
 entries, kept = viewed(HOST.chain_id)
 check("with the token view off no call has a mark, and the chain has no tokens' file", len(entries) >= 2 and not any("token_view" in e for e in entries) and kept == [],
       [list(e) for e in entries][:1])
+# ---------------------------------------------------------------------------------------------------- a reply with a start (0424)
+def at_token(of, token, replies):
+    """A branch of chain `of`, in the thread of the last run, from a token: (the record's lines, the branch's run, its calls in the run log, the lines of its
+    tokens' file, what the provider was given and answered). The provider writes the reply on as the adapter's server does."""
+    H.SCENARIO = Script(replies)
+    del CALLS[:]
+    was = HOST.chain_id
+    HOST.pd_agent_converse(question="", thread_id=str(THREAD[0]), chain_id=of, token=token)
+    if HOST.chain_id == was:
+        return None, None, [], [], []
+    entries, kept = viewed(HOST.chain_id)
+    return lines_of(os.path.join(WORK, "training", "sessions", f"{THREAD[0]}-{HOST.chain_id}")), HOST.notebook.runs.get(str(HOST.chain_id)), entries, kept, list(CALLS)
+
+
+HOST.token_view = True
+FIRST = [("I look at the size first.", COUNT), REPORT]
+lines, summary, first, calls = run(FIRST)
+entries, kept = viewed(first.id)
+marks = [t.usage.get("token_view") for t in first.turns if not t.step]
+check("the turn keeps the mark of the line its reply's tokens were kept as - the mark the run log's entry of the call holds",
+      len(marks) == 2 and marks == [e["token_view"] for e in entries if e.get("token_view")] == [k["mark"] for k in kept] and all(len(m) == 12 for m in marks), (marks, kept[:1]))
+b_lines, b_run, b_entries, b_kept, b_calls = at_token(first.id, {"mark": marks[0], "part": "thinking", "i": 2, "choice": 1}, FIRST)
+STOOD = {"kept": 2, "choices": [{"at": 2, "part": "thinking", "place": 3, "chosen": " other1", "instead_of": " at", "made_in": b_run.id if b_run else None}]}
+b_shown = TV.read(HOST.log_and_call_manager.log_dir, b_run.id, b_kept[0]["mark"]) if b_kept else {}
+f_shown = TV.read(HOST.log_and_call_manager.log_dir, first.id, marks[0])
+check("a branch from a token of the first reply's thinking, through the host: the provider is given the very messages the first reply was asked with, and writes on from "
+      "the reply's kept tokens and the choice taken in place of the token written; the turn is read as any turn, and the run ends with its report. The run keeps the "
+      "chain, turn 0 and the choice",
+      b_run is not None and b_run.status == "answered" and b_run.branch == {"of": first.id, "turn": 0, "token": STOOD} and not any(t.kept for t in b_run.turns)
+      and b_calls[0][0] == calls[0][0] and b_run.cells()[0].stdout.startswith("rows 200"), (b_run and b_run.branch, b_run and b_run.status))
+check("the record's line of the call with a start says so - what was kept and the choice that stands - and holds the reply whole: the kept thinking, the choice, what was "
+      "written after it. No other line of that record has the field, and no line of a run whose replies are the model's own. The run log's entry says the same, and the "
+      "line of the call's tokens holds the kept tokens with the ratings they were written with, the chosen one, and the new ones",
+      b_lines[0].get("reply_start") == STOOD and b_lines[0]["raw_reasoning"] == "I look other1 the size first." and b_lines[0]["turn"] == 1
+      and not any("reply_start" in ln for ln in b_lines[1:]) and not any("reply_start" in ln for ln in lines)
+      and b_entries[0].get("reply_start") == STOOD and not any("reply_start" in e for e in b_entries[1:]) and b_kept[0]["start"] == STOOD and b_kept[0]["whole"] is True
+      and [t[0] for t in b_shown["thinking"]] == ["I", " look", " other1", " the", " size", " first."] and b_shown["thinking"][:2] == f_shown["thinking"][:2]
+      and b_shown["thinking"][2][2] == f_shown["thinking"][2][2] and b_shown["reply"] == f_shown["reply"], (b_lines[0].get("reply_start"), b_lines[0]["raw_reasoning"], b_kept[:1]))
+own = b_run.turns[0].usage.get("token_view")
+c_lines, c_run, _, c_kept, _ = at_token(b_run.id, {"mark": own, "part": "thinking", "i": 4, "choice": 1}, FIRST)
+d_lines, d_run, _, d_kept, _ = at_token(b_run.id, {"mark": own, "part": "thinking", "i": 1, "choice": 1}, FIRST)
+check("gone on from again: from a token the branch wrote itself, after its choice, the choice made before still stands - with the chain it was made in - and the new one "
+      "follows it; from a token before that choice, one the branch only kept, the new choice stands alone. Each is a branch of the chain the first reply is a reply of",
+      c_run is not None and c_run.branch == {"of": first.id, "turn": 0, "token": {"kept": 4, "choices": [STOOD["choices"][0], {"at": 4, "part": "thinking", "place": 5, "chosen": " other1",
+                                                                                                                   "instead_of": " size", "made_in": c_run.id}]}}
+      and c_lines[0]["raw_reasoning"] == "I look other1 the other1 first." and c_lines[0]["reply_start"] == c_run.branch["token"] and c_kept[0]["start"] == c_run.branch["token"]
+      and d_run is not None and d_run.branch == {"of": first.id, "turn": 0, "token": {"kept": 1, "choices": [{"at": 1, "part": "thinking", "place": 2, "chosen": " other1",
+                                                                                                                 "instead_of": " look", "made_in": d_run.id}]}}
+      and d_lines[0]["raw_reasoning"] == "I other1 at the size first.", (c_run and c_run.branch, c_lines and c_lines[0]["raw_reasoning"], d_run and d_run.branch))
+e_lines, e_run, e_entries, e_kept, e_calls = at_token(first.id, {"mark": marks[1], "part": "reply", "i": 5, "choice": 1}, [REPORT])
+check("a branch from a token of a later reply keeps the turns before it: the cell is kept, the reply with the start is the report's, and the record's first line - the "
+      "second turn's - says what it began with",
+      e_run is not None and e_run.status == "answered" and e_run.branch["turn"] == 1 and e_run.branch["token"]["choices"][0]["chosen"] == " other1"
+      and e_run.branch["token"]["choices"][0]["instead_of"] == " as" and [t.kept for t in e_run.turns if not t.step] == ["kept", ""]
+      and e_lines[0]["turn"] == 2 and e_lines[0]["reply_start"] == e_run.branch["token"] and e_calls[0][0] == calls[1][0]
+      and "- Question other1 understood: q" in e_lines[0]["raw_content"], (e_run and e_run.branch, e_lines and e_lines[0]["turn"]))
+HOST.token_view = False
 # ---------------------------------------------------------------------------------------------------- an answer that dropped, and a record that fails
 class Dropped(Exception):
     """A connection that drops in the middle of an answer."""

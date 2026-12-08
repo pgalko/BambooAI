@@ -228,7 +228,7 @@ class BambooAI:
         return 'Promoter' if 'Promoter' in agents else self._seat()
 
     def _llm(self, system: str, user: str, review: bool = False, rewrite: bool = False, figures: bool = False, plain: bool = False, seat: str = None,
-             image: str = None, effort=None, label: str = None, chain=None, **hints):
+             image: str = None, effort=None, label: str = None, chain=None, start=None, **hints):
         """The model call the session uses: the app's model layer (streaming,
         telemetry, retries), returning (text, {'cost': delta}). A self-review
         turn (review=True) runs on the Reviewer seat; its cost is accounted to
@@ -252,7 +252,10 @@ class BambooAI:
         last call is logged with this one, and its cost is in the call's
         (_log_takes). In training mode the record of the run is told which
         step the call is, and listens to the thinking text on its way to the
-        page (bambooai/record.py)."""
+        page (bambooai/record.py). `start`: what the reply begins with, where a
+        branch goes on from a token (docs/TOKEN_VIEW_DESIGN.md, section 6) - for
+        the Analyst's own call alone. Where the call's tokens were kept, what
+        comes back names their line (`token_view`): the turn keeps it."""
         if self.kill_signal or self._stop_event.is_set():
             raise ExecutionInterrupted("stopped by the user")
         chain = self.chain_id if chain is None else chain
@@ -268,7 +271,8 @@ class BambooAI:
                                chain_id=chain,
                                reasoning_models=self.reasoning_models, **({"reasoning_effort": effort} if effort else {}),
                                **({"label": label} if label else {}), **({"tokens": True} if self.tokens and step == "turn" else {}),
-                               **({"choices": token_view.CHOICES} if self.token_view and step == "turn" else {}))
+                               **({"choices": token_view.CHOICES} if self.token_view and step == "turn" else {}),
+                               **({"start": start} if start and step == "turn" else {}))
         if isinstance(text, tuple):
             text = text[0]
         # whether the reply was cut at the seat's max_tokens (the model layer records it per request; 2026-10-06: a turn
@@ -278,8 +282,10 @@ class BambooAI:
         meta = prompt_cache.last_meta()
         # a request the provider's classifier declined before any text (2026-10-08: the Claude 5.5 family's stop_reason
         # "refusal"; the adapter records the category so the session can say what happened rather than "no valid action")
+        kept = meta.get("token_view")                  # the mark of the line the call's tokens were kept as, where they were
         return text or "", {"cost": max(0.0, self._chain_cost(chain) - before), "truncated": bool(meta.get("truncated")),
-                            "declined": meta.get("declined") or "", "effort": meta.get("seat_effort") or ""}
+                            "declined": meta.get("declined") or "", "effort": meta.get("seat_effort") or "",
+                            **({"token_view": kept} if kept and isinstance(kept, str) else {})}
 
     def _chain_cost(self, chain=None):
         """What the calls logged under a chain have cost so far: the instance's own chain, or the one given."""
@@ -446,8 +452,10 @@ class BambooAI:
         except OSError:
             logger.warning("The drafts of the branch's brief were not kept under it", exc_info=True)
 
-    def _no_branch(self, src, turn, data_now):
-        """Why no branch can go on from turn `turn` of run `src` - '' when one can (docs/BRANCH_DESIGN.md §2)."""
+    def _no_branch(self, src, turn, data_now, at_token=False):
+        """Why no branch can go on from turn `turn` of run `src` - '' when one can (docs/BRANCH_DESIGN.md §2). `at_token`:
+        the branch goes on from a token of the next turn's reply, which can be the run's first: turn 0 is then a turn
+        to go on from."""
         if src is None:
             return "The analysis to go on from is not in this thread."
         if src.status == "running":
@@ -455,9 +463,10 @@ class BambooAI:
         if src.figure_asked:
             return "An analysis that was asked about a plot cannot be gone on from yet."
         points = branch_points(src)
-        if not points:
+        first = at_token and not turn                          # before the run's first turn: nothing is kept, so no kept turn is asked of it
+        if not points and not first:
             return "This analysis cannot be gone on from: it was made before version 2.9, or it is a routine's run."
-        if turn not in points:
+        if turn not in points and not first:
             return f"Turn {turn} cannot be gone on from: this analysis can go on from turns {points[0]} to {points[-1]}."
         if not same_load(src.data, data_now):
             if not has_data(src.data):
@@ -465,6 +474,29 @@ class BambooAI:
             name = (src.data or {}).get("name") or ""
             return "Load the data this analysis ran on first" + (f": {name}." if name else ".")
         return ""
+
+    def _start_for(self, src, token, data_now):
+        """A branch from a token of a reply (docs/TOKEN_VIEW_DESIGN.md, section 6): (the turn it goes on after - 0 where the
+        reply is the run's first -, what its first reply begins with, why there can be none). `token`: {mark: the mark
+        of the line the reply's tokens were kept as, part and i: where the token stands, as the page shows it, choice:
+        which of the model's choices there is taken in place of the token it wrote}. Only with the token view on, and
+        on a seat whose server can write a reply on."""
+        token = token if isinstance(token, dict) else {}
+        at = next((k for k, t in enumerate(src.turns) if token.get("mark") and (t.usage or {}).get("token_view") == token["mark"]), None) if src is not None else None
+        after = next((t.carry["turn"] for t in reversed(src.turns[:at]) if t.carry), 0) if at is not None else 0
+        why = self._no_branch(src, after, data_now, at_token=True)
+        if not why and at is None:
+            why = "The tokens of this turn were not kept: it cannot be gone on from at a token."
+        if not why and not self.token_view:
+            why = f"The token view is switched off: set {token_view.SWITCH}=on to go on from a token."
+        if not why and not self.models.starts_replies(self._seat()):
+            why = "The Analyst's seat is not on a server that can write a reply on from a token."
+        if why:
+            return after, None, why
+        # the line is in the file of the chain that wrote the turn: this one, or the chain a branch kept the turn from
+        start, why = token_view.start(self.log_and_call_manager.log_dir, self.notebook.owner(src, after + 1).id, token["mark"],
+                                      token.get("part"), token.get("i"), token.get("choice"))
+        return after, start, why
 
     def _same_frame(self, run_id):
         """Whether the frame loaded now is the frame a run ran on (by its id - the kernel's key: a kernel holds one
@@ -1804,9 +1836,12 @@ class BambooAI:
 
     def pd_agent_converse(self, question=None, action=None, thread_id=None, chain_id=None,
                           image=None, max_investigations=None, mode=None, brief=None,
-                          run_id=None, candidate=None, step=None, after=None):
+                          run_id=None, candidate=None, step=None, after=None, token=None):
         # after: a branch (docs/BRANCH_DESIGN.md) - go on from turn `after` of chain `chain_id`, another way: the question
         # is the person's hint; the branch is a chain of its own beside that one, under its limits, mode and brief
+        # token: a branch from a token of a reply of chain `chain_id` (docs/TOKEN_VIEW_DESIGN.md, section 6; _start_for): it
+        # goes on after the turn before that reply, and its first reply begins with the reply's tokens up to that one and
+        # the choice taken there. It needs no hint and takes none
         # brief: what the person agreed before this run (analyst/brief.py); the analyst is held to it (docs/ARCHITECT_DESIGN.md §2.5)
         # run_id: the framing run the brief was written in (open_framing); the analysis continues it, under its id
         # step: the step of that run's conversation on the person's screen when they started it (analyst/steps.py): the
@@ -1831,16 +1866,20 @@ class BambooAI:
         self._on_thread(thread_id if thread_id is not None else utils.next_thread_id())
         self._sync_documents()                       # the thread's documents into the kernel's folder
         if question is None:
-            # read before anything below can refuse the request: left waiting, it became the next question's text
-            question = self.output_manager.get_user_input()
+            # read before anything below can refuse the request: left waiting, it became the next question's text. A branch
+            # from a token has no text of the person's to read
+            question = "" if token is not None else self.output_manager.get_user_input()
         parent = str(chain_id) if chain_id is not None and str(chain_id) in self.notebook.runs else None
         parent_for_ui = chain_id if parent is not None else None      # the browser's own value, same type
-        src, hint, data_now, reran = None, "", None, {}
-        if after is not None:
+        src, hint, data_now, reran, start = None, "", None, {}, None
+        if after is not None or token is not None:
             run_id = candidate = None                          # a branch starts no brief and no proposed question: it takes the chain, the turn, the hint
-            hint = (question or "").strip()                    # what the person typed is the hint; the question is the chain's own
             src, data_now = (self.notebook.runs.get(str(chain_id)) if chain_id is not None else None), self._data_record()
-            why = self._no_branch(src, after, data_now) or ("" if hint else f"Say how the analysis should go on from turn {after}: a branch needs a hint.")
+            if token is not None:
+                after, start, why = self._start_for(src, token, data_now)      # the turn before the token's reply, and what the new reply begins with
+            else:
+                hint = (question or "").strip()                # what the person typed is the hint; the question is the chain's own
+                why = self._no_branch(src, after, data_now) or ("" if hint else f"Say how the analysis should go on from turn {after}: a branch needs a hint.")
             if why:
                 self.output_manager.display_error(why, chain_id=chain_id)
                 return None
@@ -1868,6 +1907,8 @@ class BambooAI:
             parent_for_ui = int(parent) if parent and parent.isdigit() else parent
         else:
             self.chain_id = utils.next_chain_id()
+        if start is not None:
+            start["record"]["choices"][-1]["made_in"] = str(self.chain_id)      # the choice taken now is this chain's: a later branch that keeps it says so
 
         if framed is not None:
             question = (brief or {}).get("question") or question      # a framed run is analysed under the question its brief holds, whatever the page sent
@@ -1901,7 +1942,7 @@ class BambooAI:
                     mode, budget.turns)
         self._mode_label = {"quick": "Quick", "deep": "Deep", "adaptive": "Adaptive"}.get(mode, mode)
         own = self.notebook.owner(src, after).id if src is not None else None       # the chain that turn is a turn of its own: the map draws the branch from it
-        branch = {"of": int(own) if str(own).isdigit() else own, "turn": after, "hint": hint} if src is not None else None
+        branch = {"of": int(own) if str(own).isdigit() else own, "turn": after, "hint": hint, **({"token": start["record"]} if start else {})} if src is not None else None
         if src is not None:
             self._carry_drafts(src)                    # the drafts of the brief it runs under, kept under it before it is announced (0331)
         # the browser draws the map from this one record: the new chain and where it attached - and, for a branch, the
@@ -1938,7 +1979,7 @@ class BambooAI:
                                                                                   search=self._search is not None, figures=self.figures,
                                                                                   episode=self.episode or training.locked_on(self), tokens=self.tokens)
             if src is not None:
-                run = session.go_on(src.id, after, hint, run_id=str(self.chain_id), data=data_record, reran=reran)
+                run = session.go_on(src.id, after, hint, run_id=str(self.chain_id), data=data_record, reran=reran, start=start)
             else:
                 run = session.run(question, parent=parent, budget=budget, run_id=str(self.chain_id), data=data_record, image=figure, mode=self._mode_label, brief=brief)
         except ExecutionInterrupted:

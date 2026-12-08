@@ -1,5 +1,6 @@
 """The token view's keeping (docs/TOKEN_VIEW_DESIGN.md, section 4): its switch, a call's tokens kept in their chain's
-file and read back as the page shows them, the log manager's hand-over, and who asks.
+file and read back as the page shows them, the log manager's hand-over, and who asks. And the start of a reply that
+goes on from a token of a kept one (section 6).
 
     python3 tests/analyst/test_token_view.py
 """
@@ -121,6 +122,64 @@ check("a host takes the switch when it is made, and its Analyst's own calls alon
       "self.token_view = token_view.on()" in host and '**({"choices": token_view.CHOICES} if self.token_view and step == "turn" else {})' in host
       and "host.token_view = False" in runner)
 
+# ---- a start (0424, section 6): a kept reply gone on from at one of its tokens, a choice taken in place of the token written
+THINK = [["t", 31, "Mean", lp(0.58), [["Mean", lp(0.58)], ["Should", lp(0.17)], ["Use", lp(0.09)]]],
+         ["t", 32, " or", lp(0.95), [[" or", lp(0.95)], [",", lp(0.03)]]],
+         ["t", 33, " median", lp(0.4), [[" median", lp(0.4)], [" mean", lp(0.37)], [" trimmed", lp(0.09)]]],
+         ["t", 34, "?", lp(0.9), [["?", lp(0.9)], [".", lp(0.05)]]],
+         ["", 35, "</think>", lp(0.99), [["</think>", lp(0.99)]]],
+         ["a", 36, "\n\n", lp(0.97), [["\n\n", lp(0.97)]]],
+         ["a", 37, "I", lp(0.9), [["I", lp(0.9)], ["We", lp(0.08)]]],
+         ["a", 38, " use", lp(0.7), [[" use", lp(0.7)], [" take", lp(0.2)], ["", lp(0.01)]]],
+         ["", 39, "", lp(0.99), []]]
+KEPT = json.loads(json.dumps(THINK))
+whole = TV.keep(LOGS, 7010, "Analyst", {"tokens": THINK, "whole": True})
+in_thinking, why_t = TV.start(LOGS, 7010, whole, "thinking", 2, 1)
+in_reply, why_r = TV.start(LOGS, 7010, whole, "reply", 2, 1)
+check("a start is made from a kept reply, a place in it and a choice: the reply's tokens before that place as they were kept, the choice taken, what the model had there, the "
+      "part the place is in, the token that ended the thinking - its number and its text -, the number of the one that ended the reply, and what a run keeps of it: how "
+      "many tokens, and the choice with its place among "
+      "the tokens and as the page says it, the token taken and the one it stands for",
+      why_t == "" and in_thinking == {"kept": KEPT[:2], "chosen": [" mean", lp(0.37)], "choices": KEPT[2][4], "part": "t", "ends": [35, "</think>"], "stops": 39,
+                                      "record": {"kept": 2, "choices": [{"at": 2, "part": "thinking", "place": 3, "chosen": " mean", "instead_of": " median"}]}},
+      (why_t, in_thinking))
+check("a place is counted as the page shows the part: the third token of the reply stands after the thinking, the token that ended it and two of its own - all are kept, with "
+      "the one that is no text of either part",
+      why_r == "" and in_reply["kept"] == KEPT[:7] and in_reply["chosen"] == [" take", lp(0.2)] and in_reply["part"] == "a" and in_reply["ends"] == [35, "</think>"]
+      and in_reply["record"] == {"kept": 7, "choices": [{"at": 7, "part": "reply", "place": 3, "chosen": " take", "instead_of": " use"}]}, (why_r, in_reply))
+plain = TV.keep(LOGS, 7010, "Analyst", {"tokens": THINK[5:8], "whole": True})
+check("a reply without thinking has no token that ended it, and one that did not end has none that ended the reply",
+      TV.start(LOGS, 7010, plain, "reply", 1, 1)[0]["ends"] is None and TV.start(LOGS, 7010, plain, "reply", 1, 1)[0]["stops"] is None
+      and TV.start(LOGS, 7010, plain, "thinking", 0, 0)[0] is None)
+inner = TV.keep(LOGS, 7010, "Analyst", {"tokens": [THINK[0], ["", 90, "", lp(0.5), []], THINK[1], THINK[4], THINK[5], THINK[6]], "whole": True})
+within = TV.start(LOGS, 7010, inner, "thinking", 1, 1)[0]
+check("a token without text inside the thinking is not taken for the one that ended it - that one stands after the thinking's last token -, and it is kept with the "
+      "tokens before the place", within["ends"] == [35, "</think>"] and within["record"]["kept"] == 2 and [r[1] for r in within["kept"]] == [31, 90], within)
+refused = {"another chain": TV.start(LOGS, 7011, whole, "thinking", 2, 1), "another mark": TV.start(LOGS, 7010, "0" * 12, "thinking", 2, 1), "no mark": TV.start(LOGS, 7010, "", "thinking", 2, 1),
+           "past the part": TV.start(LOGS, 7010, whole, "thinking", 4, 1), "before it": TV.start(LOGS, 7010, whole, "reply", -1, 1), "no part": TV.start(LOGS, 7010, whole, "answer", 0, 1),
+           "no place": TV.start(LOGS, 7010, whole, "reply", "2", 1), "true": TV.start(LOGS, 7010, whole, "reply", True, 1),
+           "past the choices": TV.start(LOGS, 7010, whole, "thinking", 2, 3), "no choice": TV.start(LOGS, 7010, whole, "thinking", 2, None),
+           "the written": TV.start(LOGS, 7010, whole, "thinking", 2, 0), "no text": TV.start(LOGS, 7010, whole, "reply", 2, 2),
+           "not whole": TV.start(LOGS, 7003, other, "thinking", 1, 1), "no number": TV.start(LOGS, 7003, mark, "reply", 2, 0)}
+check("no start where there is nothing to go on from, and each time it says why: no tokens kept under that mark or in that chain; no such token in the part - past it, before "
+      "it, a part the page does not name, a place that is no number; no such choice; the choice that is the token the model wrote; a choice without text; tokens that "
+      "did not come whole, or a kept token without its number",
+      all(made is None for made, _ in refused.values())
+      and [refused[k][1] for k in ("another chain", "another mark", "no mark")] == ["The tokens of this turn were not kept."] * 3
+      and [refused[k][1] for k in ("past the part", "before it", "no part", "no place", "true")] == ["The reply has no such token."] * 5
+      and [refused[k][1] for k in ("past the choices", "no choice")] == ["The token has no such choice."] * 2
+      and refused["the written"][1] == "This is the token the model wrote: there is no other way to go on from it." and refused["no text"][1] == "This choice has no text to go on from."
+      and refused["not whole"][1] == refused["no number"][1] == "The tokens of this turn came without their numbers: a reply cannot be started from them.", {k: v[1] for k, v in refused.items()})
+STOOD = {"kept": 2, "choices": [{"at": 2, "part": "thinking", "place": 3, "chosen": " mean", "instead_of": " median", "made_in": "8001"}]}
+begun = TV.keep(LOGS, 7010, "Analyst", {"tokens": THINK, "whole": True, "start": STOOD})
+after, at_it, before = (TV.start(LOGS, 7010, begun, "thinking", i, 1)[0]["record"] for i in (3, 2, 1))
+check("a reply that had a start itself keeps what a run keeps of it in its line, and is read for the page as any reply. Gone on from at a later token, the choice made "
+      "before still stands, with the chain it was made in, and the new one after it; gone on from at that choice's own place, or before it, the new choice stands alone",
+      TV.line(LOGS, 7010, begun)["start"] == STOOD and "start" not in TV.line(LOGS, 7010, whole) and TV.read(LOGS, 7010, begun) == TV.read(LOGS, 7010, whole)
+      and TV.line(LOGS, 7010, "0" * 12) is None
+      and after == {"kept": 3, "choices": [STOOD["choices"][0], {"at": 3, "part": "thinking", "place": 4, "chosen": ".", "instead_of": "?"}]}
+      and at_it == {"kept": 2, "choices": [{"at": 2, "part": "thinking", "place": 3, "chosen": " mean", "instead_of": " median"}]}
+      and before == {"kept": 1, "choices": [{"at": 1, "part": "thinking", "place": 2, "chosen": ",", "instead_of": " or"}]}, (after, at_it, before))
 n_fail = sum(1 for _, ok in results if not ok)
 print(f"\n{len(results) - n_fail} passed, {n_fail} failed")
 sys.exit(1 if n_fail else 0)

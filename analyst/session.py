@@ -1079,14 +1079,18 @@ class Session:
         return self._loop(run, budget)
 
     def go_on(self, of: str, turn: int, hint: str, run_id: Optional[str] = None, data: Optional[dict] = None,
-              reran: Optional[Dict[int, dict]] = None) -> Run:
+              reran: Optional[Dict[int, dict]] = None, start: Optional[dict] = None) -> Run:
         """A branch (docs/BRANCH_DESIGN.md): go on from turn `turn` of run `of`, another way. The branch is a run of its
         own that keeps that run's turns up to there, its question, brief, limits and mode; the loop takes up after the
         kept turn with what that turn carried, and the person's hint stands in every prompt from there to the report.
         The kernel is already at the state the kept turns left (the host's work). `reran`: where it got there by
         running the kept cells again, what each printed this time, by cell number ({stdout, results, snap}) - a cell
-        that printed something else is marked, and its record here holds the new output and results."""
-        run = self.nb.branch(of, turn, hint, run_id=run_id)
+        that printed something else is marked, and its record here holds the new output and results.
+        `start`: the branch goes on from a token of the reply of the turn after `turn` (docs/TOKEN_VIEW_DESIGN.md, section
+        6): what its first reply begins with, handed to the model call as it stands (bambooai/token_view.py, start); the
+        run keeps the start's `record`. Every later reply is the model's own. From a token of the run's first reply
+        `turn` is 0: no turn is kept, and the loop starts at its first."""
+        run = self.nb.branch(of, turn, hint, run_id=run_id, token=(start or {}).get("record"))
         if data:
             run.data = dict(data)
         run.sandbox = tools.sandbox(self.kernel)
@@ -1100,10 +1104,13 @@ class Session:
         self._save()
         budget = Budget(**run.budget)
         self._emit_kept(run, budget)
-        return self._loop(run, budget, carry=run.turns[-1].carry)
+        return self._loop(run, budget, carry=run.turns[-1].carry if run.turns else None, start=start)
 
     def _emit_kept(self, run: Run, budget: Budget) -> None:
-        """The turns a branch keeps, to the pane, as they were emitted the first time - each marked kept."""
+        """The turns a branch keeps, to the pane, as they were emitted the first time - each marked kept. Nothing for a
+        branch that keeps none."""
+        if not run.turns:
+            return
         for t in run.turns:
             if t.kind == "review":
                 self.emit({"type": "turn_start", "run": run.id, "turn": "review", "of": budget.turns, "review": True, "kept": True})
@@ -1120,9 +1127,10 @@ class Session:
         self.emit({"type": "heartbeat", "run": run.id, "turn": last["turn"], "of": budget.turns, "spent": last["spent"],
                    "dollars": budget.dollars, "estimate": _estimate_line(run.note)})
 
-    def _loop(self, run: Run, budget: Budget, carry: Optional[dict] = None) -> Run:
+    def _loop(self, run: Run, budget: Budget, carry: Optional[dict] = None, start: Optional[dict] = None) -> Run:
         """The turns of a run to its report: from the first - or, in a branch, from the turn after the one whose `carry`
-        is given: what was spent by then, what that turn handed to the next prompt, the failed cells in a row."""
+        is given: what was spent by then, what that turn handed to the next prompt, the failed cells in a row. `start`:
+        what the first reply asked for begins with (go_on); the model call is handed it once."""
         carry = carry or {}
         spent, extra, failures = float(carry.get("spent") or 0.0), carry.get("extra") or "", int(carry.get("failures") or 0)
         lost_at = carry.get("lost_at") or ""           # the effort a reply that came back empty or cut short was asked at
@@ -1144,7 +1152,8 @@ class Session:
             report_turn = self._last_turn(budget, turn_no, spent)
             effort, lost_at = attempt_effort(report_turn, lost_at), ""
             text, usage = self.llm(self.system, self._user_prompt(run, budget, turn_no, spent, extra), **({"image": self._image} if self._image else {}),
-                                   **({"effort": effort} if effort else {}))
+                                   **({"effort": effort} if effort else {}), **({"start": start} if start else {}))
+            start = None                               # a start is the first reply's alone
             usage = dict(usage or {})
             usage["elapsed"] = round(time.time() - t0, 1)
             spent += float(usage.get("cost", 0.0) or 0.0)

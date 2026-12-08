@@ -375,3 +375,63 @@ check("branch: the standing rules hold for its texts too - none of the tested ta
       not {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _htexts.items() if _DOMAIN.search(t)}
       and not any(_re_c.search(r"(?i)\b(thinking|reasoning|scratchpad|memory|private)\b", t) for t in _htexts.values()) and hint_block(Notebook("tn0").new_run("q")) == "",
       {n: sorted({m.group(0) for m in _DOMAIN.finditer(t)}) for n, t in _htexts.items() if _DOMAIN.search(t)})
+
+# ---- a branch from a token (0424, docs/TOKEN_VIEW_DESIGN.md section 6): it goes on after the turn before the token's reply, and its
+# ---- first reply has a start - handed to the model call as it stands; what the start is made of is the token view's own business
+from analyst.notebook import kept_turns as _kept_turns
+
+def _handed(replies, seen):
+    """A model that plays `replies` on the analyst's seat and keeps, of each of that seat's calls, the prompt and what else it was handed."""
+    left = list(replies)
+    def llm(system, user, **hints):
+        seat = _seat(system, user)
+        if seat != "analyst": return ("NONE" if seat == "figures" else "###REVIEW###\n- Verdict: CONTINUE"), {"cost": 0}
+        seen.append((user, hints))
+        return left.pop(0), {"cost": 0.01}
+    return llm
+
+_T_CELLS = [act6("CELL\n```python\nbase = 10\nprint('base', base)\n```"), act6("CELL\n```python\npooled = base * 2\nprint('pooled', pooled)\n```")]
+_T_REPORT = act6("REPORT\n## The pooled figure\n\nThe pooled figure is 20.")
+_START = {"kept": [["a", 5, "###", -0.1, []]], "chosen": [" mean", -0.9], "choices": [[" median", -0.5], [" mean", -0.9]], "part": "a", "ends": None,
+          "record": {"kept": 1, "choices": [{"at": 1, "part": "reply", "place": 2, "chosen": " mean", "instead_of": " median", "made_in": "t1"}]}}
+kt = PersistentKernel(df=df); nbt = Notebook("tt"); seen_t = []
+try:
+    rt_ = Session(kt, nbt, _handed(_T_CELLS + [_T_REPORT], seen_t), data_description="d").run("How do the two blocks compare?", budget=_BUDGET, run_id="t0")
+    seen_1, ev_1 = [], []
+    _tools.goto(kt, rt_.cells()[0].snap)
+    r1_ = Session(kt, nbt, _handed([_T_CELLS[1], _T_REPORT], seen_1), data_description="d", emit=ev_1.append).go_on("t0", 1, "", run_id="t1", start=_START)
+    check("token branch (0424): a branch from a token goes on after the turn before the token's reply - its first prompt is the very prompt the first run had at that turn - "
+          "and its first reply is asked for with the start, handed to the model call as it stands; every later reply is the model's own. The run keeps the chain, the turn "
+          "and what the start's record says - a copy of it -, and no hint; the turn before is kept, and told to the pane as kept",
+          len(seen_1) == 2 and seen_1[0][0] == seen_t[1][0] and seen_1[0][1].get("start") is _START and "start" not in seen_1[1][1] and not any("start" in h for _, h in seen_t)
+          and r1_.status == "answered" and r1_.branch == {"of": "t0", "turn": 1, "token": _START["record"]} and r1_.branch["token"] is not _START["record"] and r1_.hints == []
+          and [t.kept for t in r1_.turns if not t.step] == ["kept", "", ""] and [e.get("turn") for e in ev_1 if e.get("type") == "turn_start" and e.get("kept")] == [1],
+          (len(seen_1), r1_.branch, [t.kept for t in r1_.turns]))
+    seen_2, ev_2 = [], []
+    _tools.goto(kt, _tools.snap(kt, 0))
+    r2_ = Session(kt, nbt, _handed(_T_CELLS + [_T_REPORT], seen_2), data_description="d", emit=ev_2.append).go_on("t0", 0, "", run_id="t2", start=_START)
+    try:
+        nbt.branch("t0", 0); _zero = "made"
+    except ValueError as exc:
+        _zero = str(exc)
+    check("token branch: from a token of the run's first reply the branch keeps no turn - it goes on from turn 0 - and its loop starts at the first turn, with the first "
+          "run's first prompt and the start; nothing kept is told to the pane. Without a token a run has no turn 0 to go on from",
+          len(seen_2) == 3 and seen_2[0][0] == seen_t[0][0] and seen_2[0][1].get("start") is _START and "start" not in seen_2[1][1] and r2_.status == "answered"
+          and r2_.branch == {"of": "t0", "turn": 0, "token": _START["record"]} and not any(t.kept for t in r2_.turns) and not any(e.get("kept") for e in ev_2)
+          and [e.get("turn") for e in ev_2 if e.get("type") == "turn_start"][:1] == [1] and _kept_turns(rt_, 0) == [] and _zero == "run t0 has no turn 0 to go on from",
+          (len(seen_2), r2_.branch, _zero))
+    seen_h, seen_3 = [], []
+    _tools.goto(kt, rt_.cells()[0].snap)
+    rh_ = Session(kt, nbt, _handed([_T_CELLS[1], _T_REPORT], seen_h), data_description="d").go_on("t0", 1, "keep the two apart", run_id="th")
+    _tools.goto(kt, rt_.cells()[0].snap)
+    r3_ = Session(kt, nbt, _handed([_T_CELLS[1], _T_REPORT], seen_3), data_description="d").go_on("th", 1, "", run_id="t3", start=_START)
+    seen_4 = []
+    _tools.goto(kt, rt_.cells()[0].snap)
+    r4_ = Session(kt, nbt, _handed([_T_CELLS[1], _T_REPORT], seen_4), data_description="d").go_on("th", 1, "another way", run_id="t4")
+    check("token branch: a reply written under a hint is gone on from under that hint - the branch carries the hint given at the turn before, its first prompt is the one "
+          "that reply had, and it is a branch of the chain that turn is a turn of. A branch with a hint of its own, from the same turn, carries its own alone, as before",
+          seen_3[0][0] == seen_h[0][0] and "HINT FROM THE PERSON (given after turn 1" in seen_3[0][0] and r3_.hints == [{"turn": 1, "text": "keep the two apart"}]
+          and r3_.branch == {"of": "t0", "turn": 1, "token": _START["record"]} and r4_.hints == [{"turn": 1, "text": "another way"}] and r4_.branch == {"of": "t0", "turn": 1},
+          (r3_.hints, r3_.branch, r4_.hints, r4_.branch))
+finally:
+    kt.cleanup()

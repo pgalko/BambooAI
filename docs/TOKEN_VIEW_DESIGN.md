@@ -1,4 +1,4 @@
-# The token view — design v0.2 (2026-12-09; decided with the product owner, built from patch 0422 on)
+# The token view — design v0.3 (2026-12-09; decided with the product owner, built from patch 0422 on)
 
 A model writes token by token, and at each token it rates every piece of text it could write next. A server that
 runs the model itself can say, for each token of a reply, how likely the model rated it and which others it
@@ -9,8 +9,9 @@ taken: the analysis then goes on from that token another way, as a branch (docs/
 It is for a model on a server of one's own (vLLM). It is off unless switched on, and with it off nothing changes.
 
 **Where it stands.** 0422 gives the dialog its Reply section, as plain text, for every provider. 0423 brings the
-switch, the capture and the colours (sections 4 and 5). The branch from a token (section 6) is designed here and
-not built yet; section 8 has the patches.
+switch, the capture and the colours (sections 4 and 5). 0424 brings the engine of the branch from a token: a reply
+with a start (sections 6.1, 6.2 and 7). Nothing on the page starts one yet: that is 0425 (section 6.3). Section 8
+has the patches.
 
 ## 1. Words
 
@@ -116,6 +117,8 @@ As built (0423; `bambooai/token_view.py`, the vLLM adapter, the log manager):
 - **A page's run that is recorded** (training on) notes each request as it went out: with the view on, the three
   fields stand in the note of an Analyst's request (`generation_params`). Nothing else of a record changes.
 - **Never in the way.** A line that cannot be written leaves the call without a mark, and the run goes on.
+- **The turn keeps the mark too** (0424): the model call hands it back, and it stands in the turn's `usage`
+  (`token_view`). A turn a branch keeps carries it along. By it a token is traced to its turn.
 
 ## 5. The view
 
@@ -169,6 +172,39 @@ A token branch at token k of turn n is a branch after turn n-1, whose first repl
 - **The first turn of a run** can be branched at a token too: nothing is kept before it.
 - **Only where the turn's tokens were kept:** a seat on vLLM, with the switch on when the turn was made.
 
+As built (0424; `token_view.start`, the vLLM adapter, the model layer, the host, the session, the notebook):
+
+- **What is asked.** `pd_agent_converse(chain_id, token)`, the token as the page will name it: the mark of the
+  line the reply's tokens were kept as, the part and the place as the page shows them, and which of the model's
+  choices is taken. No hint: a branch from a token needs none and takes none.
+- **The turn before.** The host finds the turn that keeps that mark, and goes on after the working turn before it.
+  The kernel goes to the state that turn left, as for any branch; before a run's first turn, to the state the
+  chain before left. `Run.branch` then says turn 0.
+- **The start is made from the kept line** (`token_view.start`): the reply's tokens before the place, as they
+  were kept - those without text among them -, the choice taken, the token that ended the thinking in that reply,
+  and the one that ended the reply.
+- **Refused, each with its reason said:** a turn whose tokens were not kept; tokens that did not come whole, or a
+  kept token without its number; the token the model wrote; a choice without text; the token view switched off;
+  a seat whose server cannot write a reply on; and what refuses any branch (an analysis still running, other
+  data loaded). Nothing starts then: no chain, no call.
+- **Three requests.** `/tokenize` with the messages, `add_generation_prompt` and the seat's thinking control gives
+  the prompt as numbers. `/tokenize` with the choice's text gives its number: a choice the server reads as more
+  than one token cannot be taken, nor the token the reply ended with. Then `/v1/completions`, as a stream, with
+  the prompt's numbers, the kept tokens' and the choice's, the seat's temperature and sampling, `logprobs: 3` and
+  `return_token_ids`.
+- **The reply's limit** is the seat's max tokens less what the start holds: the reply can be as long as the one
+  it is taken from could.
+- **Thinking and answer.** The completions route has no parser for the thinking. Where the start stands in the
+  thinking, what comes is thinking until the token that ended the thinking in the first reply, and answer after
+  it. That token's own text is neither. A choice that is that token ends the thinking there.
+- **What the pane and the session get** is the reply whole: the kept thinking and the kept answer, shown once the
+  server has begun to write, then what it writes. The session reads it as any reply.
+- **The line of the reply's tokens** holds the kept tokens as they were kept, the chosen one and the new ones, and
+  what a run keeps of the start (`start`).
+- **Every later reply of the branch is the model's own.** A start is handed to one call.
+- **Where a kept cell prints something else** when it is run again, the prompt is not the first run's to the
+  letter: that is so for every branch, and its turn is marked as before.
+
 ### 6.2 What a branch carries
 
 A branch from a token throws away everything after that token. Two cases:
@@ -190,12 +226,18 @@ An example. Four clicks, each made in the reply of turn 6 of the chain that is o
 | 3 | branch 2 | 12, kept | the choice at 12 |
 | 4 | branch 3 | 20, written there | the choice at 12, made in branch 3, and the choice at 20 |
 
-Branches 1, 2 and 3 are branches of the original. Branch 4 is a branch of branch 3.
+**Whose branch (as built, 0424).** All four are recorded as every branch is: as a branch after turn 5, of the chain
+turn 5 is a turn of - here the original. That is what the map draws (decision 9), and what the fold of the kept
+turns says. Which chain a kept token was written in is told by the choices: each names the chain that was started
+with it. Branch 4 carries the choice at 12 with *made in branch 3*. Decision 8 is kept by the choice, not by the
+branch's own line.
 
-**The record.** `Run.branch` names the chain, the turn before, and the token. The first turn of the branch keeps
-its `start`: how many tokens are kept, and the choices that stand, each with its place, the token taken, the token
-it stands for, and the chain it was made in. The tokens' file of that turn holds the kept tokens with the numbers
-they were written with, the chosen ones, and the new ones.
+**The record (as built).** `Run.branch` is `{of, turn, token}`: the chain, the turn before, and what a run keeps
+of the start - `{kept, choices}`: how many tokens are kept, and the choices that stand, in order, each with its
+place among the reply's tokens (`at`), the same as the page says it (`part`, `place`), the token taken (`chosen`),
+the token it stands for (`instead_of`) and the chain that was started with it (`made_in`). The line of the
+reply's tokens holds the same under `start`. A hint the reply was written under is carried: the one given at the
+turn before included.
 
 ### 6.3 On the page
 
@@ -213,6 +255,11 @@ they were written with, the chosen ones, and the new ones.
 - The record's line of a call with a start says so, with what was kept and what was chosen. A reply with a start
   is not the model's own from its first token, and nothing that reads the record may take it for one.
 - `--tokens` and the record's `token_capture` are untouched (decision 10). The runner starts no token branch.
+
+As built (0424): the line of such a call has the field `reply_start`, with what a run keeps of the start. No other
+line has the field: a record without a started reply is what it was, key for key. `raw_reasoning` and
+`raw_content` hold the reply whole - kept, chosen and new. No capture is made of a reply with a start. The run
+log's entry of the call has `reply_start` too.
 
 ## 8. The build
 
@@ -239,3 +286,9 @@ browser suites and the gallery.
   carries no text is left out of the view today, wherever it stands; the file keeps it, with its number.
 - **Speed:** what asking for the numbers costs, measured on the local server.
 - **How long a chain's tokens are kept**, and what removes them.
+- **A thinking that never ended** (a reply cut inside it): gone on from, all that follows is taken for thinking,
+  since no token is known to end it.
+- **A reply that ends at the choice:** the token the reply ended with cannot be taken today. Ending a reply early
+  is a branch of its own kind, and not built.
+- **The real server:** the three requests are the third probe's, and the suites play the server's answers as that
+  probe showed them. The first reply written on by the product on the real server is still to be seen.
