@@ -4,7 +4,7 @@ The guard for changes that must not be visible (the CSS fold): render before, re
   python3 tools/render_gallery.py --out /tmp/gallery_before
   python3 tools/render_gallery.py --out /tmp/gallery_after --compare /tmp/gallery_before
 """
-import argparse, json, os, sys, importlib.util
+import argparse, json, os, re, sys, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('rp', os.path.join(HERE, 'render_page.py')); rp = importlib.util.module_from_spec(spec); spec.loader.exec_module(rp)
 FILL = open(os.path.join(HERE, 'fixtures', 'fill_page.js')).read() if os.path.exists(os.path.join(HERE, 'fixtures', 'fill_page.js')) else ''
@@ -41,6 +41,32 @@ def trace_answer(root):
     view = json.load(open(os.path.join(root, 'tests', 'analyst', 'fixtures', 'codemap', 'expected', 'viewmodel.json')))['trial']
     view.update(chain_id='7', id='7', path=['7'], pathTitles={'7': view['title']}, titles={'7': view['title']})
     return {'/code_map/': {'thread_id': '3', 'chain_id': '7', 'built': 'end', 'map': view, 'plain': json.load(open(os.path.join(HERE, 'fixtures', 'trace.json')))}}
+# the prompt dialog's invented turn (0422): what the seat wrote back, and - for the state with its tokens (0423) - what it thought
+PROMPT_THINKING = 'The unadjusted table favours B, but the clay plots are mostly in B. I should compare within soil.\nMean or median? Two clay plots look extreme, so the median is safer.'
+PROMPT_REPLY = ('###STEP###\nYield differs by soil type, so I compare the regimes within each soil before pooling.\n###NOTE###\n- Data: 36 plots, 3 regimes (A, B, C), 2 soils\n'
+                '- Next: yield by regime within soil\n###ACTION###\n```python\nby = df.groupby([\'soil\', \'regime\'])[\'yield_t_ha\']\ntable = by.median().unstack()\n'
+                'for soil in table.index:\n    print(soil, table.loc[soil].round(2).to_dict())\n```')
+PROMPT_UNSURE = {' favours': (0.64, [[' puts', 0.14], [' shows', 0.09]]), ' mostly': (0.47, [[' all', 0.22], [' over', 0.11]]), 'Mean': (0.58, [['Should', 0.17], ['Use', 0.09]]),
+                 ' Two': (0.44, [[' Three', 0.27], [' A', 0.10]]), ' median': (0.41, [[' mean', 0.37], [' trimmed', 0.09]]), ' safer.': (0.52, [[' better.', 0.31], [' more', 0.08]]),
+                 ' compare': (0.71, [[' look', 0.12], [' split', 0.08]]), ' pooling.': (0.66, [[' comparing.', 0.15], [' any', 0.07]])}
+
+
+def prompt_tokens():
+    """That turn's tokens as the dialog's route gives them: the thinking and the reply word by word - a line's end a token of its own -, each sure but for the few of
+    PROMPT_UNSURE, which name the choices the model had."""
+    def run(text, seed):
+        made = []
+        for k, word in enumerate(re.findall(r'\n| ?[^ \n]+| +', text)):
+            share, others = PROMPT_UNSURE.get(word, (round(0.9 + ((k * 37 + seed) % 10) / 100, 2), []))
+            made.append([word, share, [[word, share]] + others])
+        return made
+    return {'thinking': run(PROMPT_THINKING, 3), 'reply': run(PROMPT_REPLY, 7), 'whole': True}
+
+
+# the page asks the dialog's route, and the answer comes with the turn's tokens
+PROMPT_TOKENS = ("{ const asks = window.authService.fetch.bind(window.authService); window.authService.fetch = async (url, how) => { const r = await asks(url, how);"
+                 " if (!String(url).includes('/api/agent-instructions/')) return r; const d = await r.json(); d.tokens = %s; return new Response(JSON.stringify(d)); }; } "
+                 % json.dumps(prompt_tokens()))
 STATES = {
     'page_answer': BUTTONS,                              # a finished analysis: Simplify beside PDF - its plain version is written when asked for
     # Simplify pressed (tools/fixtures/simplify.json answers): the plain version shown, the button now Technical, the call's card in the left pane and the run's cost raised
@@ -77,6 +103,8 @@ STATES = {
     'dlg_endura': "document.getElementById('enduraModal').style.display='flex'; document.getElementById('enduraRaceSelect').innerHTML='<option>Spring classic 2026</option>';",
     'dlg_intervals_cfg': "document.getElementById('intervalsConfigModal').style.display='flex';",
     'dlg_prompt': "showAgentInstructions('Analyst', 7, 6);",      # the prompt dialog (0422): a call's prompt, and what the seat wrote back
+    # ... and of a call whose tokens the token view kept (0423): the strip, the thinking and the reply in colour, a token's choices open
+    'dlg_prompt_tokens': PROMPT_TOKENS + "showAgentInstructions('Analyst', 7, 6); setTimeout(() => { const t = [...document.querySelectorAll('#thinkingInstructions .tk')].filter(x => x.textContent === ' median').pop(); if (t) t.click(); }, 500);",
     'dlg_codebook': "CodebookUI.open();",
     'architect_talk': ARCHITECT + "galleryArchitect.talk();",          # the Pathfinder's first question, with its choices (docs/ARCHITECT_DESIGN.md §2.12)
     'architect_reading': ARCHITECT + "galleryArchitect.reading();",    # a message on its way: the Pathfinder reading, the composer held
@@ -141,9 +169,7 @@ def render_all(out, light=False):
         'system': 'You are the analyst. A person has asked a question and you have a Python workspace to answer it...',
         'user': 'DATA:\nFile: field_trial.csv\n`df`: DATASET: 36 rows x 6 columns\n\nQUESTION:\nWhich regime gives the highest yield, allowing for the soil?\n\n'
                 'TASK: turn 6 of 15 (9 left); spent $0.11 of $1.50.',
-        'reply': '###STEP###\nYield differs by soil type, so I compare the regimes within each soil before pooling.\n###NOTE###\n- Data: 36 plots, 3 regimes (A, B, C), 2 soils\n'
-                 '- Next: yield by regime within soil\n###ACTION###\n```python\nby = df.groupby([\'soil\', \'regime\'])[\'yield_t_ha\']\ntable = by.median().unstack()\n'
-                 'for soil in table.index:\n    print(soil, table.loc[soil].round(2).to_dict())\n```',
+        'reply': PROMPT_REPLY,
         'call': 6, 'calls': 9}
     usage_fx = os.path.join(HERE, 'fixtures', 'usage.json')                               # the usage dialog's answers (2026-10-31): a synthetic month, made on demand
     if not os.path.exists(usage_fx):

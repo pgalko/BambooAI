@@ -1,4 +1,4 @@
-# The token view — design v0.1 (2026-12-08; decided with the product owner, built from patch 0422 on)
+# The token view — design v0.2 (2026-12-09; decided with the product owner, built from patch 0422 on)
 
 A model writes token by token, and at each token it rates every piece of text it could write next. A server that
 runs the model itself can say, for each token of a reply, how likely the model rated it and which others it
@@ -8,8 +8,9 @@ taken: the analysis then goes on from that token another way, as a branch (docs/
 
 It is for a model on a server of one's own (vLLM). It is off unless switched on, and with it off nothing changes.
 
-**Where it stands.** 0422 gives the dialog its Reply section, as plain text, for every provider (section 5). The
-rest is designed here and not built yet; section 8 has the patches.
+**Where it stands.** 0422 gives the dialog its Reply section, as plain text, for every provider. 0423 brings the
+switch, the capture and the colours (sections 4 and 5). The branch from a token (section 6) is designed here and
+not built yet; section 8 has the patches.
 
 ## 1. Words
 
@@ -44,8 +45,10 @@ rest is designed here and not built yet; section 8 has the patches.
 10. **Apart from `--tokens`** (docs/TRAINING_DESIGN.md, section 14). That switch is the runner's, for training;
     this one is the page's. Neither changes what the other does.
 
-Proposed with these, and to confirm (section 10): a switch in `.env`, off by default; the numbers kept when the
-reply is written; hosted models left out at first.
+11. **The switch** is a line in `.env`, `BAMBOO_TOKEN_VIEW=on`, off by default (settled 2026-12-09, by its use).
+
+Proposed with these, and to confirm (section 10): the numbers kept when the reply is written; hosted models left
+out at first; the two prompts shut when a call's tokens are shown.
 
 The drafts were drawn on a canvas of six frames (*Token view mockups*, 2026-12-08), with an invented field trial.
 
@@ -65,7 +68,19 @@ The drafts were drawn on a canvas of six frames (*Token view mockups*, 2026-12-0
   default, for the sake of speed. Its batch invariance mode (`VLLM_BATCH_INVARIANT=1`, in beta, slower) is the way
   to them. A run on an idle server is still to be made.
 
-What follows from the last point:
+**A third probe, 2026-12-09,** of what the build rests on, on the same server:
+
+- A reply read as a stream brings every token with its number, its share and three choices: 130 of 130, the
+  thinking's 71 among them. In every piece the numbers and the shares pair up.
+- The token that ends the thinking is one token. The piece it comes in carries no text, neither thinking nor
+  answer: by that the capture tells it from both.
+- The prompt as numbers, asked of the server for the messages (`/tokenize`), is the one the chat route builds, with
+  a reasoning effort sent either way.
+- A choice's number is had from its text: right for 40 of 40 written tokens, and for the five choices tried.
+- A reply gone on from a chosen token comes as a stream, whole, with its numbers and its choices.
+- On the wire a token with its choices takes about 540 bytes.
+
+What follows from the server not repeating itself:
 
 - The colours are the numbers of the moment the reply was written. They are kept then, not asked for later.
 - A branch keeps the same tokens up to the chosen one. The model's state behind them is computed anew, and is the
@@ -77,17 +92,30 @@ hosted models are left out at first.
 
 ## 4. The capture
 
-- **The switch.** `BAMBOO_TOKEN_VIEW=on` in `.env`. Off by default, in both editions.
+As built (0423; `bambooai/token_view.py`, the vLLM adapter, the log manager):
+
+- **The switch.** `BAMBOO_TOKEN_VIEW=on` in `.env`. Off by default, in both editions. A host takes it when it is
+  made (`BambooAI.token_view`). A runner's episode turns it off for its host: the token view is the page's.
 - **Which calls ask.** The Analyst's own, as with `--tokens`: its turns, and the report that is asked for when a
-  run is closed. Only on a seat on vLLM. Nothing is asked of any other seat or provider.
+  run is closed. Only on a seat on vLLM: the wish is handed to the adapter call by call (`choices`), and no other
+  adapter takes it.
 - **The request** then also carries `logprobs: true` and `top_logprobs: 3`, and `return_token_ids: true` in its
-  extra body. The reply is read as a stream, as today. With the switch off the request is what it is today.
-- **What is kept for each token:** its number, its text, its share, and the three choices' texts and shares. The
-  thinking and the answer are one run, in the order written, with the token that ends the thinking among them.
-- **Where.** Beside the run log, one file for each chain, one line for each call: `logs/<user>/tokens/`. The run
-  log holds what it always held: it is read whole on every click on a ⌘, and must stay light.
+  extra body. The reply is read as a stream, as before. With the switch off the request is what it was.
+- **What is kept for each token:** the part of the reply it is of, its number, its text, its logprob, and the
+  choices the server names there, each with its text and logprob. The part is what the token's piece of the stream
+  carried: thinking, answer, or neither - the token that ends the thinking, the one that ends the turn. The
+  tokens stand in the order written, as one run.
+- **Whole.** A call's tokens are whole when as many came with a rating as the server counted. Tokens that are not
+  whole are kept as they came, and the page says so.
+- **Where.** Beside the run log, one file for each chain, one line for each call: `logs/<user>/tokens/<chain>.jsonl`.
+  A line has a mark of its own, and the run log's entry of the call keeps that mark (`token_view`): by it the
+  dialog's route finds the call's tokens. No token stands in the run log, which is read whole on every click on a
+  ⌘ and must stay light; none stands in a run's record either.
 - **Size.** About 0.1 MB for 1,000 tokens written, the thinking included. A run of 30 turns: several MB.
 - **With `--tokens` in the same call** the request is one, and the record's `token_capture` is what it was.
+- **A page's run that is recorded** (training on) notes each request as it went out: with the view on, the three
+  fields stand in the note of an Analyst's request (`generation_params`). Nothing else of a record changes.
+- **Never in the way.** A line that cannot be written leaves the call without a mark, and the run goes on.
 
 ## 5. The view
 
@@ -100,17 +128,25 @@ The dialog is headed *Prompt and reply*. Its sections, top to bottom:
 | Thinking | what the model thought before it answered | 0423; only where tokens were kept |
 | Reply | what the seat wrote back, as written, its marker lines included | 0422, as plain text |
 
-Where a call's tokens were kept (0423):
+Where a call's tokens were kept (0423, as built):
 
-- **A strip** stands over the thinking and the reply. Its first line says what the colours mean, with a legend.
-  Under it, *Least sure*: the three tokens with the lowest share, each with its other choices. A click on one goes
-  to the token.
+- **The two prompts are shut** when the dialog opens, so that what the model wrote is in view. A click opens one.
+- **A strip** stands over the thinking and the reply. Its first line says what the colours mean, with the scale
+  in five steps. Under it, *Least sure*: the three tokens with the lowest share, each with where it stands, its
+  share and the other choices the model had. A blank or a line's end is none of them. A click on one goes to the
+  token and opens its choices.
+- **The thinking and the reply** stand token by token, each token a piece of its own, a line's end shown where it
+  was written. Their heads say how many tokens each has. A call without thinking has no section for it.
 - **The colour** of a token is the share of the token that was written: green and faint where it is high, through
-  yellow to red and strong where it is low.
-- **A token's box** opens on a click. It says where the token stands (*thinking · token 35 of 38*) and lists the
-  three choices with their shares: *written* beside the one the model wrote, *Branch* beside the others.
-- **A reply with a start** shows its kept tokens with a line under them and its chosen tokens ringed. The strip
-  says how many tokens are kept.
+  yellow to red and strong where it is low. The page sets two numbers on the token, its hue and its strength; the
+  stylesheet makes the colour of them, for each theme (`tokens.css`).
+- **A token's choices** open on a click, under the token. They say where the token stands (*thinking · token 35
+  of 38*) and list the model's first three choices with their shares, *written* beside the one the model wrote. A
+  written token that was none of the three is listed after them. A second click shuts them, and so does a click
+  elsewhere in the dialog. The *Branch* button beside a choice comes with 0425.
+- **Tokens that did not come whole** are shown with a line that says so.
+
+A reply with a start (0425) will show its kept tokens with a line under them and its chosen tokens ringed.
 
 Where no tokens were kept - the switch off, another provider, a call made before - the reply is plain text, and
 nothing is greyed out.
@@ -196,11 +232,10 @@ browser suites and the gallery.
 
 ## 10. Open
 
-- **To confirm with the product owner:** the switch (`BAMBOO_TOKEN_VIEW`, off by default); the numbers kept when
-  the reply is written; hosted models left out at first.
-- **From a third probe of the server**, before 0424: that a stream gives the three choices as a whole reply does;
-  that the prompt as numbers, asked of the server, is the one the chat route builds; how a choice's number is had
-  from its text; that a reply gone on from comes back as a stream with its numbers and its choices.
+- **To confirm with the product owner:** the numbers kept when the reply is written; hosted models left out at
+  first; the two prompts shut when a call's tokens are shown (built so in 0423, and one line to turn round).
 - **An idle server:** how much of the difference between two same requests is the server's own.
+- **A character written over two tokens:** how its pieces come in a stream is not probed. A token whose piece
+  carries no text is left out of the view today, wherever it stands; the file keeps it, with its number.
 - **Speed:** what asking for the numbers costs, measured on the local server.
 - **How long a chain's tokens are kept**, and what removes them.

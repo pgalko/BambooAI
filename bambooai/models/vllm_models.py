@@ -55,12 +55,20 @@ def set_token_capture(wanted):
     _props_local.capture = bool(wanted)
 
 
+def set_token_choices(wanted):
+    """The dispatcher's hand-off for the page's token view (docs/TOKEN_VIEW_DESIGN.md, section 4): how many of the model's
+    highest-rated tokens the call about to be made is asked for at each place of its reply; 0, none. Per thread."""
+    _props_local.choices = max(0, int(wanted or 0))
+
+
 def _with_tokens(params):
     """The request as it is, or - where the call's tokens are asked for - with `logprobs`, and vLLM's own
-    `return_token_ids` in its extra body."""
-    if not getattr(_props_local, 'capture', False):
+    `return_token_ids` in its extra body; where the token view asks for each token's choices, with `top_logprobs` too."""
+    choices = getattr(_props_local, 'choices', 0)
+    if not getattr(_props_local, 'capture', False) and not choices:
         return params
-    return {**params, 'logprobs': True, 'extra_body': {**params.get('extra_body', {}), 'return_token_ids': True}}
+    return {**params, 'logprobs': True, **({'top_logprobs': choices} if choices else {}),
+            'extra_body': {**params.get('extra_body', {}), 'return_token_ids': True}}
 
 
 def _take_tokens(capture, chunk):
@@ -77,6 +85,18 @@ def _take_tokens(capture, chunk):
         rated = getattr(getattr(choice, 'logprobs', None), 'content', None) or []
         capture['completion_token_ids'].extend(getattr(choice, 'token_ids', None) or [])
         capture['completion_logprobs'].extend(item.logprob for item in rated if getattr(item, 'logprob', None) is not None)    # a token without one leaves the counts apart
+
+
+def _take_choices(view, choice, part):
+    """One piece of a stream, for the page's token view: each token the piece brings as [part, number, text, logprob,
+    choices]. `part` is what the piece carried: 't' the model's thinking, 'a' its answer, '' neither - the token that
+    ends the thinking, the one that ends the turn. The choices are the server's highest-rated tokens at that place, each
+    [text, logprob]. A token's number is kept where the piece gives as many numbers as rated tokens; else None."""
+    ids = list(getattr(choice, 'token_ids', None) or [])
+    rated = getattr(getattr(choice, 'logprobs', None), 'content', None) or []
+    for i, item in enumerate(rated):
+        tops = [[getattr(top, 'token', ''), getattr(top, 'logprob', None)] for top in (getattr(item, 'top_logprobs', None) or [])]
+        view.append([part, ids[i] if len(ids) == len(rated) else None, getattr(item, 'token', ''), getattr(item, 'logprob', None), tops])
 
 
 def _with_sampling(params):
@@ -250,6 +270,7 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     sent = {}                                                    # the thinking control, and the settings, as the request carried them
     # the reply's tokens, where they are asked for: None otherwise, and the request is then exactly what it always was
     capture = {'prompt_token_ids': None, 'completion_token_ids': [], 'completion_logprobs': [], 'weight_versions': None} if getattr(_props_local, 'capture', False) else None
+    view = [] if getattr(_props_local, 'choices', 0) else None    # the token view's rows, where it asks: each token with its choices
 
     openai_client = init(api_keys)
     
@@ -317,6 +338,8 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
                 reasoning_text = _reasoning_delta_text(delta) if delta else None
                 if reasoning_text:                              # the model's thinking: the pane's reasoning block, never the answer
                     output_manager.print_wrapper(reasoning_text, end='', flush=True, chain_id=chain_id, thought=True)
+                if view is not None:                            # the piece's tokens, marked by what the piece carried
+                    _take_choices(view, chunk.choices[0], 't' if reasoning_text else 'a' if delta and delta.content else '')
                     
                 # Handle content
                 if delta and delta.content:
@@ -374,6 +397,8 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id: s
     if capture is not None:                                     # whole when the prompt's ids are there and the three counts agree: ids, probabilities, the server's own
         capture['capture_complete'] = bool(capture['prompt_token_ids']) and len(capture['completion_token_ids']) == len(capture['completion_logprobs']) == usage_completion > 0
         prompt_cache.record_meta(token_capture=capture)
+    if view is not None:                                        # whole when every token the server counted came with its rating
+        prompt_cache.record_meta(token_view={'tokens': view, 'whole': len(view) == usage_completion > 0})
     if finish == 'length':                                      # the page's line, the log, and `truncated` for the session
         resilience.report_truncation(model, max_tokens, output_manager, chain_id)
     return full_reply_content, messages, prompt_tokens_used, completion_tokens_used, total_tokens_used, elapsed_time, tokens_per_second

@@ -44,12 +44,28 @@
                                 </div>
                                 <div class="section-content" id="userInstructions"></div>
                             </div>
+                            <div class="tk-strip" id="tokenStrip" style="display: none"></div>
+                            <div class="instructions-section" id="thinkingSection" style="display: none">
+                                <div class="section-header" data-section="thinking">
+                                    <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                    <span id="thinkingLabel">Thinking</span>
+                                    <button class="copy-btn" data-section="thinking" title="Copy to clipboard">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="section-content" id="thinkingInstructions"></div>
+                            </div>
                             <div class="instructions-section">
                                 <div class="section-header" data-section="reply">
                                     <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <polyline points="6 9 12 15 18 9"></polyline>
                                     </svg>
-                                    <span>Reply (what the seat wrote back)</span>
+                                    <span id="replyLabel">Reply (what the seat wrote back)</span>
                                     <button class="copy-btn" data-section="reply" title="Copy to clipboard">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
@@ -93,6 +109,15 @@
             });
         });
         
+        // a token, or a row of the strip's least sure, opens that token's choices; any other click in the dialog shuts them
+        modal.addEventListener('click', function(e) {
+            const row = e.target.closest('.tk-least');
+            const token = row ? Array.from(modal.querySelectorAll('.tk')).find(t => t.dataset.part === row.dataset.part && t.dataset.i === row.dataset.i) : e.target.closest('.tk');
+            if (token && row && typeof token.scrollIntoView === 'function') token.scrollIntoView({ block: 'center' });
+            if (token) openChoices(token, !!row);
+            else if (!e.target.closest('.tk-choices')) closeChoices();
+        });
+
         // Copy buttons
         modal.querySelectorAll('.copy-btn').forEach(btn => {
             btn.addEventListener('click', function(e) {
@@ -126,6 +151,7 @@
         userContent.innerHTML = '<div class="loading">Loading...</div>';
         replyContent.innerHTML = '<div class="loading">Loading...</div>';
         delete replyContent.dataset.rawContent;              // nothing of the call shown before is left to copy
+        showTokens(null);
         
         try {
             const response = await window.authService.fetch(
@@ -148,6 +174,7 @@
             systemContent.dataset.rawContent = data.system;
             userContent.dataset.rawContent = data.user;
             if (data.reply) replyContent.dataset.rawContent = data.reply;
+            showTokens(data.tokens);
             
         } catch (error) {
             console.error('Error fetching instructions:', error);
@@ -182,6 +209,112 @@
     function formatReply(content) {
         if (!content) return '<div class="empty">The run log holds no reply for this call</div>';
         return `<div class="instruction-content">${escapeHtml(content)}</div>`;
+    }
+
+    // ---- the token view (0423, docs/TOKEN_VIEW_DESIGN.md) ------------------------------------------------------------
+    // A call whose tokens were kept - the Analyst's, on a server that runs the model itself, with the switch on - shows
+    // what the model wrote token by token: its thinking, then its reply, each token in the colour of the share the model
+    // gave it. A strip over the two says what the colours mean and names the tokens the model was least sure of; a
+    // click on a token lists the choices it had there. A call without tokens is shown as before: its reply as text.
+    let kept = null;                       // the tokens of the call on screen - { thinking, reply, whole } - or null
+    let box = null;                        // the choices of the token that was clicked, where they are open
+    const WORDS = {
+        thinking: n => `Thinking (${n} ${n === 1 ? 'token' : 'tokens'})`, reply: 'Reply (what the seat wrote back)',
+        replyOf: n => `Reply (${n} ${n === 1 ? 'token' : 'tokens'})`,
+        means: 'The colour shows how sure the model was of each token. Click a token for its other choices.',
+        sure: 'sure', unsure: 'unsure', least: 'Least sure', also: 'also', written: 'written', part: { thinking: 'thinking', reply: 'reply' },
+        where: (part, i, n) => `${part} \u00b7 token ${i + 1} of ${n}`,
+        notWhole: 'Some tokens of this call came without their numbers.'
+    };
+    const pct = share => Math.round(share * 100) + '%';
+    const quoted = text => '"' + text.replace(/\n/g, '\u21b5') + '"';        // a token as it is named: its spaces kept, a line's end as a mark
+
+    // A share as the two numbers the stylesheet colours a token by: the hue - green where the model was sure, through
+    // yellow, to red where it was not - and the strength, faint to strong the same way
+    function tint(share) {
+        const p = Math.max(0, Math.min(1, share));
+        const hue = p >= 0.5 ? 45 + (p - 0.5) * 180 : Math.max(0, (p - 0.2) * 150);
+        return `--tk-h:${Math.round(hue)};--tk-a:${Math.min(0.52, 0.1 + (1 - p) * 0.55).toFixed(2)}`;
+    }
+
+    // A part of what the model wrote, token by token: each token its own piece, a line's end shown where it was written
+    function tokensHtml(part, list) {
+        return '<div class="instruction-content tk-run">' + list.map((t, i) =>
+            `<span class="tk" data-part="${part}" data-i="${i}"` + (typeof t[1] === 'number' ? ` style="${tint(t[1])}"` : '') + '>'
+            + escapeHtml(t[0]).replace(/\n/g, '\u21b5\n') + '</span>').join('') + '</div>';
+    }
+
+    // The strip: what the colours mean, the scale, and the three tokens with the lowest share - a blank or a line's end
+    // is none of them - each with the other choices the model had
+    function stripHtml(tokens) {
+        const all = [];
+        ['thinking', 'reply'].forEach(part => (tokens[part] || []).forEach((t, i) => { if (typeof t[1] === 'number' && t[0].trim()) all.push({ part, i, t }); }));
+        const least = all.sort((a, b) => a.t[1] - b.t[1]).slice(0, 3);
+        const scale = [0.99, 0.8, 0.6, 0.4, 0.2].map(p => `<span class="tk-swatch" style="${tint(p)}"></span>`).join('');
+        const row = x => {
+            const others = (x.t[2] || []).filter(c => c[0] !== x.t[0] && typeof c[1] === 'number').slice(0, 2);
+            return `<button type="button" class="tk-least" data-part="${x.part}" data-i="${x.i}"><span class="w">${WORDS.part[x.part]}</span>`
+                + `<span class="tk-chip" style="${tint(x.t[1])}">${escapeHtml(quoted(x.t[0]))}</span><span class="p">${pct(x.t[1])}</span>`
+                + (others.length ? `<span class="k">${WORDS.also}</span><span class="o">${others.map(c => escapeHtml(quoted(c[0])) + ' ' + pct(c[1])).join('   ')}</span>` : '') + '</button>';
+        };
+        return `<div class="tk-means"><span class="t">${WORDS.means}</span><span class="k">${WORDS.sure}</span><span class="tk-scale" aria-hidden="true">${scale}</span><span class="k">${WORDS.unsure}</span></div>`
+            + (least.length ? `<div class="tk-leasts"><span class="hd">${WORDS.least}</span><div class="rows">${least.map(row).join('')}</div></div>` : '')
+            + (tokens.whole ? '' : `<div class="tk-note">${WORDS.notWhole}</div>`);
+    }
+
+    // The call's tokens on screen, or none: the strip, the thinking's section, the reply token by token. With tokens the
+    // two prompts are shut, so that what the model wrote is in view - a click opens one -; without, all is as it was
+    function showTokens(tokens) {
+        const modal = document.getElementById('agentInstructionsModal'), strip = document.getElementById('tokenStrip');
+        const section = document.getElementById('thinkingSection'), thinking = document.getElementById('thinkingInstructions');
+        closeChoices();
+        kept = tokens && ((tokens.thinking || []).length || (tokens.reply || []).length) ? { thinking: tokens.thinking || [], reply: tokens.reply || [], whole: !!tokens.whole } : null;
+        const thought = kept ? kept.thinking.length : 0, said = kept ? kept.reply.length : 0;
+        modal.classList.toggle('tokens', !!kept);
+        strip.style.display = kept ? '' : 'none';
+        strip.innerHTML = kept ? stripHtml(kept) : '';
+        section.style.display = thought ? '' : 'none';
+        thinking.innerHTML = thought ? tokensHtml('thinking', kept.thinking) : '';
+        if (thought) thinking.dataset.rawContent = kept.thinking.map(t => t[0]).join(''); else delete thinking.dataset.rawContent;
+        document.getElementById('thinkingLabel').textContent = thought ? WORDS.thinking(thought) : 'Thinking';
+        document.getElementById('replyLabel').textContent = said ? WORDS.replyOf(said) : WORDS.reply;
+        if (said) document.getElementById('replyInstructions').innerHTML = tokensHtml('reply', kept.reply);
+        modal.querySelectorAll('.instructions-section').forEach(s => {
+            const of = s.querySelector('.section-header').dataset.section;
+            s.classList.toggle('collapsed', !!kept && (of === 'system' || of === 'user'));
+        });
+    }
+
+    function closeChoices() {
+        if (box) box.remove();
+        box = null;
+        const modal = document.getElementById('agentInstructionsModal');
+        if (modal) modal.querySelectorAll('.picked').forEach(t => t.classList.remove('picked'));
+    }
+
+    // A token's choices: where it stands, the tokens the model rated highest there with their shares, and which was
+    // written - listed too where it was none of them. A second click on the token shuts them; `stay` keeps them open
+    function openChoices(el, stay) {
+        const part = el.dataset.part, i = Number(el.dataset.i), t = kept && kept[part] && kept[part][i];
+        const again = el.classList.contains('picked');
+        closeChoices();
+        if (!t || (again && !stay)) return;
+        const rows = (t[2] || []).filter(c => typeof c[1] === 'number').slice(0, 3).map(c => ({ text: c[0], share: c[1], written: c[0] === t[0] }));
+        if (!rows.some(r => r.written) && typeof t[1] === 'number') rows.push({ text: t[0], share: t[1], written: true });
+        box = document.createElement('div');
+        box.className = 'tk-choices';
+        box.innerHTML = `<div class="at">${WORDS.where(WORDS.part[part], i, kept[part].length)}</div>` + rows.map(r =>
+            `<div class="row"><span class="c">${escapeHtml(quoted(r.text))}</span><span class="p">${pct(r.share)}</span>`
+            + `<span class="bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.share * 72))}px"></i></span>`
+            + (r.written ? `<span class="tag">${WORDS.written}</span>` : '') + '</div>').join('');
+        el.classList.add('picked');
+        const body = el.closest('.agent-instructions-body');
+        body.appendChild(box);
+        if (typeof el.getBoundingClientRect === 'function') {     // under the token, and inside the dialog
+            const a = el.getBoundingClientRect(), b = body.getBoundingClientRect();
+            box.style.left = Math.max(8, Math.min(a.left - b.left + body.scrollLeft, body.clientWidth - 336)) + 'px';
+            box.style.top = (a.bottom - b.top + body.scrollTop + 5) + 'px';
+        }
     }
 
     // Highlight XML tags
@@ -241,7 +374,7 @@
     }
     
     // what the page says when a section has been copied (0422: the reply is one of them)
-    const COPIED = { system: 'System prompt copied', user: 'Turn prompt copied', reply: 'Reply copied' };
+    const COPIED = { system: 'System prompt copied', user: 'Turn prompt copied', thinking: 'Thinking copied', reply: 'Reply copied' };
 
     // Copy to clipboard
     function copyToClipboard(section) {

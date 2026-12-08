@@ -323,10 +323,13 @@ class ModelManager:
 
     def llm_stream(self, prompt_manager, log_and_call_manager, output_manager, messages: str, agent: str = None,
                    chain_id: str = None, tools: str = None, reasoning_models: list = None,
-                   reasoning_effort: str = None, stop_event: threading.Event = None, label: str = None, tokens: bool = False):
+                   reasoning_effort: str = None, stop_event: threading.Event = None, label: str = None, tokens: bool = False,
+                   choices: int = 0):
         # label: the name the call is logged and its usage recorded under, when a role runs on another seat's model
         # (2026-11-15: the Pathfinder on the analyst's seat). A chain's log counts a seat's calls by this name.
         # tokens: the reply's tokens are asked for (2.10.0, docs/TRAINING_DESIGN.md section 14): for an adapter that can (vLLM)
+        # choices: how many of the model's highest-rated tokens are asked for at each place of the reply, for the page's
+        # token view (docs/TOKEN_VIEW_DESIGN.md section 4); 0: none. For the same adapter
         timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
 
         model, provider, max_tokens, temperature, response_format, api_type = self._init(agent)
@@ -391,6 +394,9 @@ class ModelManager:
             _set_capture = getattr(provider_module, 'set_token_capture', None)
             if _set_capture:                                   # every call says so, so that the wish of one call is not the next one's
                 _set_capture(tokens)
+            _set_choices = getattr(provider_module, 'set_token_choices', None)
+            if _set_choices:                                   # ... and so for the token view's wish
+                _set_choices(choices)
 
             # TURN-LEVEL RETRY ON A TRANSPORT DEATH.
             #

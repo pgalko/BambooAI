@@ -315,12 +315,82 @@ check('the Dataset cache dialog\'s Load hears how an Intervals.icu load goes thr
       await global.window.showAgentInstructions('Analyst', '71', '9');
       const failed = shown();
       console.error = realError; console.log = realLog2;
-      check('prompt viewer, driven (0422): a card\'s button opens the prompt and the reply of that call - three sections in the order of the exchange, under a head that names both; the reply stands as the model wrote it, its marks, its code\'s indentation and a tag-like word as text, with none of the prompts\' formatting; its copy button copies it as written and the page says what was copied; a call without a reply says so and leaves nothing to copy; a failed load says so in each section',
-        first.title === 'Prompt and reply - Analyst (call 2 of 5)' && JSON.stringify(first.sections) === JSON.stringify(['system', 'user', 'reply']) && asked[0] === '/api/agent-instructions/71/Analyst?call=2'
+      check('prompt viewer, driven (0422): a card\'s button opens the prompt and the reply of that call - its sections in the order of the exchange, the thinking\'s out of sight, under a head that names both; the reply stands as the model wrote it, its marks, its code\'s indentation and a tag-like word as text, with none of the prompts\' formatting; its copy button copies it as written and the page says what was copied; a call without a reply says so and leaves nothing to copy; a failed load says so in each section',
+        first.title === 'Prompt and reply - Analyst (call 2 of 5)' && JSON.stringify(first.sections) === JSON.stringify(['system', 'user', 'thinking', 'reply']) && at('thinkingSection').style.display === 'none' && at('tokenStrip').style.display === 'none' && asked[0] === '/api/agent-instructions/71/Analyst?call=2'
         && first.texts[2] === REPLY && first.texts[0].includes('the <contract>') && first.texts[1] === 'TASK: turn 2' && !first.html.includes('<b>') && !first.html.includes('<br') && first.html.includes('&lt;b&gt;step&lt;/b&gt; &amp; more')
         && JSON.stringify(copied) === JSON.stringify([REPLY, 'TASK: turn 2']) && JSON.stringify(toasts) === JSON.stringify(['Reply copied', 'Turn prompt copied'])
         && none === 'The run log holds no reply for this call' && failed[2] === 'Failed to load the reply' && failed[0] === 'Failed to load instructions',
         JSON.stringify({ first, copied, toasts, none, failed, asked }));
+    } finally {
+      console.error = realError; console.log = realLog2; global.window = realWindow;
+      if (realNavigator) Object.defineProperty(global, 'navigator', realNavigator); else delete global.navigator;
+    }
+  }
+  // the token view in the prompt viewer, driven (0423): a call whose tokens were kept is shown token by token
+  {
+    const pdoc = makeDocument(), realWindow = global.window, realNavigator = Object.getOwnPropertyDescriptor(global, 'navigator'), toasts = [], copied = [];
+    pdoc.readyState = 'complete';
+    const T = (text, share, others) => [text, share, [[text, share]].concat(others || [])];
+    const TOKENS = { whole: true,
+      thinking: [T('Mean', 0.58, [['Should', 0.17], ['Use', 0.09]]), T(' or', 0.97), T(' median', 0.4, [[' mean', 0.37], [' trimmed', 0.09]]), T('?', 0.98)],
+      reply: [T('###', 0.999), T('STEP', 0.98), T('###', 0.98), T('\n', 0.32), T('I', 0.92), T(' use', 0.8), T(' the', 0.95), T(' median', 0.96, [[' mean', 0.02], [' middle', 0.01]]), T('\n', 0.97),
+              ['<b>', null, []], [' x', 0.2, [[' y', 0.5], [' z', 0.25], [' w', 0.03]]]] };
+    let served = { system: 's', user: 'u', reply: '###STEP###\nI use the median\n<b> x', call: 2, calls: 5, tokens: TOKENS };
+    global.document = pdoc;
+    global.window = { authService: { fetch: async () => ({ ok: served !== null, json: async () => served }) }, showSystemMessage: t => toasts.push(t) };
+    Object.defineProperty(global, 'navigator', { value: { clipboard: { writeText: async t => { copied.push(t); } } }, configurable: true, writable: true });
+    const realError = console.error, realLog2 = console.log; console.error = console.log = () => {};
+    const file = path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'agent-instructions.js');
+    delete require.cache[require.resolve(file)]; require(file);
+    const at = id => pdoc.getElementById(id), modal = at('agentInstructionsModal'), every = sel => Array.from(pdoc.querySelectorAll(sel)), run = id => Array.from(at(id).querySelectorAll('.tk'));
+    const click = target => (modal.listeners.click || []).forEach(fn => fn({ target, stopPropagation() {} }));
+    const folded = () => every('.instructions-section').filter(s => s.classList.contains('collapsed')).map(s => s.querySelector('.section-header').dataset.section);
+    const open = () => every('.tk-choices').map(b => ({ at: b.querySelector('.at').textContent, rows: Array.from(b.querySelectorAll('.row')).map(r => r.textContent), picked: every('.picked').map(t => t.textContent) }));
+    const press = async section => { const b = every('.copy-btn').filter(x => x.dataset.section === section)[0]; (b.listeners.click || []).forEach(fn => fn({ stopPropagation() {}, target: b })); await new Promise(r => setImmediate(r)); };
+    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    try {
+      await global.window.showAgentInstructions('Analyst', '71', '2');
+      const strip = at('tokenStrip');
+      const seen = { cls: modal.classList.contains('tokens'), strip: strip.style.display, section: at('thinkingSection').style.display, labels: [at('thinkingLabel').textContent, at('replyLabel').textContent],
+        folded: folded(), thinking: run('thinkingInstructions').map(t => [t.textContent, t.getAttribute('style') || null]), reply: run('replyInstructions').map(t => [t.textContent, t.getAttribute('style') || null]),
+        html: at('replyInstructions').innerHTML, means: strip.querySelector('.tk-means').textContent, scale: strip.querySelectorAll('.tk-swatch').length,
+        least: Array.from(strip.querySelectorAll('.tk-least')).map(r => r.textContent), note: strip.querySelectorAll('.tk-note').length };
+      click(run('thinkingInstructions')[2]); const one = open();
+      click(run('thinkingInstructions')[2]); const shut = open().length;
+      click(strip.querySelectorAll('.tk-least')[0]); const two = open();
+      click(strip.querySelectorAll('.tk-least')[0]); const stays = open().length;
+      click(strip.querySelector('.tk-means')); const away = open().length;
+      await press('thinking');
+      served = { system: 's', user: 'u', reply: 'plain reply', call: 3, calls: 5, tokens: null };
+      await global.window.showAgentInstructions('Analyst', '71', '3');
+      const plain = { cls: modal.classList.contains('tokens'), strip: strip.style.display, section: at('thinkingSection').style.display, label: at('replyLabel').textContent, folded: folded(),
+        reply: at('replyInstructions').textContent, tokens: every('.tk').length };
+      await press('thinking');
+      served = { system: 's', user: 'u', reply: 'x', call: 4, calls: 5, tokens: { whole: false, thinking: [], reply: [T('x', 0.5)] } };
+      await global.window.showAgentInstructions('Analyst', '71', '4');
+      const part = { section: at('thinkingSection').style.display, note: Array.from(strip.querySelectorAll('.tk-note')).map(n => n.textContent), label: at('replyLabel').textContent, least: strip.querySelectorAll('.tk-least').length };
+      served = null;
+      await global.window.showAgentInstructions('Analyst', '71', '5');
+      const lost = { cls: modal.classList.contains('tokens'), strip: strip.style.display, tokens: every('.tk').length, reply: at('replyInstructions').textContent, folded: folded() };
+      console.error = realError; console.log = realLog2;
+      const styles = Object.fromEntries(seen.thinking.concat(seen.reply));
+      check('token view, driven (0423): a call whose tokens were kept shows the strip, the thinking as a section of its own and the reply, each token a piece of its own in the order written - the two heads say how many - with the two prompts shut; a token carries the two numbers its colour is made of, the hue and the strength, by the share the model gave it, and a token without a share carries none; a line\'s end is shown where it was written, and a tag-like token is text',
+        seen.cls && seen.strip === '' && seen.section === '' && same(seen.labels, ['Thinking (4 tokens)', 'Reply (11 tokens)']) && same(seen.folded, ['system', 'user'])
+        && seen.thinking.map(t => t[0]).join('') === 'Mean or median?' && seen.reply.map(t => t[0]).join('') === '###STEP###\u21b5\nI use the median\u21b5\n<b> x'
+        && styles['Mean'] === '--tk-h:59;--tk-a:0.33' && styles[' or'] === '--tk-h:130;--tk-a:0.12' && seen.thinking[2][1] === '--tk-h:30;--tk-a:0.43' && styles[' x'] === '--tk-h:0;--tk-a:0.52'
+        && seen.reply[0][1] === '--tk-h:135;--tk-a:0.10' && styles['<b>'] === null && seen.html.includes('&lt;b&gt;') && !seen.html.includes('<b>')
+        && seen.thinking.concat(seen.reply).every(t => t[1] === null || /^--tk-h:\d+;--tk-a:0\.\d\d$/.test(t[1])), JSON.stringify(seen));
+      check('token view, driven: the strip says what the colours mean, shows the scale in five steps, and names the three tokens the model was least sure of - a line\'s end, however unsure, is none of them - each with where it stands, its share and the other choices the model had',
+        seen.means === 'The colour shows how sure the model was of each token. Click a token for its other choices.sureunsure' && seen.scale === 5 && seen.note === 0
+        && same(seen.least, ['reply" x"20%also" y" 50%   " z" 25%', 'thinking" median"40%also" mean" 37%   " trimmed" 9%', 'thinking"Mean"58%also"Should" 17%   "Use" 9%']), JSON.stringify([seen.means, seen.least]));
+      check('token view, driven: a click on a token lists the choices the model had there - where the token stands, each choice with its share, the written one marked - and marks the token; a second click shuts them. A row of the least sure opens the choices of its token, and keeps them open when pressed again; a token that was none of the model\'s first three is listed after them, as written; a click elsewhere in the dialog shuts the choices',
+        same(one, [{ at: 'thinking \u00b7 token 3 of 4', rows: ['" median"40%written', '" mean"37%', '" trimmed"9%'], picked: [' median'] }]) && shut === 0
+        && same(two, [{ at: 'reply \u00b7 token 11 of 11', rows: ['" y"50%', '" z"25%', '" w"3%', '" x"20%written'], picked: [' x'] }]) && stays === 1 && away === 0, JSON.stringify([one, shut, two, stays, away]));
+      check('token view, driven: the thinking is copied as written, and the page says so; a call without tokens is shown as before - no strip, no thinking, the prompts open, the reply as text, nothing of the thinking left to copy; tokens that did not come whole are shown with a line that says so, and a call without thinking has no section for it; a call that cannot be read says so, and nothing of the call shown before is left on screen',
+        same(copied, ['Mean or median?']) && same(toasts, ['Thinking copied'])
+        && same(plain, { cls: false, strip: 'none', section: 'none', label: 'Reply (what the seat wrote back)', folded: [], reply: 'plain reply', tokens: 0 })
+        && same(part, { section: 'none', note: ['Some tokens of this call came without their numbers.'], label: 'Reply (1 token)', least: 1 })
+        && same(lost, { cls: false, strip: 'none', tokens: 0, reply: 'Failed to load the reply', folded: [] }), JSON.stringify([copied, toasts, plain, part, lost]));
     } finally {
       console.error = realError; console.log = realLog2; global.window = realWindow;
       if (realNavigator) Object.defineProperty(global, 'navigator', realNavigator); else delete global.navigator;

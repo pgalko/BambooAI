@@ -790,7 +790,39 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 /* ---- the prompt viewer (#agentInstructionsModal, built by agent-instructions.js): agent-instructions.css is retired ---- */
 #agentInstructionsModal { display: none; position: fixed; inset: 0; background: var(--scrim); align-items: center; justify-content: center; z-index: 1000; padding: 24px; }
 #agentInstructionsModal .ui-dlg { width: min(960px, 100%); max-height: min(88vh, 900px); }
-#agentInstructionsModal .agent-instructions-body { display: flex; flex-direction: column; gap: 10px; }
+#agentInstructionsModal .agent-instructions-body { display: flex; flex-direction: column; gap: 10px; position: relative; }
+/* the token view (0423, docs/TOKEN_VIEW_DESIGN.md): a call's thinking and reply token by token, each tinted by the share the model gave it; the strip over
+   them; a token's choices. The tint is the scale of tokens.css at the hue and the strength the page sets on the token */
+#agentInstructionsModal.tokens #thinkingInstructions, #agentInstructionsModal.tokens #replyInstructions { max-height: none; color: var(--text-primary); }
+#agentInstructionsModal .tk-run { line-height: 1.85; }
+#agentInstructionsModal .tk, #agentInstructionsModal .tk-chip, #agentInstructionsModal .tk-swatch { border-radius: 3px; background: hsl(var(--tk-h, 135) var(--tk-s) var(--tk-l) / var(--tk-a, 0)); }
+#agentInstructionsModal .tk { padding: 1px 0; margin-right: 1px; cursor: pointer; }
+#agentInstructionsModal .tk:hover, #agentInstructionsModal .tk.picked { outline: 1.5px solid var(--c-model); }
+#agentInstructionsModal .tk-strip { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-primary); font-size: var(--fs-meta); color: var(--text-secondary); }
+#agentInstructionsModal .tk-means { display: flex; align-items: center; gap: 8px; }
+#agentInstructionsModal .tk-means .t { flex: 1; color: var(--text-primary); }
+#agentInstructionsModal .tk-means .k, #agentInstructionsModal .tk-least .k { font-size: var(--fs-small); color: var(--text-tertiary); }
+#agentInstructionsModal .tk-scale { display: flex; gap: 2px; }
+#agentInstructionsModal .tk-swatch { width: 22px; height: 14px; }
+#agentInstructionsModal .tk-leasts { display: flex; align-items: flex-start; gap: 12px; }
+#agentInstructionsModal .tk-leasts .hd { flex: 0 0 76px; padding-top: 5px; font-size: var(--fs-small); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-tertiary); }
+#agentInstructionsModal .tk-leasts .rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#agentInstructionsModal .tk-least { display: flex; align-items: center; gap: 10px; height: 24px; padding: 0 6px; border: none; border-radius: var(--r-1); background: var(--row-select-bg); font-family: var(--font-ui); font-size: var(--fs-meta); text-align: left; color: var(--text-primary); cursor: pointer; }
+#agentInstructionsModal .tk-least:hover { background: var(--bg-tertiary); }
+#agentInstructionsModal .tk-least .w { flex: 0 0 56px; font-size: var(--fs-small); color: var(--text-tertiary); }
+#agentInstructionsModal .tk-least .tk-chip, #agentInstructionsModal .tk-least .o, #agentInstructionsModal .tk-choices .c { font-family: var(--font-mono); white-space: pre; }
+#agentInstructionsModal .tk-least .tk-chip { padding: 0 3px; line-height: 19px; }
+#agentInstructionsModal .tk-least .p { flex: 0 0 34px; text-align: right; }
+#agentInstructionsModal .tk-least .o { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+#agentInstructionsModal .tk-note { font-size: var(--fs-small); color: var(--text-tertiary); }
+#agentInstructionsModal .tk-choices { position: absolute; z-index: 5; width: 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-secondary); box-shadow: var(--shadow-medium); font-family: var(--font-ui); font-size: var(--fs-meta); color: var(--text-primary); }
+#agentInstructionsModal .tk-choices .at { font-size: var(--fs-small); color: var(--text-tertiary); }
+#agentInstructionsModal .tk-choices .row { display: flex; align-items: center; gap: 8px; height: 24px; }
+#agentInstructionsModal .tk-choices .c { flex: 0 0 110px; overflow: hidden; text-overflow: ellipsis; }
+#agentInstructionsModal .tk-choices .p { flex: 0 0 34px; text-align: right; }
+#agentInstructionsModal .tk-choices .bar { flex: 0 0 72px; height: 6px; border-radius: 3px; background: var(--bg-tertiary); }
+#agentInstructionsModal .tk-choices .bar i { display: block; height: 6px; border-radius: 3px; background: var(--text-tertiary); }
+#agentInstructionsModal .tk-choices .tag { margin-left: auto; font-size: var(--fs-small); color: var(--text-tertiary); }
 #agentInstructionsModal .instructions-section { border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-primary); }
 #agentInstructionsModal .section-header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: var(--fs-meta); color: var(--text-secondary); cursor: pointer; user-select: none; }
 #agentInstructionsModal .section-header span { flex: 1; }

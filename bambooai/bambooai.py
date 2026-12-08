@@ -18,7 +18,7 @@ import time
 
 import pandas as pd
 
-from bambooai import log_manager, web_output_manager, utils, executor_client, code_executor, dictation, documents, reading, training, web_search
+from bambooai import log_manager, web_output_manager, utils, executor_client, code_executor, dictation, documents, reading, token_view, training, web_search
 from bambooai.models import ModelManager
 from analyst import Session, Budget, NotebookStore
 from analyst import context as context_mod
@@ -89,6 +89,7 @@ class BambooAI:
         self.figures, self.plain_steps, self.episode = True, True, None
         self.locked = None                # training mode: what was last locked from the Data tab (bambooai/training.py), for a run's record
         self.tokens = False               # a runner's `--tokens`: the Analyst's own calls ask the model's server for their tokens
+        self.token_view = token_view.on() # the page's token view (docs/TOKEN_VIEW_DESIGN.md): those calls ask for each token's choices too
         self._mode_label = 'Deep'
         self.df = df
         self.df_id = df_id
@@ -266,7 +267,8 @@ class BambooAI:
                                agent=seat or (self._review_seat() if review else (self._rewrite_seat() if rewrite or plain else (self._figures_seat() if figures else self._seat()))),
                                chain_id=chain,
                                reasoning_models=self.reasoning_models, **({"reasoning_effort": effort} if effort else {}),
-                               **({"label": label} if label else {}), **({"tokens": True} if self.tokens and step == "turn" else {}))
+                               **({"label": label} if label else {}), **({"tokens": True} if self.tokens and step == "turn" else {}),
+                               **({"choices": token_view.CHOICES} if self.token_view and step == "turn" else {}))
         if isinstance(text, tuple):
             text = text[0]
         # whether the reply was cut at the seat's max_tokens (the model layer records it per request; 2026-10-06: a turn

@@ -7,6 +7,7 @@ import os
 from flask import request, Blueprint, jsonify
 from auth import requires_auth, get_current_user_id
 from logger_config import get_logger
+from bambooai import token_view
 
 agent_instructions_bp = Blueprint('agent_instructions', __name__)
 logger = get_logger(__name__)
@@ -80,6 +81,9 @@ def get_agent_instructions(chain_id, agent_name):
                 # reply that is not text as JSON
                 reply = entry.get('content')
                 reply = reply if isinstance(reply, str) else '' if reply is None else json.dumps(reply, ensure_ascii=False, default=str)
+                # the call's tokens, where the token view kept them (0423): its thinking and its reply token by token,
+                # each with the share the model gave it and the choices it had; null where none were kept
+                tokens = token_view.read(os.path.join('logs', user_id), chain_id, entry.get('token_view'))
 
                 return jsonify({
                     'success': True,
@@ -87,6 +91,7 @@ def get_agent_instructions(chain_id, agent_name):
                     'system': system_prompt,
                     'user': user_prompt,
                     'reply': reply,
+                    'tokens': tokens,
                     'timestamp': entry.get('timestamp'),
                     'model': entry.get('model'),
                     'call': min(wanted, len(matches)),

@@ -504,6 +504,46 @@ check("with the tokens not asked for no line carries any, and the summary says s
       len(lines) >= 2 and all(ln["token_capture"] is None for ln in lines) and summary["config_snapshot"]["switches"]["tokens"] is False, summary["config_snapshot"]["switches"])
 
 
+# ---------------------------------------------------------------------------------------------------- the page's token view (0423)
+from bambooai import token_view as TV  # noqa: E402
+
+
+def viewed(chain):
+    """A chain's calls in the run log, and the lines of the chain's tokens' file."""
+    with open(HOST.log_and_call_manager.run_log_file_path, encoding="utf-8") as fh:
+        entries = [e for e in json.load(fh) if str(e.get("chain_id")) == str(chain)]
+    path = os.path.join(HOST.log_and_call_manager.log_dir, TV.FOLDER, f"{chain}.jsonl")
+    if not os.path.exists(path):
+        return entries, []
+    with open(path, encoding="utf-8") as fh:
+        return entries, [json.loads(ln) for ln in fh]
+
+
+HOST.token_view = True                                       # as BAMBOO_TOKEN_VIEW=on has a host made (docs/TOKEN_VIEW_DESIGN.md, section 4)
+lines, summary, a_run, calls = run([("I look at the size first.", COUNT), act("READ D1 the wet season"), REPORT])
+entries, kept = viewed(HOST.chain_id)
+marked = [e for e in entries if e.get("token_view")]
+shown = [TV.read(HOST.log_and_call_manager.log_dir, HOST.chain_id, e["token_view"]) for e in marked]
+check("with the token view on, each of the Analyst's own calls has its tokens kept in the chain's file, and the run log's entry of the call keeps the mark of their line: read "
+      "back, the reply's tokens make up the reply as the log holds it, each with its three choices, the written one among them; no other call asks - not the Reader's, not "
+      "the figures step's, not the steps in plain words",
+      len(marked) == 3 and [e["agent"] for e in marked] == ["Analyst"] * 3 and [k["mark"] for k in kept] == [e["token_view"] for e in marked] and len(entries) > 3
+      and all(s["whole"] and "".join(t[0] for t in s["reply"]) == e["content"] for s, e in zip(shown, marked))
+      and all(len(t[2]) == TV.CHOICES and t[2][0][0] == t[0] for s in shown for t in s["thinking"] + s["reply"]),
+      ([(e["agent"], e.get("token_view")) for e in entries], kept[:1]))
+check("the run's record is what it is without the token view: no line of it carries a token, and none carries a capture, which a run's --tokens did not ask for",
+      all("token_view" not in ln and ln["token_capture"] is None for ln in lines) and summary["config_snapshot"]["switches"]["tokens"] is False, [list(ln) for ln in lines][:1])
+HOST.tokens = True
+lines, summary, a_run, calls = run([COUNT, REPORT])
+entries, kept = viewed(HOST.chain_id)
+check("asked beside a run's --tokens each has its own: the record's lines carry the capture, whole, and the chain's file the token view's lines",
+      len(kept) == 2 and sum(1 for e in entries if e.get("token_view")) == 2 and all("token_capture" not in e for e in entries)
+      and [bool(ln["token_capture"] and ln["token_capture"]["capture_complete"]) for ln in lines if ln["step"] == "turn"] == [True, True], (kept[:1], [list(e) for e in entries][:1]))
+HOST.tokens = HOST.token_view = False
+lines, summary, a_run, calls = run([COUNT, REPORT])
+entries, kept = viewed(HOST.chain_id)
+check("with the token view off no call has a mark, and the chain has no tokens' file", len(entries) >= 2 and not any("token_view" in e for e in entries) and kept == [],
+      [list(e) for e in entries][:1])
 # ---------------------------------------------------------------------------------------------------- an answer that dropped, and a record that fails
 class Dropped(Exception):
     """A connection that drops in the middle of an answer."""

@@ -335,11 +335,13 @@ check("a seat without sampling sends what it sent before - no extra body beside 
 
 # ---- a reply's tokens (2.10.0, docs/TRAINING_DESIGN.md section 14): asked for where the dispatcher hands the wish over,
 # gathered from the stream's pieces, and noted with whether they came whole
-def piece(ids=(), content=None, reasoning=None, finish=None, prompt=None, versions=None, rated=True):
+def piece(ids=(), content=None, reasoning=None, finish=None, prompt=None, versions=None, rated=True, tops=0):
     """A piece of a stream as a server sends it when the tokens are asked for: on its choice the ids of the piece's tokens
-    and how likely each was rated; with the first piece the prompt's ids."""
+    and how likely each was rated; with the first piece the prompt's ids. `tops`: how many choices the server names at
+    each token, as it does where they are asked for - the written token the first of them."""
     choice = NS(delta=NS(content=content, reasoning=reasoning, tool_calls=None), finish_reason=finish, token_ids=list(ids),
-                logprobs=NS(content=[NS(token=str(i), logprob=-i / 100) for i in ids]) if rated else None)
+                logprobs=NS(content=[NS(token=str(i), logprob=-i / 100, top_logprobs=[NS(token=str(i) + ("", "b", "c")[k], logprob=-(i + k) / 100) for k in range(tops)])
+                                     for i in ids]) if rated else None)
     made = NS(choices=[choice], usage=None)
     if prompt is not None:
         made.prompt_token_ids = list(prompt)
@@ -401,6 +403,61 @@ check("with the tokens not asked for the request is what it always was, and noth
       "logprobs" not in req and "extra_body" not in req and "token_capture" not in pc.last_meta()
       and pc.last_meta().get("request") == {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high"} and out[0] == "\n\n391", (req, pc.last_meta()))
 
+# ---- the choices at each token, for the page's token view (0423, docs/TOKEN_VIEW_DESIGN.md section 4): asked for where the
+# dispatcher hands that wish over, and gathered from the stream's pieces with the part of the reply each token is of
+def viewed(script):
+    """What the adapter notes for the token view of one streamed reply."""
+    pc.reset()
+    stream(MSGS, "high", script=script, **Q4_AS)
+    return pc.last_meta().get("token_view")
+
+
+def row(part, i, tops=3):
+    return [part, i, str(i), -i / 100, [[str(i) + ("", "b", "c")[k], -(i + k) / 100] for k in range(tops)]]
+
+
+# the stream of TOKENS, with three choices at every token
+CHOSEN = [piece(content="", prompt=[11, 12, 13]), piece([21, 22], reasoning="We need", tops=3), piece([23], reasoning=" 391.", tops=3), piece([24], tops=3),
+          piece([25, 26], content="\n\n391", finish="stop", versions={"base": "v3"}, tops=3), usage_chunk(3, 6, 4)]
+ROWS = [row("t", 21), row("t", 22), row("t", 23), row("", 24), row("a", 25), row("a", 26)]
+vm.set_token_choices(3)
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=CHOSEN, **Q4_AS)
+meta = pc.last_meta()
+check("with the choices asked for the request carries logprobs, top_logprobs with their number, and return_token_ids in its extra body; the note of what went out says all "
+      "three; the reply reads as it always did, and nothing is noted for a run's record, which did not ask",
+      req.get("logprobs") is True and req.get("top_logprobs") == 3 and req.get("extra_body") == {"return_token_ids": True}
+      and meta.get("request") == {"temperature": 0, "max_tokens": 16000, "reasoning_effort": "high", "logprobs": True, "top_logprobs": 3, "return_token_ids": True}
+      and out[0] == "\n\n391" and "".join(pane.thought) == "We need 391." and "token_capture" not in meta, (req, meta.get("request")))
+check("the token view's rows: every token in the order written, with the part its piece carried - the thinking, neither for the token that ends it, the answer -, its number, "
+      "its text, how likely it was rated, and the choices the model had there; whole, as many rows as the server counted tokens",
+      meta.get("token_view") == {"tokens": ROWS, "whole": True}, meta.get("token_view"))
+vm.set_token_capture(True)
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=CHOSEN, **Q4_AS)
+both = pc.last_meta()
+vm.set_token_capture(False)
+check("asked beside a run's --tokens the request is one, and each has what it has alone: the record's capture is what it is without the choices, the token view's rows "
+      "what they are without the capture",
+      req.get("logprobs") is True and req.get("top_logprobs") == 3 and req.get("extra_body") == {"return_token_ids": True}
+      and both.get("token_capture") == WHOLE and both.get("token_view") == {"tokens": ROWS, "whole": True}, both)
+unpaired = piece([21, 22], reasoning="We need", tops=3)
+unpaired.choices[0].token_ids = [21]                                   # two rated tokens and one number
+part = [viewed(CHOSEN[:-1] + [usage_chunk(3, 7, 5)]), viewed(CHOSEN[:3] + [piece([24], rated=False)] + CHOSEN[4:]), viewed([CHOSEN[0], unpaired] + CHOSEN[2:]), viewed(TOKENS)]
+check("rows that are not whole say so and hold what came: where the server counted another number of tokens; where a token came without a rating, which leaves no row. A "
+      "piece whose numbers and ratings do not pair up has its tokens kept without a number; a server that names no choices leaves each row's choices empty",
+      [v["whole"] for v in part] == [False, False, True, True] and part[0]["tokens"] == ROWS and part[1]["tokens"] == [r for r in ROWS if r[1] != 24]
+      and part[2]["tokens"] == [["t", None] + r[2:] for r in ROWS[:2]] + ROWS[2:] and part[3]["tokens"] == [r[:4] + [[]] for r in ROWS], part)
+FakeClient.calls.clear(); FakeClient.script[:] = [chunk(content='{"a": 1}', finish="stop")]
+pc.reset()
+vm.llm_call([{"role": "user", "content": "hi"}], "qwen4-35b-a3b", 0.7, 100, None, None)
+check("a call that is not streamed asks for no choices, whatever was wished for the call before it",
+      "logprobs" not in FakeClient.calls[-1] and "top_logprobs" not in FakeClient.calls[-1] and "token_view" not in pc.last_meta(), FakeClient.calls[-1])
+vm.set_token_choices(0)
+pc.reset()
+out, pane, req = stream(MSGS, "high", script=CHOSEN, **Q4_AS)
+check("with the choices not asked for the request is what it always was and nothing is noted for the token view - even where a server sends them",
+      "logprobs" not in req and "top_logprobs" not in req and "extra_body" not in req and "token_view" not in pc.last_meta() and out[0] == "\n\n391", (req, pc.last_meta()))
 # ---- OpenRouter llm_call: the seat's reasoning effort now rides on the non-streaming path too (2026-10-14: the coder on
 # flash spent its whole 16k budget thinking and returned nothing; the Reader and the Promoter paid the same tax unseen)
 om.init = lambda api_keys=None: FakeClient()
@@ -519,6 +576,22 @@ check("ModelManager.llm_stream: a call that asks for its tokens has the wish han
       and "logprobs" not in _asked[1] and "extra_body" not in _asked[1] and _captures.rows[1] is None
       and "logprobs" not in _asked[2] and "return_token_ids" not in _asked[2].get("extra_body", {}) and _captures.rows[2] is None, (_asked, _captures.rows))
 
+# ... and the wish for each token's choices (0423, docs/TOKEN_VIEW_DESIGN.md): handed to a vLLM seat's adapter for the call that
+# asks, and taken back for the next; the log's entry is given the rows; a seat on another provider is asked for nothing
+class _Views:
+    def __init__(self): self.rows = []
+    def write_to_log(self, *a, **k): self.rows.append((k.get("call_meta") or {}).get("token_view"))
+_views, _asked = _Views(), []
+for _agent, _kw, _script in (("Local", {"choices": 3}, CHOSEN), ("Local", {}, CHOSEN), ("Analyst", {"choices": 3}, [chunk(content="x", finish="stop")])):
+    FakeClient.calls.clear(); FakeClient.script[:] = _script
+    _mm.llm_stream(Prompts(), _views, _Pane(), [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}], agent=_agent, chain_id="c",
+                   reasoning_models=["qwen4-35b-a3b"], **_kw)
+    _asked.append(FakeClient.calls[-1])
+check("ModelManager.llm_stream: a call that asks for its tokens' choices has the wish handed to a vLLM seat's adapter, and the log's entry is given the rows; the seat's "
+      "next call, which does not ask, carries none of it; a seat on another provider is asked for nothing",
+      _asked[0].get("top_logprobs") == 3 and _asked[0].get("logprobs") is True and _views.rows[0] == {"tokens": ROWS, "whole": True}
+      and "top_logprobs" not in _asked[1] and "logprobs" not in _asked[1] and _views.rows[1] is None
+      and "top_logprobs" not in _asked[2] and "logprobs" not in _asked[2] and _views.rows[2] is None, (_asked, _views.rows))
 # a call logged under another name than its seat's (2026-11-15, the Pathfinder on the analyst's seat): the seat gives the
 # model and the effort, the label is what the log - and so the usage record - says made the call
 class _Log:

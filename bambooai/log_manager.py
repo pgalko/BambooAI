@@ -6,6 +6,8 @@ from logging.handlers import RotatingFileHandler
 import os
 import threading
 
+from bambooai import token_view
+
 logger = logging.getLogger(__name__)
 
 
@@ -400,6 +402,10 @@ class LogAndCallManager:
             'image_fee': image_fee,
             'audio_fee': audio_fee,
         }
+        view = json_entry.pop('token_view', None)           # the page's token view (docs/TOKEN_VIEW_DESIGN.md): the call's tokens go to a
+        mark = token_view.keep(self.log_dir, chain_id, agent, view) if view else ''    # file of their own beside this log, and
+        if mark:                                            # the entry keeps the mark of their line: no token stands in this log,
+            json_entry['token_view'] = mark                 # nor in a run's record
         if self.record is not None:                         # training mode: the run's record takes the call as the run log does
             self.record.call(json_entry, seat)
         json_entry.pop('token_capture', None)               # a reply's tokens are the record's alone: the run log holds what it always held

@@ -22,6 +22,7 @@ question, the turn number, the cell outputs) and answers from it, so the numbers
 are the numbers the kernel printed.
 """
 import importlib.util
+import math
 import os
 import re
 import threading
@@ -128,6 +129,28 @@ def token_capture(messages, thinking, text):
             "weight_versions": {"scripted": "1"}, "capture_complete": pt > 0 and ct > 0}
 
 
+def set_token_choices(wanted):
+    """The dispatcher's hand-off for the page's token view (docs/TOKEN_VIEW_DESIGN.md), as the vLLM adapter takes it: the
+    next streamed call is asked for so many of the model's choices at each token, or for none."""
+    _wish.choices = int(wanted or 0)
+
+
+def token_view(thinking, text, choices):
+    """What the adapter notes of a reply whose choices were asked for, made up: the reply's words as its tokens - the
+    thinking's, the one that ends the thinking, the answer's -, each with a share that goes by its length and that many
+    choices, the written one first."""
+    def rows(part, body, first):
+        made = []
+        for k, word in enumerate(re.findall(r"\s*\S+|\s+", body)):
+            share = (0.97, 0.88, 0.62, 0.41)[len(word.strip()) % 4]
+            others = [[word, math.log(share)]] + [[f" other{j}", math.log((1 - share) / 2 ** j)] for j in range(1, choices)]
+            made.append([part, first + k, word, math.log(share), others])
+        return made
+    thought = rows("t", thinking, 5000)
+    mark = [["", 5000 + len(thought), "", math.log(0.99), []]] if thought else []
+    return {"tokens": thought + mark + rows("a", text, 5000 + len(thought) + len(mark)), "whole": bool(text)}
+
+
 def set_call_reasoning(effort, reasoning_models):
     """The dispatcher's hand-off for llm_call (2026-10-14): recorded, so the stack walks the real branch - the first
     live pass on 0149 failed in it on an attribute the units had planted by hand."""
@@ -168,4 +191,7 @@ def llm_stream(prompt_manager, log_and_call_manager, output_manager, chain_id, m
     if getattr(_wish, "tokens", False):
         from bambooai.models import prompt_cache            # here: the app is loaded after this module
         prompt_cache.record_meta(token_capture=token_capture(messages, thinking, text))
+    if getattr(_wish, "choices", 0):
+        from bambooai.models import prompt_cache
+        prompt_cache.record_meta(token_view=token_view(thinking, text, _wish.choices))
     return text, list(messages), pt, ct, pt + ct, round(elapsed, 3), round(ct / elapsed, 1)

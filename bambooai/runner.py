@@ -185,6 +185,7 @@ def episode(task, folder, config, data=None, attempt=0, meta=None, time_limit=36
                 url = cli.start_episode_executor(container, label, f"{task['task_id']}/{attempt}")
             host = hosting.BambooAI(user_id=user, search_tool=task["search"], executor_api_url=url, execution_mode="api" if url else "local")
             host.figures, host.plain_steps, host.episode, host.tokens = task["figures"], False, facts, tokens
+            host.token_view = False         # the token view is the page's (docs/TOKEN_VIEW_DESIGN.md): an episode asks for no choices and keeps no tokens' file
             if task["max_turns"]:
                 setattr(host, MODES[task["mode"]], task["max_turns"])
             if described:
