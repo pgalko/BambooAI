@@ -3,8 +3,9 @@
 **Status.** Agreed on 2026-12-06 by the product owner and by the author of the training pipeline. Built: all
 eight steps of section 18 (patches 0405 to 0413) and four small patches after them (0414 to 0417), and released
 as BambooAI 2.10.0. 2.10.1 mends one fault of that release: a fresh install could not build the client for the
-vLLM server (patch 0419, section 18). Where the build settled more than this text said, it stands under *As built*
-in its section.
+vLLM server (patch 0419, section 18). 2.10.2 mends another: a table that an integration loaded kept the name of a
+file uploaded before it, and a lock wrote that name (patch 0420, section 18). Where the build settled more than
+this text said, it stands under *As built* in its section.
 The decisions stand in section 19. Before the release the pipeline's agent read the result, and the product owner
 tried it on his own machines. What that corrected in this text is marked *after the review*; what was tried
 stands in section 23.
@@ -330,7 +331,7 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
   (image v80). The same route hands back a file beside the table as its bytes: the route that was there reads
   text and stops at 8 MB. Where the kernel runs on this machine the table is written from memory.
 - **A main table shown with no name** (data from an integration) is locked with `"shown_as": ""`, and a run
-  shows it with no name, as the page did. The name of a file is the uploaded table's alone: until patch 0420 the
+  shows it with no name, as the page did. The name of a file is the uploaded table's alone: until 2.10.2 the
   name of a file uploaded earlier in the same session stayed above the integration's data in the page, and the
   lock wrote it as `shown_as`.
 - **The person's list of codes** is locked where the Data tab holds notes.
@@ -1166,7 +1167,7 @@ the client's timeout with another library than the one the client is built on. I
 The record, the runner and the comparison are as they were: a machine that runs episodes on the local model needs
 2.10.1, and nothing else changes for it.
 
-Patch 0420, after 2.10.1 and not released yet. A table that an integration loaded after a file had been uploaded
+2.10.2 (patches 0420 and 0421). A table that an integration loaded after a file had been uploaded
 in the same session kept the file's name: the page's data block was headed by it, and a lock wrote it as
 `shown_as`, beside a `source` that named the integration. The name now goes with the uploaded table alone. A
 dataset locked with the wrong name keeps it, because a dataset is never changed, and every episode on it reads

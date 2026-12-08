@@ -316,6 +316,12 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
+- **Status 2026-12-08: 2.10.2 (patches 0420 and 0421; executor image v80).** The name of an uploaded
+  file stayed with the session after another load: a table that an integration or the dataset cache
+  loaded afterwards was headed by it in the data block the Analyst reads, and a dataset locked from
+  the Data tab carried it as `shown_as`. The host keeps the name with the id of the table it was
+  given for, so it goes when another table takes that one's place; `training.data_tab()` names a
+  table by its file only where the data is an upload. The executor image is unchanged; no migration.
 - **Status 2026-12-08: 2.10.1 (patch 0419; executor image v80).** A fresh install of 2.10.0 could
   not build the client for a vLLM server, and a run on the local model ended on its first turn. The
   adapter made the client's timeout with the httpx library; the openai client is built on httpx2,
