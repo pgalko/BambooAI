@@ -145,7 +145,7 @@
                 '<summary><span class="chev"></span><span class="n">' + label + (t.review && t.turn !== 'review' ? ' · review' : '') + '</span>' +
                 '<span class="kind">' + (t.quiet ? 'working…' : 'thinking…') + '</span><span class="peek"></span>' +
                 '<span class="meta">' + (t.seat ? esc(t.seat) + (t.model ? ' · ' + esc(String(t.model).split('/').pop()) : '') : 'streaming') + '</span>' +
-                (t.seat && t.chain_id && !t.kept ? '<button class="agent-instructions-btn sp-prompt" type="button" title="the prompt this turn received (run log)" data-agent="' + esc(t.seat) + '" data-chain="' + esc(t.chain_id) + '" data-call="' + esc(t.call || 1) + '" onclick="event.preventDefault();">⌘</button>' : '') +
+                (t.seat && t.chain_id && !t.kept ? '<button class="agent-instructions-btn sp-prompt" type="button" title="the prompt this turn received and the reply it wrote (run log)" data-agent="' + esc(t.seat) + '" data-chain="' + esc(t.chain_id) + '" data-call="' + esc(t.call || 1) + '" onclick="event.preventDefault();">⌘</button>' : '') +
                 '</summary>' +
                 '<div class="sp-think"><span class="cursor"></span></div>' +
                 '<details class="sp-reasoning"><summary><span class="chev"></span>reasoning</summary><pre class="sp-reasoning-body"></pre></details>' +

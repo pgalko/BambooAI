@@ -604,7 +604,7 @@ check('the draft of the figures in the conversation (0310): a row under the repl
   talkD.elements.map(e => e.className.split(' ').slice(0, 2).join('.')).join() === 'ar-msg.you,ar-msg.you,ar-msg.arch,sp-row.tool,sp-row.tool' && talkD.querySelectorAll('.ar-choice').length === 2
   && talkD.querySelectorAll('.sp-row').map(r => r.textContent).join('|') === '✓QUESTIONupdatedstep 2|✓FIGURES2 drawn6 s⌘'
   && rowsD[0].className === 'sp-row tool read' && !rowsD[0].hasAttribute('title') && rowsD[0].elements.map(e => e.className + '=' + e.textContent).join('|') === '=✓|in=FIGURES|out=2 drawn|t=6 s|agent-instructions-btn sp-prompt=⌘'
-  && ['data-agent', 'data-chain', 'data-call', 'title'].map(a => rowsD[0].querySelector('.sp-prompt').getAttribute(a)).join('|') === 'Draft|71|3|the prompt the draft was written from (run log)'
+  && ['data-agent', 'data-chain', 'data-call', 'title'].map(a => rowsD[0].querySelector('.sp-prompt').getAttribute(a)).join('|') === 'Draft|71|3|the prompt the draft was written from and the reply to it (run log)'
   && rowsD[1].className === 'sp-row tool read skipped' && rowsD[1].getAttribute('title') === 'the cell failed: <ValueError>' && rowsD[1].textContent === '–FIGURES1 drawn · 1 not1 s⌘'
   && rowsD[2].className === 'sp-row tool read skipped' && rowsD[2].textContent === '–FIGURESno draft21 s' && !rowsD[2].querySelector('.sp-prompt') && rowsD[2].getAttribute('title') === 'it could not be drawn: the sandbox is away'
   && el(b.talk(entryW({ versions: FW.versions, turns: turnsD.concat([{ who: 'person', text: 'Yes' }]) }), { live: true })).querySelectorAll('.ar-choice').length === 0
@@ -625,7 +625,7 @@ check('the question\'s check in the conversation (0313): a row where the questio
   + 'call has no button; less than a second reads as one. The Pathfinder\'s reply stands under the row, its choices to be clicked. While the question is read a row says so - CHECKING THE '
   + 'QUESTION - in the place of the Pathfinder\'s "reading"; a draft on its way is said first',
   qClean.className === 'sp-row tool read' && qClean.elements.map(e => e.className + '=' + e.textContent).join('|') === '=✓|in=CHECK question|out=stands on its own|t=2 s|agent-instructions-btn sp-prompt=⌘'
-  && ['data-agent', 'data-chain', 'data-call', 'title'].map(a => qClean.querySelector('.sp-prompt').getAttribute(a)).join('|') === 'Question check|71|2|what the question check was given (run log)'
+  && ['data-agent', 'data-chain', 'data-call', 'title'].map(a => qClean.querySelector('.sp-prompt').getAttribute(a)).join('|') === 'Question check|71|2|what the question check was given and what it wrote back (run log)'
   && qNot.className === 'sp-row tool read skipped ar-unplaced' && qNot.elements.map(e => e.className + '=' + e.textContent).join('|') === '=–|in=CHECK question|out=the Analyst cannot place “as on 14 May” · “a <b> & "c"”|t=1 s|agent-instructions-btn sp-prompt=⌘'
   && qNot.querySelector('.out').elements.length === 0 && qNot.querySelector('.sp-prompt').getAttribute('data-chain') === 'c"7'
   && !qRow({ who: 'reader', missing: [], secs: 1 }).querySelector('.sp-prompt') && qRow({ who: 'reader' }).textContent === '✓CHECK questionstands on its own1 s'
@@ -1445,7 +1445,7 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
                        lock: ['lock', 'The question is being read as the Analyst will read it'], sent: 0, start: true })
       && same(meanwhile, { posted: 1, editing: false, sent: 0 }) && still === inFlight.row
       && same(clean, { sent: 1, how: 'framed,step', framed: true, step: v0, row: 'sp-row tool read:✓CHECK questionstands on its own2 s⌘', read: [v0],
-                       prompt: ['Question check', '71', '1', 'what the question check was given (run log)'], hold: 'Answer, or say what to change', lock: ['unlock'], told: clean.told })
+                       prompt: ['Question check', '71', '1', 'what the question check was given and what it wrote back (run log)'], hold: 'Answer, or say what to change', lock: ['unlock'], told: clean.told })
       && same(again, { posted: 0, sent: 2 }), [inFlight, meanwhile, still, clean, again]);
 
     // the reader cannot place something: the Pathfinder has gone on, and the analysis does not start
@@ -2067,7 +2067,7 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
     + 'first and starts only where the brief is still on screen and nothing else runs; the page posts to the route the server has, reads the list of versions read that the engine keeps, and '
     + 'names the call as the host logs it',
     ["checkingRow: 'CHECKING THE QUESTION', checkingHold: 'The question is being read as the Analyst will read it', checkQ: 'CHECK question', standsAlone: 'stands on its own',",
-     "unplaced: 'the Analyst cannot place', checkPrompt: 'what the question check was given (run log)'"].every(t => own.includes(t))
+     "unplaced: 'the Analyst cannot place', checkPrompt: 'what the question check was given and what it wrote back (run log)'"].every(t => own.includes(t))
     && own.includes("if (clean && responses[currentResponseIndex] === entry && free()) handleQuerySubmit({ framed: entry, step: steps.on(entry.framing) });")
     && own.includes("window.authService.fetch('/architect/ready', { method: 'POST'") && own.includes("if (((entry.framing || {}).read || []).indexOf(inUse(entry.framing)) >= 0) return Promise.resolve(true);")
     && own.includes("t.who === 'reader' ? build.checkedQ(t, entry.chain_id)") && own.includes('data-agent="Question check"')
@@ -2139,7 +2139,7 @@ check('how a chain\'s question was made: a brief not yet run; framed with the Pa
     + 'for the prompt by that name -, the chips of the lines it proposed; what the person said and what it said itself are left as they were; a chain of today is shown as it is',
     same(asThen, asNow) && !same(wasKept.streamOutput, nowKept.streamOutput) && !same(wasKept.contentOutput, nowKept.contentOutput)
     && fold.querySelector('summary .n').textContent === 'Pathfinder' && fold.querySelector('.peek').textContent === 'Would an Architect ask this?'
-    && who.length === 2 && who.every(w => w.textContent.startsWith('Pathfinder')) && fold.querySelectorAll('.sp-prompt').every(p => p.getAttribute('data-agent') === 'Pathfinder' && p.getAttribute('title') === 'the prompt the Pathfinder received (run log)')
+    && who.length === 2 && who.every(w => w.textContent.startsWith('Pathfinder')) && fold.querySelectorAll('.sp-prompt').every(p => p.getAttribute('data-agent') === 'Pathfinder' && p.getAttribute('title') === 'the prompt the Pathfinder received and the reply it wrote (run log)')
     && fold.querySelectorAll('.ar-msg.you').some(m => m.textContent === 'YouAsk the Architect') && fold.querySelectorAll('.ar-msg.arch')[1].textContent.endsWith('An Architect would ask what you expect.')
     && $('streamOutput').querySelector('.nq-foot .sp-prompt').getAttribute('data-agent') === 'Pathfinder' && $('streamOutput').querySelector('.nq-foot').textContent.startsWith('3 questions')
     && $('contentOutput').querySelectorAll('.src.ar').length > 0 && $('contentOutput').querySelectorAll('.src.ar').every(c => c.textContent === 'Pathfinder')

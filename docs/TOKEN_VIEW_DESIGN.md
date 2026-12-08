@@ -1,0 +1,206 @@
+# The token view — design v0.1 (2026-12-08; decided with the product owner, built from patch 0422 on)
+
+A model writes token by token, and at each token it rates every piece of text it could write next. A server that
+runs the model itself can say, for each token of a reply, how likely the model rated it and which others it
+weighed. The token view shows that: a reply in colour, the tokens the model was sure of faint and green, the ones
+it was unsure of strong and red. A click on a token shows the three choices the model had there. A choice can be
+taken: the analysis then goes on from that token another way, as a branch (docs/BRANCH_DESIGN.md).
+
+It is for a model on a server of one's own (vLLM). It is off unless switched on, and with it off nothing changes.
+
+**Where it stands.** 0422 gives the dialog its Reply section, as plain text, for every provider (section 5). The
+rest is designed here and not built yet; section 8 has the patches.
+
+## 1. Words
+
+- **Token** — one piece of text as the model writes it: a word, part of one, a mark, the end of a line.
+- **Choices** — the three tokens the model rated highest at a place, each with its share. The one it wrote is
+  usually among them.
+- **Sure, unsure** — the share the model gave the token it wrote. 96%: sure. 38% beside 35%: a close call.
+- **Start** — the first part of a reply that is given to the model, which it goes on from: tokens kept from
+  another reply, and then a token chosen by hand.
+- **Kept token** — a token of a start that another reply wrote. **Chosen token** — the one a person took.
+- **Token branch** — a branch that goes on from a token of a turn's reply. It keeps the turns before that turn.
+
+## 2. Decisions (the product owner's, 2026-12-08)
+
+1. **Where it lives.** The dialog behind the ⌘ on a turn's card. It showed the prompt; it now shows the reply too.
+   No new button. A button on the cells of the Investigation tab was weighed and left: it reaches only the replies
+   that ran a cell, not the report, and the model's thinking has no place there.
+2. **What is shown.** The whole of what the model wrote, as written: its thinking, then the reply with its marker
+   lines. Not the cell alone.
+3. **Every token is coloured.** Green to red by how sure the model was, and faint to strong the same way, so the
+   view reads without telling red from green.
+4. **A token's choices.** A click on a token shows its three choices with their shares, and a *Branch* button on
+   each one that was not written.
+5. **Kept tokens stay coloured** and can be branched from. A line under them marks them; a chosen token is ringed.
+6. **A token branch throws away what came after its token**, earlier choices included. So a branch carries the
+   choices that still stand in the start of its turn, and no others (section 6.2).
+7. **The left pane of a token branch** is a branch's pane as it is: the fold of the kept turns, the green card,
+   the branch's own turns. The card is headed *Branch from turn 6, at a token* and has one line for each choice
+   that stands. The clicks that led there are not shown.
+8. **Whose branch.** A branch from a kept token is a branch of the chain that wrote that token.
+9. **The map.** A token branch's first turn is a box after the turn before it, as every branch's first turn is.
+10. **Apart from `--tokens`** (docs/TRAINING_DESIGN.md, section 14). That switch is the runner's, for training;
+    this one is the page's. Neither changes what the other does.
+
+Proposed with these, and to confirm (section 10): a switch in `.env`, off by default; the numbers kept when the
+reply is written; hosted models left out at first.
+
+The drafts were drawn on a canvas of six frames (*Token view mockups*, 2026-12-08), with an invented field trial.
+
+## 3. What the servers give (tests of 2026-12-08)
+
+**The local server (vLLM)**, asked by plain requests from the product owner's machine:
+
+- Every token of a reply comes with its share and three choices, the thinking included.
+- A reply can be gone on from any of its tokens. The completions route takes the prompt and the reply's first
+  tokens as numbers, and writes on. It does so inside the thinking as well as in the answer.
+- The chat route cannot do it for this model: it refuses to continue a last message.
+- The thinking ends with one token of its own. A reply that was gone on from comes back with its tokens as
+  numbers, that one among them: by it the thinking is told from the answer.
+- **The server does not give the same numbers twice while it is shared.** The same request with the same seed,
+  sent twice while another job used the server, gave two replies that parted after 70 tokens. On the tokens they
+  share, the numbers differ by up to about 0.1 in log terms. vLLM says so itself: no repeatable results by
+  default, for the sake of speed. Its batch invariance mode (`VLLM_BATCH_INVARIANT=1`, in beta, slower) is the way
+  to them. A run on an idle server is still to be made.
+
+What follows from the last point:
+
+- The colours are the numbers of the moment the reply was written. They are kept then, not asked for later.
+- A branch keeps the same tokens up to the chosen one. The model's state behind them is computed anew, and is the
+  same only as far as the server repeats itself. The page promises the same tokens, not the same state.
+
+**A hosted model through OpenRouter**, one small model tried: numbers for the answer and none for the thinking,
+and a started reply is not carried on. Asking for the numbers there also changes which provider answers. So
+hosted models are left out at first.
+
+## 4. The capture
+
+- **The switch.** `BAMBOO_TOKEN_VIEW=on` in `.env`. Off by default, in both editions.
+- **Which calls ask.** The Analyst's own, as with `--tokens`: its turns, and the report that is asked for when a
+  run is closed. Only on a seat on vLLM. Nothing is asked of any other seat or provider.
+- **The request** then also carries `logprobs: true` and `top_logprobs: 3`, and `return_token_ids: true` in its
+  extra body. The reply is read as a stream, as today. With the switch off the request is what it is today.
+- **What is kept for each token:** its number, its text, its share, and the three choices' texts and shares. The
+  thinking and the answer are one run, in the order written, with the token that ends the thinking among them.
+- **Where.** Beside the run log, one file for each chain, one line for each call: `logs/<user>/tokens/`. The run
+  log holds what it always held: it is read whole on every click on a ⌘, and must stay light.
+- **Size.** About 0.1 MB for 1,000 tokens written, the thinking included. A run of 30 turns: several MB.
+- **With `--tokens` in the same call** the request is one, and the record's `token_capture` is what it was.
+
+## 5. The view
+
+The dialog is headed *Prompt and reply*. Its sections, top to bottom:
+
+| Section | Holds | Since |
+|---|---|---|
+| System prompt | the contract, as today, shut | |
+| Turn prompt | data, question, note, cells, task, as today, shut | |
+| Thinking | what the model thought before it answered | 0423; only where tokens were kept |
+| Reply | what the seat wrote back, as written, its marker lines included | 0422, as plain text |
+
+Where a call's tokens were kept (0423):
+
+- **A strip** stands over the thinking and the reply. Its first line says what the colours mean, with a legend.
+  Under it, *Least sure*: the three tokens with the lowest share, each with its other choices. A click on one goes
+  to the token.
+- **The colour** of a token is the share of the token that was written: green and faint where it is high, through
+  yellow to red and strong where it is low.
+- **A token's box** opens on a click. It says where the token stands (*thinking · token 35 of 38*) and lists the
+  three choices with their shares: *written* beside the one the model wrote, *Branch* beside the others.
+- **A reply with a start** shows its kept tokens with a line under them and its chosen tokens ringed. The strip
+  says how many tokens are kept.
+
+Where no tokens were kept - the switch off, another provider, a call made before - the reply is plain text, and
+nothing is greyed out.
+
+## 6. A branch from a token
+
+### 6.1 In the engine
+
+A token branch at token k of turn n is a branch after turn n-1, whose first reply has a start.
+
+- **It keeps turns 1 to n-1**, exactly as a branch after turn n-1 does: the kernel goes back to that state, and
+  the loop takes up from what that turn carried.
+- **The prompt of turn n is the one the first run had.** Going on without a hint gives the very prompt the first
+  run had at the next turn: that is the branches' own test. So the kept tokens stand in the context they were
+  written in. A hint that turn n was made under is carried.
+- **The start** is the reply's first k-1 tokens as numbers, then the number of the chosen token.
+- **How it reaches the model.** The adapter asks the server for the prompt as numbers, puts the start after it,
+  and asks the completions route to write on, as a stream. It tells the thinking from the answer by the token
+  that ends the thinking. The session receives the reply whole - kept, chosen and new - and reads it as any reply.
+- **The first turn of a run** can be branched at a token too: nothing is kept before it.
+- **Only where the turn's tokens were kept:** a seat on vLLM, with the switch on when the turn was made.
+
+### 6.2 What a branch carries
+
+A branch from a token throws away everything after that token. Two cases:
+
+- From a **kept** token: nothing of the branch on screen is left in the new one. It has one choice, its own, and
+  it is a branch of the chain that wrote the token.
+- From a token the branch **wrote itself**: the choice made earlier still stands in front of it. The new branch
+  has both.
+
+This is the rule hints follow already: a branch from a turn that an earlier branch only kept carries its own hint
+alone (docs/BRANCH_DESIGN.md, section 4).
+
+An example. Four clicks, each made in the reply of turn 6 of the chain that is on screen:
+
+| Click | Made in | Token | The new branch carries |
+|---|---|---|---|
+| 1 | the original | 35 | the choice at 35 |
+| 2 | branch 1 | 27, kept | the choice at 27 |
+| 3 | branch 2 | 12, kept | the choice at 12 |
+| 4 | branch 3 | 20, written there | the choice at 12, made in branch 3, and the choice at 20 |
+
+Branches 1, 2 and 3 are branches of the original. Branch 4 is a branch of branch 3.
+
+**The record.** `Run.branch` names the chain, the turn before, and the token. The first turn of the branch keeps
+its `start`: how many tokens are kept, and the choices that stand, each with its place, the token taken, the token
+it stands for, and the chain it was made in. The tokens' file of that turn holds the kept tokens with the numbers
+they were written with, the chosen ones, and the new ones.
+
+### 6.3 On the page
+
+- **The token's box.** *Branch* starts the branch at once: there is no hint to type.
+- **The left pane.** The fold of the kept turns, as today. Then the green card, headed *Branch from turn 6, at a
+  token*, with one line for each choice that stands: where it is (*thinking · token 35*), and what was taken
+  (*" mean" in place of " median"*). A choice made in an earlier branch says so (*made in branch 3*). Then the
+  branch's own turns.
+- **The Investigation tab's line** names the last choice. The arrows count a token branch as any branch.
+- **The map.** The branch's first turn is a box after the turn before it, with the mark *token* where a hint's
+  branch has *hint*. The panel says the choices that stand.
+
+## 7. Training mode
+
+- The record's line of a call with a start says so, with what was kept and what was chosen. A reply with a start
+  is not the model's own from its first token, and nothing that reads the record may take it for one.
+- `--tokens` and the record's `token_capture` are untouched (decision 10). The runner starts no token branch.
+
+## 8. The build
+
+| Patch | What it brings |
+|---|---|
+| 0422 | The dialog shows what the seat wrote back: the Reply section, plain, for every provider. This document. |
+| 0423 | The switch, the capture, the tokens' file. The view: the colours, the strip, a token's choices. |
+| 0424 | A reply with a start: the adapter's way to the completions route, the session, the record. |
+| 0425 | The branch from a token on the page: the button, the pane's card, the tab's line, the map. |
+| 0426 | The release, 2.11.0. |
+
+## 9. Tests
+
+Each patch brings its own, in the suites of the files it touches, and one full round. The adapter's part is
+tested against a stand-in server that answers as the local one did in section 3. The page's part is tested in the
+browser suites and the gallery.
+
+## 10. Open
+
+- **To confirm with the product owner:** the switch (`BAMBOO_TOKEN_VIEW`, off by default); the numbers kept when
+  the reply is written; hosted models left out at first.
+- **From a third probe of the server**, before 0424: that a stream gives the three choices as a whole reply does;
+  that the prompt as numbers, asked of the server, is the one the chat route builds; how a choice's number is had
+  from its text; that a reply gone on from comes back as a stream with its numbers and its choices.
+- **An idle server:** how much of the difference between two same requests is the server's own.
+- **Speed:** what asking for the numbers costs, measured on the local server.
+- **How long a chain's tokens are kept**, and what removes them.

@@ -20,7 +20,8 @@ def check(name, cond, detail=""):
 PARTS = ("setup", "run_records", "routines", "fill", "codebook", "follow_ups", "plot_search_data", "smaller_paths",
          "review_seat", "figures_app", "effort_law", "subscription_routes", "routine_without_data", "brief_instance",
          "framing_open", "pathfinder_talk", "explain_and_edit", "dictation_and_plot", "synthesis",
-         "saved_in_exchange", "figures_and_drafts", "cold_read", "reader", "kernel_states", "branch", "names")
+         "saved_in_exchange", "figures_and_drafts", "cold_read", "reader", "kernel_states", "branch", "names",
+         "prompt_reply")
 FRAMING = "the framing run through the routes and the instance"
 GUARDED = {"smaller_paths": "the app's smaller paths", "review_seat": "review seat", "figures_app": "figures (app)",
            "effort_law": "effort law", "subscription_routes": "subscription routes",
@@ -30,7 +31,8 @@ GUARDED = {"smaller_paths": "the app's smaller paths", "review_seat": "review se
            "saved_in_exchange": FRAMING, "figures_and_drafts": FRAMING, "cold_read": FRAMING,
            "reader": "the reader of the saved analyses through the instance",
            "kernel_states": "0318: the kernel's states through the instance",
-           "branch": "0319: a branch through the instance", "names": "0328: the Pathfinder's name"}
+           "branch": "0319: a branch through the instance", "names": "0328: the Pathfinder's name",
+           "prompt_reply": "0422: what a seat wrote back"}
 sys.path.append(os.path.join(ROOT, "tests"))
 import parts as script_parts      # noqa: E402
 script_parts.run(globals(), os.path.join(ROOT, "tests", "analyst", "app_path_parts"), PARTS, sys.argv[1:], GUARDED,

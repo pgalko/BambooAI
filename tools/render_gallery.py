@@ -76,6 +76,7 @@ STATES = {
     'dlg_intervals': "showIntervalsModal(); document.getElementById('intervalsStartDate').value='2025-10-18'; document.getElementById('intervalsEndDate').value='2026-10-16';",     # the load dialogs' shared grammar (2026-10-16)
     'dlg_endura': "document.getElementById('enduraModal').style.display='flex'; document.getElementById('enduraRaceSelect').innerHTML='<option>Spring classic 2026</option>';",
     'dlg_intervals_cfg': "document.getElementById('intervalsConfigModal').style.display='flex';",
+    'dlg_prompt': "showAgentInstructions('Analyst', 7, 6);",      # the prompt dialog (0422): a call's prompt, and what the seat wrote back
     'dlg_codebook': "CodebookUI.open();",
     'architect_talk': ARCHITECT + "galleryArchitect.talk();",          # the Pathfinder's first question, with its choices (docs/ARCHITECT_DESIGN.md §2.12)
     'architect_reading': ARCHITECT + "galleryArchitect.reading();",    # a message on its way: the Pathfinder reading, the composer held
@@ -136,6 +137,14 @@ def render_all(out, light=False):
         {'name': 'field-trial-6-seasons', 'locked_at_utc': '2026-12-06T02:10:00Z', 'rows': 720, 'columns': 9, 'bytes': 1843200,
          'holds': {'primary': 1, 'auxiliary': 2, 'context': 1, 'codes': 1, 'codebook': 1, 'document': 1}},
         {'name': 'field-trial-2025', 'locked_at_utc': '2026-11-30T21:45:00Z', 'rows': 240, 'columns': 9, 'bytes': 412000, 'holds': {'primary': 1, 'auxiliary': 1}}]}
+    fixtures['/api/agent-instructions/'] = {    # a call's prompt and its reply, as the route answers (0422): an invented turn of the field trial
+        'system': 'You are the analyst. A person has asked a question and you have a Python workspace to answer it...',
+        'user': 'DATA:\nFile: field_trial.csv\n`df`: DATASET: 36 rows x 6 columns\n\nQUESTION:\nWhich regime gives the highest yield, allowing for the soil?\n\n'
+                'TASK: turn 6 of 15 (9 left); spent $0.11 of $1.50.',
+        'reply': '###STEP###\nYield differs by soil type, so I compare the regimes within each soil before pooling.\n###NOTE###\n- Data: 36 plots, 3 regimes (A, B, C), 2 soils\n'
+                 '- Next: yield by regime within soil\n###ACTION###\n```python\nby = df.groupby([\'soil\', \'regime\'])[\'yield_t_ha\']\ntable = by.median().unstack()\n'
+                 'for soil in table.index:\n    print(soil, table.loc[soil].round(2).to_dict())\n```',
+        'call': 6, 'calls': 9}
     usage_fx = os.path.join(HERE, 'fixtures', 'usage.json')                               # the usage dialog's answers (2026-10-31): a synthetic month, made on demand
     if not os.path.exists(usage_fx):
         import subprocess; subprocess.run([sys.executable, os.path.join(HERE, 'usage_fixture.py'), usage_fx], check=True, env=dict(os.environ, PYTHONPATH=os.path.join(ROOT, 'tools', 'stack', 'fakepkgs')))

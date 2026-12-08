@@ -103,7 +103,7 @@ check('the rating step is gone (2.8): no dialog in the page, no rule for it, and
 check('a saved chain\'s badge in Saved workflows says how it was saved, in plain words', pageJs.includes("? 'You saved this chain' : 'Saved with its thread'") && !/agent memory/i.test(pageJs));
 // ---- the prompt viewer ----
 const ai = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'agent-instructions.js'), 'utf8');
-check('prompt viewer: the script builds the shell with the ids it fills and the sections it toggles', ai.includes('id="agentInstructionsModal" class="agent-instructions-modal-container ui-modal-plain"') && ai.includes('id="systemInstructions"') && ai.includes('id="userInstructions"') && ai.includes('class="agent-instructions-close x"'));
+check('prompt viewer: the script builds the shell with the ids it fills and the sections it toggles', ai.includes('id="agentInstructionsModal" class="agent-instructions-modal-container ui-modal-plain"') && ai.includes('id="systemInstructions"') && ai.includes('id="userInstructions"') && ai.includes('id="replyInstructions"') && ai.includes('class="agent-instructions-close x"'));
 check('agent-instructions.css is retired; the card button rules are kept', !html.includes("filename='css/agent-instructions.css'") && dcss.includes('.agent-instructions-btn'));
 // ---- the integration dialogs: seven elements, one form ----
 const intIds = {sweatstackModal: ['cycling-checkbox', 'running-checkbox', 'users-selection', 'startDate', 'endDate', 'modal-message', 'connectSweatstack'], sweatstackAuthenticatedModal: ['logoutSweatstack'],
@@ -290,6 +290,42 @@ check('the Dataset cache dialog\'s Load hears how an Intervals.icu load goes thr
   try { await ticks[0](); await ticks[0](); } finally { global.setInterval = realInterval; global.clearInterval = realClear; global.setTimeout = realLater; console.log = realLog; console.warn = realWarn; }
   check('a load started elsewhere hears how it goes through its report - the step as the foot would say it, then the end with the counts and the note - and the Intervals.icu dialog\'s foot is left as it stood',
     JSON.stringify(said) === JSON.stringify([['progress', 'Downloading activities · 5 of 14'], ['end', true, '14 activities · 2 new', 'Wellness not loaded: the window has no wellness days.']]) && lb.dataset.state === 'idle' && ivMsg.textContent === 'the foot as it stood', [said, lb.dataset.state, ivMsg.textContent]);
+  // the prompt viewer, driven (0422): a card's button opens the prompt and the reply of that call
+  {
+    const pdoc = makeDocument(), realWindow = global.window, realNavigator = Object.getOwnPropertyDescriptor(global, 'navigator'), asked = [], toasts = [], copied = [];
+    pdoc.readyState = 'complete';
+    const REPLY = '###STEP###\nA <b>step</b> & more\n###ACTION###\n```python\nfor a in b:\n    x = d[1:2, 3:4]  # a: b: c\n```';
+    let served = [200, { system: 'the <contract>', user: 'TASK: turn 2', reply: REPLY, call: 2, calls: 5 }];
+    global.document = pdoc;
+    global.window = { authService: { fetch: async url => { asked.push(url); return { ok: served[0] < 400, json: async () => served[1] }; } }, showSystemMessage: t => toasts.push(t) };
+    Object.defineProperty(global, 'navigator', { value: { clipboard: { writeText: async t => { copied.push(t); } } }, configurable: true, writable: true });
+    const realError = console.error, realLog2 = console.log; console.error = console.log = () => {};
+    const file = path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'agent-instructions.js');
+    delete require.cache[require.resolve(file)]; require(file);
+    const at = id => pdoc.getElementById(id), shown = () => ['systemInstructions', 'userInstructions', 'replyInstructions'].map(id => at(id).textContent);
+    const press = async section => { const b = pdoc.querySelectorAll('.copy-btn').filter(x => x.dataset.section === section)[0]; (b.listeners.click || []).forEach(fn => fn({ stopPropagation() {}, target: b })); await new Promise(r => setImmediate(r)); };
+    try {
+      await global.window.showAgentInstructions('Analyst', '71', '2');
+      const first = { title: at('agentInstructionsTitle').textContent, sections: pdoc.querySelectorAll('.section-header').map(h => h.dataset.section), texts: shown(), html: at('replyInstructions').innerHTML };
+      await press('reply'); await press('user');
+      served = [200, { system: 's', user: 'u', reply: '', call: 1, calls: 5 }];
+      await global.window.showAgentInstructions('Analyst', '71', '1');
+      const none = shown()[2]; await press('reply');
+      served = [500, {}];
+      await global.window.showAgentInstructions('Analyst', '71', '9');
+      const failed = shown();
+      console.error = realError; console.log = realLog2;
+      check('prompt viewer, driven (0422): a card\'s button opens the prompt and the reply of that call - three sections in the order of the exchange, under a head that names both; the reply stands as the model wrote it, its marks, its code\'s indentation and a tag-like word as text, with none of the prompts\' formatting; its copy button copies it as written and the page says what was copied; a call without a reply says so and leaves nothing to copy; a failed load says so in each section',
+        first.title === 'Prompt and reply - Analyst (call 2 of 5)' && JSON.stringify(first.sections) === JSON.stringify(['system', 'user', 'reply']) && asked[0] === '/api/agent-instructions/71/Analyst?call=2'
+        && first.texts[2] === REPLY && first.texts[0].includes('the <contract>') && first.texts[1] === 'TASK: turn 2' && !first.html.includes('<b>') && !first.html.includes('<br') && first.html.includes('&lt;b&gt;step&lt;/b&gt; &amp; more')
+        && JSON.stringify(copied) === JSON.stringify([REPLY, 'TASK: turn 2']) && JSON.stringify(toasts) === JSON.stringify(['Reply copied', 'Turn prompt copied'])
+        && none === 'The run log holds no reply for this call' && failed[2] === 'Failed to load the reply' && failed[0] === 'Failed to load instructions',
+        JSON.stringify({ first, copied, toasts, none, failed, asked }));
+    } finally {
+      console.error = realError; console.log = realLog2; global.window = realWindow;
+      if (realNavigator) Object.defineProperty(global, 'navigator', realNavigator); else delete global.navigator;
+    }
+  }
   global.document = doc; finish();
 })();
 function finish() {

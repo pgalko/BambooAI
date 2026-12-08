@@ -21,7 +21,7 @@
     const WORDS = {
         button: 'Next questions', buttonTitle: 'Questions that could follow this analysis',
         one: 'Next question', run: 'run', runTitle: 'Open its analysis',
-        change: 'Change', go: 'Start the analysis', keep: 'Keep', cancel: 'Cancel', prompt: 'the prompt the Pathfinder received (run log)',
+        change: 'Change', go: 'Start the analysis', keep: 'Keep', cancel: 'Cancel', prompt: 'the prompt the Pathfinder received and the reply it wrote (run log)',
         wait: 'The questions are being written. Wait for them.', busyRun: 'Another analysis is running. Wait for it to end, or stop it.',
         none: 'No questions were written', unreachable: 'the server could not be reached',
         // the panel: its heading, what the questions are, and what is said while a set is written

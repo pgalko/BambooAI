@@ -75,11 +75,18 @@ def get_agent_instructions(chain_id, agent_name):
                         user_prompt = "\n\n".join(parts)
                         break
                 
+                # what the seat wrote back (0422, docs/TOKEN_VIEW_DESIGN.md): the call's reply as the run log holds it -
+                # its text, nothing of the thinking, which the log does not keep; '' where the call has none, and a
+                # reply that is not text as JSON
+                reply = entry.get('content')
+                reply = reply if isinstance(reply, str) else '' if reply is None else json.dumps(reply, ensure_ascii=False, default=str)
+
                 return jsonify({
                     'success': True,
                     'agent': agent_name,
                     'system': system_prompt,
                     'user': user_prompt,
+                    'reply': reply,
                     'timestamp': entry.get('timestamp'),
                     'model': entry.get('model'),
                     'call': min(wanted, len(matches)),

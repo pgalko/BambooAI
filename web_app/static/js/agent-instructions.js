@@ -9,7 +9,7 @@
                 <div id="agentInstructionsModal" class="agent-instructions-modal-container ui-modal-plain">
                     <div class="agent-instructions-modal-content ui-dlg lg">
                         <div class="agent-instructions-header ui-dlg-h">
-                            <div><div id="agentInstructionsTitle" class="title">The prompt</div><div class="sub">what the seat received for this chain, from the run log</div></div>
+                            <div><div id="agentInstructionsTitle" class="title">Prompt and reply</div><div class="sub">what the seat received and what it wrote back, from the run log</div></div>
                             <span class="sp"></span>
                             <button class="agent-instructions-close x">&times;</button>
                         </div>
@@ -43,6 +43,21 @@
                                     </button>
                                 </div>
                                 <div class="section-content" id="userInstructions"></div>
+                            </div>
+                            <div class="instructions-section">
+                                <div class="section-header" data-section="reply">
+                                    <svg class="expand-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                    <span>Reply (what the seat wrote back)</span>
+                                    <button class="copy-btn" data-section="reply" title="Copy to clipboard">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="section-content" id="replyInstructions"></div>
                             </div>
                         </div>
                     </div>
@@ -101,13 +116,16 @@
         const modal = document.getElementById('agentInstructionsModal');
         const systemContent = document.getElementById('systemInstructions');
         const userContent = document.getElementById('userInstructions');
+        const replyContent = document.getElementById('replyInstructions');
         const title = document.getElementById('agentInstructionsTitle');
         
         // Show loading state
         modal.style.display = 'flex';
-        title.textContent = `Loading ${agent} Instructions...`;
+        title.textContent = `Prompt and reply - ${agent}`;
         systemContent.innerHTML = '<div class="loading">Loading...</div>';
         userContent.innerHTML = '<div class="loading">Loading...</div>';
+        replyContent.innerHTML = '<div class="loading">Loading...</div>';
+        delete replyContent.dataset.rawContent;              // nothing of the call shown before is left to copy
         
         try {
             const response = await window.authService.fetch(
@@ -119,20 +137,23 @@
             const data = await response.json();
             
             // Update title
-            title.textContent = `The prompt - ${agent}` + (data.call ? ` (call ${data.call} of ${data.calls})` : '');
+            title.textContent = `Prompt and reply - ${agent}` + (data.call ? ` (call ${data.call} of ${data.calls})` : '');
             
             // Format and display content
             systemContent.innerHTML = formatInstructionContent(data.system);
             userContent.innerHTML = formatInstructionContent(data.user);
+            replyContent.innerHTML = formatReply(data.reply);
             
             // Store raw content for copying
             systemContent.dataset.rawContent = data.system;
             userContent.dataset.rawContent = data.user;
+            if (data.reply) replyContent.dataset.rawContent = data.reply;
             
         } catch (error) {
             console.error('Error fetching instructions:', error);
             systemContent.innerHTML = '<div class="error">Failed to load instructions</div>';
             userContent.innerHTML = '<div class="error">Failed to load instructions</div>';
+            replyContent.innerHTML = '<div class="error">Failed to load the reply</div>';
         }
     }
     
@@ -155,6 +176,14 @@
         return `<div class="instruction-content">${formatted}</div>`;
     }
     
+    // What the seat wrote back (0422), as written: escaped, and nothing else done to it. The section keeps a text's line
+    // ends and its spaces, so a cell's code stands as the model indented it - the prompts' formatting trims the lines
+    // it takes for data, which code must not be
+    function formatReply(content) {
+        if (!content) return '<div class="empty">The run log holds no reply for this call</div>';
+        return `<div class="instruction-content">${escapeHtml(content)}</div>`;
+    }
+
     // Highlight XML tags
     function highlightXmlTags(content) {
         // Match escaped XML-like tags and wrap them
@@ -211,6 +240,9 @@
         return result.join('\n');
     }
     
+    // what the page says when a section has been copied (0422: the reply is one of them)
+    const COPIED = { system: 'System prompt copied', user: 'Turn prompt copied', reply: 'Reply copied' };
+
     // Copy to clipboard
     function copyToClipboard(section) {
         const content = document.getElementById(`${section}Instructions`);
@@ -220,7 +252,7 @@
         
         navigator.clipboard.writeText(rawContent).then(() => {
             if (window.showSystemMessage) {
-                window.showSystemMessage(`${section} instructions copied to clipboard`, 'success');
+                window.showSystemMessage(COPIED[section] || 'Copied', 'success');
             }
         }).catch(err => {
             console.error('Failed to copy:', err);

@@ -75,8 +75,8 @@
         drawing: 'Drawing a draft…', noDraft: 'No draft could be drawn.', noDraftYet: 'No draft yet.', notDrafted: 'No draft was drawn.', notShown: 'The draft could not be shown.',
         drawingRow: 'DRAWING A DRAFT', drawingHold: 'A draft of the figures is being drawn',
         checkingRow: 'CHECKING THE QUESTION', checkingHold: 'The question is being read as the Analyst will read it', checkQ: 'CHECK question', standsAlone: 'stands on its own',
-        unplaced: 'the Analyst cannot place', checkPrompt: 'what the question check was given (run log)',
-        drawn: n => n + ' drawn', notDrawn: n => n + ' not', noneDrawn: 'no draft', draftPrompt: 'the prompt the draft was written from (run log)',
+        unplaced: 'the Analyst cannot place', checkPrompt: 'what the question check was given and what it wrote back (run log)',
+        drawn: n => n + ' drawn', notDrawn: n => n + ' not', noneDrawn: 'no draft', draftPrompt: 'the prompt the draft was written from and the reply to it (run log)',
         notStarted: 'The analysis did not start',
         // the Pathfinding map - the steps that made the brief: the drawer's words, why it cannot be shown, what a box says where the coach said nothing, and its second line - the parts of the brief the step changed, in the tab's words
         mapSaid: (n, forks) => n + (n === 1 ? ' step' : ' steps') + (forks ? ' · ' + forks + (forks === 1 ? ' branch' : ' branches') : ''),
@@ -481,7 +481,7 @@
         // choices while they can still be clicked and - before the prompt's - the branch button of its step, where it
         // has one (talk()). from: {k: the step, at: its place on its way, on: it is the step in use - the button is lit}
         said(turn, chain, live, from) {
-            const prompt = turn.call ? '<button class="agent-instructions-btn sp-prompt" type="button" title="the prompt the Pathfinder received (run log)" data-agent="Pathfinder" data-chain="' +
+            const prompt = turn.call ? '<button class="agent-instructions-btn sp-prompt" type="button" title="the prompt the Pathfinder received and the reply it wrote (run log)" data-agent="Pathfinder" data-chain="' +
                 esc(chain) + '" data-call="' + esc(turn.call) + '">⌘</button>' : '';
             const choices = live && (turn.choices || []).length ? '<div class="ar-choices">' + turn.choices.map(c => '<button type="button" class="ar-choice" data-ar="choice">' + esc(c) + '</button>').join('') + '</div>' : '';
             const branch = from ? '<button type="button" class="sp-branch' + (from.on ? ' on' : '') + '" data-ar="from" data-step="' + from.k + '" title="' + WORDS.branchFrom(from.at) +
