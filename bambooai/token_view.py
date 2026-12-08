@@ -15,6 +15,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import uuid
 
 logger = logging.getLogger(__name__)
@@ -89,13 +90,24 @@ def read(log_dir, chain_id, mark):
     """A call's tokens as the page shows them, or None where none were kept: {thinking, reply, whole} - the two parts
     as lists of [text, share, [[text, share], ...]], a token with its share and the choices the model had there, in
     the order written. A token that is neither thinking nor answer - the one that ends the thinking, the one that
-    ends the turn - is left out: the page shows what the model wrote for a reader."""
+    ends the turn - is left out: the page shows what the model wrote for a reader. In a reply that had a start each
+    token says, as a fourth thing, what it is of it: 'kept' from the reply gone on from, 'chosen' in place of the
+    token written there, '' written after."""
     found = line(log_dir, chain_id, mark)
     if found is None:
         return None
+    begun = found.get("start") if isinstance(found.get("start"), dict) else None
+    taken = {made.get("at") for made in (begun or {}).get("choices") or [] if isinstance(made, dict)}
     parts = {code: [[str(text), _share(logprob), [[str(c[0]), _share(c[1])] for c in choices]]
-                    for part, _, text, logprob, choices in _rows(found) if part == code] for code in PARTS.values()}
+                    + ([] if begun is None else ["chosen" if at in taken else "kept" if at < int(begun.get("kept") or 0) else ""])
+                    for at, (part, _, text, logprob, choices) in enumerate(_rows(found)) if part == code] for code in PARTS.values()}
     return {"thinking": parts["t"], "reply": parts["a"], "whole": bool(found.get("whole"))}
+
+
+def clear(log_dir):
+    """Every chain's kept tokens, removed: the run log beside them was cleared, and with its entries went the marks that
+    named their lines."""
+    shutil.rmtree(os.path.join(log_dir, FOLDER), ignore_errors=True)
 
 
 def start(log_dir, chain_id, mark, part, i, choice):

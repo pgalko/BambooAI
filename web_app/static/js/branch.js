@@ -16,7 +16,11 @@
 // nothing of the moment is kept with the chain. The turns a branch keeps stand in one fold (stream-pane.js, 0330): going
 // back to one of them opens it, and leaving shuts it again.
 //
-// window.BranchUI = { initialize, map, onChain, hint, started, announced, heard, unstarted, notStarted, leave, dress, from,
+// A branch can also go on from a token of a turn's reply (0425, docs/TOKEN_VIEW_DESIGN.md §6.3): a choice taken in the dialog of
+// the reply's tokens starts it at once, with no hint. Its entry's `branch` has `token` too - what it keeps of the reply and the
+// choices that stand -, its turn on the map is marked token, and its row says the last choice.
+//
+// window.BranchUI = { initialize, map, onChain, hint, token, told, started, announced, heard, unstarted, notStarted, leave, dress, from,
 //                     flip, whose, analyses, place, step, items, open, turnsOf, boxes, first, members, owner, standing, WORDS }
 // standing(): the turn gone back to - {chain, turn} - or null.
 
@@ -28,9 +32,12 @@
         mapOff: { running: 'An analysis is running', none: n => 'Chain ' + n + ' has no turns to go back to' },
         turn: n => 'Turn ' + n, from: n => 'From turn ' + n, left: n => n + (n === 1 ? ' turn left' : ' turns left'),
         say: n => 'Say how the analysis should go on from turn ' + n,
-        end: 'Back to the end', hinted: 'hint', onScreen: 'on screen', failed: 'failed', notRun: 'not run',
+        end: 'Back to the end', hinted: 'hint', tokened: 'token', onScreen: 'on screen', failed: 'failed', notRun: 'not run',
         goTo: n => 'Go to turn ' + n, turnN: n => 'turn ' + n, turns: n => n + ' turns', theStart: 'the start', none: 'none',
-        info: { follows: 'Follows', next: 'Followed by', hint: 'Hint', printed: 'Printed' },
+        info: { follows: 'Follows', next: 'Followed by', hint: 'Hint', choice: 'Choice', printed: 'Printed' },
+        busyAtToken: 'An analysis is running: wait for it, or stop it, then take the choice again',
+        // a choice that stands in a branch from a token (0425): where it is, the token taken and the one it stands for
+        choice: c => 'token ' + c.place + ' of the ' + c.part + ': ' + quoted(c.chosen) + ' in place of ' + quoted(c.instead_of),
         busy: 'An analysis is running: wait for it, or stop it, then go back to a turn',
         branchFrom: n => 'Branch from turn ' + n,
         branch: 'Branch', original: 'original', of: (k, n) => k + ' of ' + n, before: 'The branch before', after: 'The branch after',
@@ -45,6 +52,13 @@
     const shown = {};          // of each analysis, the chain last on screen - by the chain id of its first run
 
     const byId = id => document.getElementById(id);
+    const quoted = s => '"' + String(s == null ? '' : s).replace(/\n/g, '\u21b5') + '"';      // a token as it is named: its blanks kept, a line's end as a mark
+    // a branch from a token (0425, docs/TOKEN_VIEW_DESIGN.md section 6.3): the choices that stand in its first reply, the last its own
+    const choicesOf = b => (b && b.token && Array.isArray(b.token.choices) ? b.token.choices : []);
+    const atToken = b => !!(b && b.token);
+    // the turn a branch's row and its map name: the turn gone on from - or, from a token, the turn whose reply was gone on from
+    const turnSaid = b => (atToken(b) ? b.turn + 1 : b.turn);
+    const saidOf = b => (atToken(b) ? choicesOf(b).slice(-1).map(WORDS.choice).join('') : b.hint || '');
     const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const same = (a, b) => a != null && b != null && String(a) === String(b);
     const say = text => { if (text && typeof showSystemMessage === 'function') showSystemMessage(text); };
@@ -206,7 +220,7 @@
         const arrow = (to, glyph, title) => '<button type="button" title="' + title + '" aria-label="' + title + '"' + (all[i + to] ? '' : ' disabled') +
             ' onclick="if (window.BranchUI) BranchUI.flip(' + to + ');">' + glyph + '</button>';
         tab.insertAdjacentHTML('afterbegin', '<div class="br-top">' +
-            (entry.branch ? '<span class="label">' + WORDS.from(entry.branch.turn) + '</span><span class="br-said" title="' + esc(entry.branch.hint) + '">' + esc(entry.branch.hint) + '</span>' : '') +
+            (entry.branch ? '<span class="label">' + WORDS.from(turnSaid(entry.branch)) + '</span><span class="br-said" title="' + esc(saidOf(entry.branch)) + '">' + esc(saidOf(entry.branch)) + '</span>' : '') +
             '<div class="br-ver"><span class="k">' + WORDS.branch + '</span>' + arrow(-1, '‹', WORDS.before) + '<b>' + (i ? WORDS.of(i, all.length - 1) : WORDS.original) + '</b>' +
             arrow(1, '›', WORDS.after) + '</div></div>');
     }
@@ -302,15 +316,18 @@
         const here = entry === onScreen(), on = boxOf(all, entry), row = window.WorkflowGraph.row, backHere = !!(back && same(back.chain, entry.chain_id));
         window.WorkflowGraph.render(byId('workflowMapContainer'), all.map(b => ({ chain_id: b.key, parentChainId: b.from, queryText: b.turn.peek || did(b.turn) })), on, {
             sub: (item, i) => WORDS.turn(all[i].turn.n) + ' · ' + did(all[i].turn),
-            tag: (item, i) => (all[i].entry.branch && all[i].turn.n === all[i].entry.branch.turn + 1 ? WORDS.hinted : ''),
+            tag: (item, i) => (all[i].entry.branch && all[i].turn.n === all[i].entry.branch.turn + 1 ? (atToken(all[i].entry.branch) ? WORDS.tokened : WORDS.hinted) : ''),
             show: (item, i) => {                         // the panel (0333): the turn and its tags, what it said, whole (0330), the turns before and after it, the hint and what its cell printed
                 const b = all[i], t = b.turn, before = all.find(x => x.key === b.from), after = all.filter(x => x.from === b.key);
                 // there already: the turn gone back to, or the last of the chain on screen where it cannot be gone on from
                 window.WorkflowGraph.foot({ title: WORDS.turn(t.n), go: here && i === on && (backHere || !can(t)) ? '' : WORDS.goTo(t.n), said: t.said || t.peek || did(t),
-                    tags: (here && i === on ? [[WORDS.onScreen, 'model']] : []).concat([[did(t), didKind(t)]], b.entry.branch && t.n === b.entry.branch.turn + 1 ? [[WORDS.hinted, 'model']] : []),
+                    tags: (here && i === on ? [[WORDS.onScreen, 'model']] : []).concat([[did(t), didKind(t)]],
+                                                                                        b.entry.branch && t.n === b.entry.branch.turn + 1 ? [[atToken(b.entry.branch) ? WORDS.tokened : WORDS.hinted, 'model']] : []),
                     rows: row(WORDS.info.follows, before ? WORDS.turnN(before.turn.n) : WORDS.theStart) +
                           row(WORDS.info.next, after.length === 1 ? WORDS.turnN(after[0].turn.n) : after.length ? WORDS.turns(after.length) : WORDS.none) +
-                          (b.entry.branch ? row(WORDS.info.hint, esc(b.entry.branch.hint)) : '') + (t.out ? row(WORDS.info.printed, esc(t.out), 'wf-info-printed') : '') });
+                          (!b.entry.branch ? '' : atToken(b.entry.branch) ? choicesOf(b.entry.branch).map(c => row(WORDS.info.choice, esc(WORDS.choice(c)))).join('')
+                                                                         : row(WORDS.info.hint, esc(b.entry.branch.hint))) +
+                          (t.out ? row(WORDS.info.printed, esc(t.out), 'wf-info-printed') : '') });
             },
             pick: (item, i) => {
                 const b = all[i];
@@ -340,11 +357,24 @@
     function hint(typed) {
         const entry = onScreen();
         if (!back || !entry || !same(back.chain, entry.chain_id)) return null;
+        return asked(entry, back.turn, { hint: typed });
+    }
+    // A choice taken in the dialog of a turn's reply (agent-instructions.js; 0425): the branch it starts, as a hint's - it
+    // goes on after the turn before that reply, turn 0 before the first, and carries what names the token to the server:
+    // the mark of the reply's tokens, the part and the place, the choice. null where that chain is not the one on screen
+    function token(t) {
+        const entry = onScreen();
+        if (!t || !entry || !same(t.chain, entry.chain_id)) return null;
+        return asked(entry, Math.max(0, (parseInt(t.turn, 10) || 1) - 1), { hint: '', token: { mark: t.mark, part: t.part, i: t.i, choice: t.choice } });
+    }
+    // the branch asked for: the chain on screen, the turn, the chain that turn is a turn of its own, the analysis's question and
+    // where it attached, its brief where it has one. A turn gone back to is left, and the composer is its own again
+    function asked(entry, turn, more) {
         const brief = document.querySelector('#content-brief .ar-brief');
         let framing = null;
         try { framing = brief ? JSON.parse(brief.getAttribute('data-framing') || 'null') : null; } catch (e) { framing = null; }
-        going = { chain: entry.chain_id, of: owner(entry, back.turn).chain_id, turn: back.turn, hint: typed, question: entry.queryText,
-                  parent: entry.parentChainId == null ? null : entry.parentChainId, framing, announced: false, error: '' };
+        going = { chain: entry.chain_id, of: owner(entry, turn).chain_id, turn, question: entry.queryText,
+                  parent: entry.parentChainId == null ? null : entry.parentChainId, framing, announced: false, error: '', ...more };
         back = null; ends(null); composer();
         return going;
     }
@@ -353,7 +383,7 @@
     function started(branch) {
         const live = typeof liveState !== 'undefined' && liveState.index != null ? responses[liveState.index] : null;
         if (!live) return;
-        live.branch = { of: branch.of, turn: branch.turn, hint: branch.hint };
+        live.branch = { of: branch.of, turn: branch.turn, hint: branch.hint, ...(branch.token ? { token: { kept: 0, choices: [] } } : {}) };
         live.parentChainId = branch.parent;
         liveState.parent = branch.parent;
         if (typeof updateNavigationButtons === 'function') updateNavigationButtons();
@@ -365,6 +395,14 @@
         if (!going || d.branch_of == null) return;
         going.announced = true;
         if (going.framing && window.ArchitectUI) window.ArchitectUI.started({ framing: going.framing, chain_id: d.chain_id, thread_id: d.thread_id, queryText: going.question });
+    }
+    // The run's first word of a branch from a token (stream-pane.js, paneRunStart): the chain and the turn it goes on from, what
+    // it keeps of the reply and the choices that stand - the server's to say: it found the turn by the mark of the reply's tokens.
+    // The chain keeps them, and its Investigation tab's row is written from them
+    function told(b) {
+        if (!atToken(b)) return;
+        const live = typeof liveState !== 'undefined' && liveState.index != null ? responses[liveState.index] : null;
+        [live && live.branch, typeof currentData !== 'undefined' ? currentData.branch : null].forEach(own => { if (own) Object.assign(own, { of: b.of, turn: b.turn, token: b.token }); });
     }
     // an error the server sent: where it announced no branch, this is why
     function heard(error) { if (going) going.error = String(error || ''); }
@@ -383,8 +421,8 @@
         }
         currentData.branch = null;
         const entry = entryOf(b.chain), input = byId('queryInput');
-        if (entry) { show(entry); go(entry, b.turn); }
-        if (input) input.value = b.hint;
+        if (entry) { show(entry); if (!b.token) go(entry, b.turn); }      // a choice taken at a token leaves the chain as it stood
+        if (input && !b.token) input.value = b.hint;
         say(why || b.error);
     }
 
@@ -393,6 +431,6 @@
         if (input) input.addEventListener('keydown', e => { if (e.key === 'Escape' && back) leave(); });
     }
 
-    window.BranchUI = { initialize, map, onChain, hint, started, announced, heard, unstarted, notStarted, leave, analyses, place, step, items, open,
+    window.BranchUI = { initialize, map, onChain, hint, token, told, started, announced, heard, unstarted, notStarted, leave, analyses, place, step, items, open,
                         dress, from, flip, whose, turnsOf, boxes, first, members, owner, standing: () => back, WORDS };
 })();

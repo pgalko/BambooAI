@@ -173,13 +173,29 @@ check("no start where there is nothing to go on from, and each time it says why:
 STOOD = {"kept": 2, "choices": [{"at": 2, "part": "thinking", "place": 3, "chosen": " mean", "instead_of": " median", "made_in": "8001"}]}
 begun = TV.keep(LOGS, 7010, "Analyst", {"tokens": THINK, "whole": True, "start": STOOD})
 after, at_it, before = (TV.start(LOGS, 7010, begun, "thinking", i, 1)[0]["record"] for i in (3, 2, 1))
-check("a reply that had a start itself keeps what a run keeps of it in its line, and is read for the page as any reply. Gone on from at a later token, the choice made "
+_begun, _whole = TV.read(LOGS, 7010, begun), TV.read(LOGS, 7010, whole)
+check("a reply that had a start is read for the page with what each token is of it (0425): kept from the reply gone on from, chosen in place of the token written there, "
+      "or written after - the rest as for any reply, whose tokens say no such thing",
+      [t[3] for t in _begun["thinking"]] == ["kept", "kept", "chosen", ""] and [t[3] for t in _begun["reply"]] == ["", "", ""]
+      and [t[:3] for t in _begun["thinking"]] == _whole["thinking"] and [t[:3] for t in _begun["reply"]] == _whole["reply"] and all(len(t) == 3 for t in _whole["thinking"] + _whole["reply"]),
+      (_begun, _whole))
+check("a reply that had a start itself keeps what a run keeps of it in its line. Gone on from at a later token, the choice made "
       "before still stands, with the chain it was made in, and the new one after it; gone on from at that choice's own place, or before it, the new choice stands alone",
-      TV.line(LOGS, 7010, begun)["start"] == STOOD and "start" not in TV.line(LOGS, 7010, whole) and TV.read(LOGS, 7010, begun) == TV.read(LOGS, 7010, whole)
+      TV.line(LOGS, 7010, begun)["start"] == STOOD and "start" not in TV.line(LOGS, 7010, whole)
       and TV.line(LOGS, 7010, "0" * 12) is None
       and after == {"kept": 3, "choices": [STOOD["choices"][0], {"at": 3, "part": "thinking", "place": 4, "chosen": ".", "instead_of": "?"}]}
       and at_it == {"kept": 2, "choices": [{"at": 2, "part": "thinking", "place": 3, "chosen": " mean", "instead_of": " median"}]}
       and before == {"kept": 1, "choices": [{"at": 1, "part": "thinking", "place": 2, "chosen": ",", "instead_of": " or"}]}, (after, at_it, before))
+# ---- cleared with the run log (0425): a chain's tokens are named by the marks in the log's entries, and go with them
+_held = sorted(os.listdir(os.path.join(LOGS, "tokens")))
+lm.clear_run_logs()
+with open(lm.run_log_file_path, encoding="utf-8") as fh:
+    _left = json.load(fh)
+check("when the run log is cleared the tokens kept of its calls are removed with it - every chain's file - and a call made after is kept as before; clearing where "
+      "nothing was kept does nothing",
+      len(_held) >= 3 and _left == [] and not os.path.exists(os.path.join(LOGS, "tokens")) and TV.read(LOGS, 7010, whole) is None
+      and len(TV.keep(LOGS, 7010, "Analyst", {"tokens": THINK, "whole": True})) == 12 and os.listdir(os.path.join(LOGS, "tokens")) == ["7010.jsonl"]
+      and TV.clear(os.path.join(LOGS, "nowhere")) is None, (_held, _left))
 n_fail = sum(1 for _, ok in results if not ok)
 print(f"\n{len(results) - n_fail} passed, {n_fail} failed")
 sys.exit(1 if n_fail else 0)

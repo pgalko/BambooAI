@@ -92,6 +92,10 @@ def get_agent_instructions(chain_id, agent_name):
                     'user': user_prompt,
                     'reply': reply,
                     'tokens': tokens,
+                    # a choice of these tokens can be gone on from (0425): the mark names their line to the request that starts
+                    # the branch, and the page offers it while the token view is switched on
+                    'mark': entry.get('token_view') if tokens else None,
+                    'branch': bool(tokens) and token_view.on(),
                     'timestamp': entry.get('timestamp'),
                     'model': entry.get('model'),
                     'call': min(wanted, len(matches)),

@@ -259,10 +259,15 @@ def _keeping(*a, **kw):
         _handed_tk.append(kw.get("start"))
     return reply
 
+_left_tk = []
 def _at_token(script, of, token):
-    """A branch of chain `of` from a token: (its run or None, what the page was sent, what the model layer was handed as the start of each of the Analyst's replies)."""
+    """A branch of chain `of` from a token, asked for as the route asks: the request's text waiting to be read, no question handed in. (its run or None, what the
+    page was sent, what the model layer was handed as the start of each of the Analyst's replies); `_left_tk` says, call by call, whether the text was read."""
     state.update(i=0, script=script); n0, was = len(_handed_tk), BAMBOO.chain_id
-    BAMBOO.pd_agent_converse(thread_id="2909", chain_id=of, question="", token=token)
+    while not BAMBOO.output_manager.input_queue.empty(): BAMBOO.output_manager.input_queue.get()     # what earlier checks typed and nothing read
+    BAMBOO.output_manager.add_user_input("typed beside the choice")
+    BAMBOO.pd_agent_converse(thread_id="2909", chain_id=of, token=token)
+    _left_tk.append(BAMBOO.output_manager.input_queue.empty())
     sent = []
     while not q.empty(): sent.append(json.loads(q.get()))
     return (BAMBOO.notebook.runs.get(str(BAMBOO.chain_id)) if BAMBOO.chain_id != was else None), sent, _handed_tk[n0:]
@@ -330,6 +335,11 @@ try:
                   "switched off": "The token view is switched off: set BAMBOO_TOKEN_VIEW=on to go on from a token.",
                   "another server": "The Analyst's seat is not on a server that can write a reply on from a token.", "other data": _no["other data"]}
           and _no["other data"].startswith("Load the data this analysis ran on first") and len(BAMBOO.notebook.runs) == _n_tk, _no)
+    _line_tk = BAMBOO.store.ledger().get(str(_b_tk.id)) or {}
+    check("token branch (0425), asked for as the page asks - the request's text waiting, no question handed in: the text is read every time, started or refused, so it is "
+          "never the next question's; it is no hint, the branch has none; and the usage ledger's line says the turn before and that the branch went on from a token",
+          len(_left_tk) > 8 and all(_left_tk) and _b_tk.hints == [] and not any("typed beside the choice" in str(m) for m in _sent_tk)
+          and _line_tk.get("branch") == {"turn": 2, "hint": "", "token": True}, (_left_tk, _line_tk.get("branch")))
 finally:
     BAMBOO.llm_stream, BAMBOO.token_view = _stream_tk, _view_was
     del BAMBOO.models.starts_replies

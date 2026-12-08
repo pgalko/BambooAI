@@ -66,7 +66,7 @@ def walk_saved(page, st, mod, wa, edition, user, tid, cid2):
     tid3, cid = page.evaluate("() => [currentData.thread_id, currentData.chain_id]")
     page.click("#streamOutput .sp-stream > .ar-msg.arch .sp-prompt")
     page.wait_for_function("() => { const u = document.getElementById('userInstructions'); return u && /CONVERSATION:/.test(u.textContent); }", timeout=15000)
-    told = page.inner_text("#userInstructions")
+    told = prompt_text(page)
     page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }")
     before = saved_on_screen(page)
     tell(page, choice=1)

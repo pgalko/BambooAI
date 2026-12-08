@@ -301,7 +301,7 @@ check('the Dataset cache dialog\'s Load hears how an Intervals.icu load goes thr
     Object.defineProperty(global, 'navigator', { value: { clipboard: { writeText: async t => { copied.push(t); } } }, configurable: true, writable: true });
     const realError = console.error, realLog2 = console.log; console.error = console.log = () => {};
     const file = path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'agent-instructions.js');
-    delete require.cache[require.resolve(file)]; require(file);
+    delete require.cache[require.resolve(file)]; require(file); global.window.AgentInstructions.initialize();
     const at = id => pdoc.getElementById(id), shown = () => ['systemInstructions', 'userInstructions', 'replyInstructions'].map(id => at(id).textContent);
     const press = async section => { const b = pdoc.querySelectorAll('.copy-btn').filter(x => x.dataset.section === section)[0]; (b.listeners.click || []).forEach(fn => fn({ stopPropagation() {}, target: b })); await new Promise(r => setImmediate(r)); };
     try {
@@ -341,7 +341,7 @@ check('the Dataset cache dialog\'s Load hears how an Intervals.icu load goes thr
     Object.defineProperty(global, 'navigator', { value: { clipboard: { writeText: async t => { copied.push(t); } } }, configurable: true, writable: true });
     const realError = console.error, realLog2 = console.log; console.error = console.log = () => {};
     const file = path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'agent-instructions.js');
-    delete require.cache[require.resolve(file)]; require(file);
+    delete require.cache[require.resolve(file)]; require(file); global.window.AgentInstructions.initialize();
     const at = id => pdoc.getElementById(id), modal = at('agentInstructionsModal'), every = sel => Array.from(pdoc.querySelectorAll(sel)), run = id => Array.from(at(id).querySelectorAll('.tk'));
     const click = target => (modal.listeners.click || []).forEach(fn => fn({ target, stopPropagation() {} }));
     const folded = () => every('.instructions-section').filter(s => s.classList.contains('collapsed')).map(s => s.querySelector('.section-header').dataset.section);
@@ -372,6 +372,32 @@ check('the Dataset cache dialog\'s Load hears how an Intervals.icu load goes thr
       served = null;
       await global.window.showAgentInstructions('Analyst', '71', '5');
       const lost = { cls: modal.classList.contains('tokens'), strip: strip.style.display, tokens: every('.tk').length, reply: at('replyInstructions').textContent, folded: folded() };
+      // a reply that had a start, and a choice taken (0425)
+      const sent = []; global.handleQuerySubmit = o => sent.push(o);
+      const BEGUN = { whole: true, thinking: [T('Mean', 0.58, [['Should', 0.17]]).concat(['kept']), T(' or', 0.4, [[' nor', null], [',', 0.3], ['', 0.1]]).concat(['chosen']), T(' so', 0.9, [[' but', 0.05]]).concat([''])],
+                      reply: [T('x', 0.5, [['y', 0.3]]).concat([''])] };
+      const rowsOpen = () => every('.tk-choices').slice(0, 1).map(b => Array.from(b.querySelectorAll('.row')).map(r => [r.querySelector('.c').textContent, (r.querySelector('.tk-go') || {}).textContent || '',
+                                                                                                                  ((r.querySelector('.tk-go') || {}).dataset || {}).choice || '']))[0] || [];
+      served = { system: 's', user: 'u', reply: 'x', call: 5, calls: 5, mark: 'abc123abc123', branch: true, tokens: BEGUN };
+      // opened as the page opens it: a press on the button of a turn's card, heard at the document
+      const card6 = pdoc.createElement('div'); card6.className = 'sp-turn'; card6.setAttribute('data-turn', '6');
+      card6.innerHTML = '<button class="agent-instructions-btn sp-prompt" type="button" data-agent="Analyst" data-chain="71" data-call="5">⌘</button>';
+      pdoc.body.appendChild(card6);
+      let reads = 0; const plainFetch = global.window.authService.fetch;
+      global.window.authService.fetch = async (...a) => { reads += 1; return plainFetch(...a); };
+      pdoc.dispatch('click', card6.querySelector('.agent-instructions-btn')); await new Promise(r => setImmediate(r));
+      global.window.authService.fetch = plainFetch;
+      const readOnce = reads, coreJs = fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'core.js'), 'utf8');
+      const begun = { marks: run('thinkingInstructions').map(t => t.className).concat(run('replyInstructions').map(t => t.className)), line: (strip.querySelector('.tk-began') || {}).textContent || '' };
+      click(run('thinkingInstructions')[1]); const offered = rowsOpen();
+      click(every('.tk-go')[0]);
+      const gone = { sent: sent.slice(), shut: modal.style.display };
+      served = Object.assign({}, served, { branch: false, call: 4 });
+      await global.window.showAgentInstructions('Analyst', '71', '4');
+      click(run('thinkingInstructions')[1]); const notOffered = rowsOpen().map(r => r[1]).join('');
+      served = Object.assign({}, served, { branch: true, tokens: { whole: true, thinking: [], reply: [T('x', 0.5, [['y', 0.3]])] } });
+      await global.window.showAgentInstructions('Analyst', '71', '3');
+      const ownLine = strip.querySelectorAll('.tk-began').length; click(run('replyInstructions')[0]); const ownOffer = rowsOpen();
       console.error = realError; console.log = realLog2;
       const styles = Object.fromEntries(seen.thinking.concat(seen.reply));
       check('token view, driven (0423): a call whose tokens were kept shows the strip, the thinking as a section of its own and the reply, each token a piece of its own in the order written - the two heads say how many - with the two prompts shut; a token carries the two numbers its colour is made of, the hue and the strength, by the share the model gave it, and a token without a share carries none; a line\'s end is shown where it was written, and a tag-like token is text',
@@ -391,6 +417,17 @@ check('the Dataset cache dialog\'s Load hears how an Intervals.icu load goes thr
         && same(plain, { cls: false, strip: 'none', section: 'none', label: 'Reply (what the seat wrote back)', folded: [], reply: 'plain reply', tokens: 0 })
         && same(part, { section: 'none', note: ['Some tokens of this call came without their numbers.'], label: 'Reply (1 token)', least: 1 })
         && same(lost, { cls: false, strip: 'none', tokens: 0, reply: 'Failed to load the reply', folded: [] }), JSON.stringify([copied, toasts, plain, part, lost]));
+      check('token view, driven (0425): a reply that had a start shows which of its tokens are kept from the reply it went on from - a line under them - and which were chosen by hand - '
+        + 'ringed -, and the strip says so; a reply of the model\'s own has no such line. Where the page may offer it, each choice that was not written and has text has a Branch '
+        + 'button: pressed, the dialog shuts and the analysis is asked to go on from that token - the chain, the turn of the card, the mark of the tokens\' line, the part, the place, '
+        + 'the choice by its place among the token\'s choices, those not shown counted too. A chain shown again hands the dialog its button as well. Where the page may not offer '
+        + 'it there is no button. One press reads the call once: the module is started once, by the app, and not by itself too',
+        same(begun.marks, ['tk kept', 'tk chosen', 'tk', 'tk']) && begun.line === 'The first 1 token is kept (underlined) and can still be branched from. Chosen by hand (ringed): " or".'
+        && same(offered, [['" or"', '', ''], ['","', 'Branch', '2'], ['""', '', '']])
+        && same(gone, { sent: [{ token: { chain: '71', turn: '6', mark: 'abc123abc123', part: 'thinking', i: 1, choice: 2 } }], shut: 'none' })
+        && fs.readFileSync(path.join(__dirname, '..', '..', 'web_app', 'static', 'js', 'workflow-management.js'), 'utf8').includes("showAgentInstructions(agent, chain, this.dataset.call, this);")
+        && readOnce === 1 && coreJs.split('window.AgentInstructions.initialize();').length === 2
+        && notOffered === '' && ownLine === 0 && same(ownOffer, [['"x"', '', ''], ['"y"', 'Branch', '1']]), JSON.stringify([begun, offered, gone, notOffered, ownLine, ownOffer]));
     } finally {
       console.error = realError; console.log = realLog2; global.window = realWindow;
       if (realNavigator) Object.defineProperty(global, 'navigator', realNavigator); else delete global.navigator;

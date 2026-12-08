@@ -20,7 +20,7 @@ check("Download saves the script as a .py named after the question's first words
 def prompt_of(turn):
     page.click(f'.sp-turn[data-turn="{turn}"] .sp-prompt')
     page.wait_for_function("() => { const u = document.getElementById('userInstructions'); return u && /TASK: turn/.test(u.textContent); }", timeout=15000)
-    got = {"title": page.inner_text("#agentInstructionsTitle"), "user": page.inner_text("#userInstructions")}
+    got = {"title": page.inner_text("#agentInstructionsTitle"), "user": prompt_text(page)}
     page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; }")
     page.wait_for_timeout(200)
     return got

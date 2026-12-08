@@ -400,7 +400,7 @@ function continueAppInitialization() {
         window.LabelsManager.initialize();
     }
 
-    // Initialize Agent Instructions - ADD THIS
+    // The prompt dialog (agent-instructions.js): started here and nowhere else
     if (typeof window.AgentInstructions !== 'undefined' && typeof window.AgentInstructions.initialize === 'function') {
         console.log('Initializing Agent Instructions module...');
         window.AgentInstructions.initialize();

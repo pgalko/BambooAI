@@ -295,6 +295,9 @@ check('a branch: the header says after which turn it went on, beside the chain\'
   hb.querySelector('.cm-chain-no').textContent === 'chain 1' && hb.querySelector('.cm-branch').textContent === 'branch from turn 3' && hb.querySelector('.cm-facts').textContent === BR.meta
   && hb.querySelector('.cm-head-line').children.map(x => x.className).join('|').startsWith('title|cm-chain-no|cm-branch|cm-facts')
   && !el(b.header(TRIAL, c1, { view: 'steps', state: '' })).querySelector('.cm-branch'), hb.querySelector('.cm-head-line').innerHTML);
+const atToken = turn => el(b.header(Object.assign({}, BR, { branch: { turn, token: true } }), c1, { view: 'steps', state: '' })).querySelector('.cm-branch').textContent;
+check('a branch from a token (0425): the header names the turn whose reply it went on from - the one after the last it kept - and says it was at a token',
+  atToken(3) === 'branch from turn 4, at a token' && atToken(0) === 'branch from turn 1, at a token', atToken(3));
 check('... a step it kept says kept under its turn - a failed attempt too -, a step of its own says nothing; a kept cell that printed something else when run again says changed under that, the hover and its panel saying it whole',
   rb[0].querySelectorAll('.cm-cell .sub').map(x => x.textContent).join('|') === 'turn 1|kept' && rb[1].className === 'cm-row failed' && rb[1].querySelector('.cm-cell-no').textContent === 'Turn 3'
   && rb[1].querySelector('.cm-cell .sub').textContent === 'kept' && rb[3].querySelector('.cm-cell .sub').textContent === 'turn 4' && rows[0].querySelector('.cm-cell .sub').textContent === 'turn 1'

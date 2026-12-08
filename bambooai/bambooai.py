@@ -1866,9 +1866,9 @@ class BambooAI:
         self._on_thread(thread_id if thread_id is not None else utils.next_thread_id())
         self._sync_documents()                       # the thread's documents into the kernel's folder
         if question is None:
-            # read before anything below can refuse the request: left waiting, it became the next question's text. A branch
-            # from a token has no text of the person's to read
-            question = "" if token is not None else self.output_manager.get_user_input()
+            # read before anything below can refuse the request: left waiting, it became the next question's text - a
+            # branch from a token too reads what the page sent with it, and takes no hint from it
+            question = self.output_manager.get_user_input()
         parent = str(chain_id) if chain_id is not None and str(chain_id) in self.notebook.runs else None
         parent_for_ui = chain_id if parent is not None else None      # the browser's own value, same type
         src, hint, data_now, reran, start = None, "", None, {}, None

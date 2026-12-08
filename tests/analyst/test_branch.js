@@ -473,18 +473,95 @@ check('a framed analysis\'s branch runs under the same brief: when the server an
   same(fg.framing, { versions: [{ n: 1, brief: { question: 'Is B above A?' } }], step: 1 }) && same(framed, [{ framing: fg.framing, chain_id: 51, thread_id: 7, queryText: 'Is B above A?' }]) && idle !== 'nothing was asked for',
   [fg.framing, framed, idle]);
 
+// ---- a branch from a token (0425, docs/TOKEN_VIEW_DESIGN.md §6.3): a choice taken in the dialog of a turn's reply
+const REC = { kept: 34, choices: [{ at: 11, part: 'thinking', place: 12, chosen: ' <all>', instead_of: ' mostly', made_in: 21 }, { at: 34, part: 'reply', place: 20, chosen: ' mean\n', instead_of: ' median', made_in: 26 }] };
+show(a);
+const notOn = B.token({ chain: 21, turn: 3, mark: 'm1', part: 'reply', i: 19, choice: 1 });                          // another chain than the one on screen
+const firstTk = Object.assign({}, B.token({ chain: 20, turn: 1, mark: 'm0', part: 'thinking', i: 0, choice: 2 }));      // a token of the first turn's reply
+// the dialog could not say the turn - a button that stands on no turn's card: asked for as from the first reply, until the server, which finds the turn itself, says
+const loose = B.token({ chain: 20, turn: null, mark: 'm1', part: 'reply', i: 19, choice: 1 });
+responses.push({ status: 'running', chain_id: null, thread_id: 7, parentChainId: 10, queryText: loose.question, streamOutput: '' });
+Object.assign(liveState, { running: true, index: responses.length - 1, parent: 10 });
+currentData.branch = { of: loose.of, turn: loose.turn, hint: '', token: { kept: 0, choices: [] } };
+B.started(loose); B.told({ of: 21, turn: 2, hint: '', token: REC });
+const put = JSON.parse(JSON.stringify([loose.turn, responses[liveState.index].branch, currentData.branch]));
+responses.pop(); Object.assign(liveState, { running: false, index: null });
+const tk = B.token({ chain: 20, turn: '3', mark: 'm1', part: 'reply', i: 19, choice: 1 });
+responses.push({ status: 'running', chain_id: null, thread_id: 7, parentChainId: 10, queryText: tk.question, streamOutput: '' });      // as beginLiveChain leaves it
+Object.assign(liveState, { running: true, index: responses.length - 1, parent: 10 }); currentResponseIndex = liveState.index;
+currentData.branch = { of: tk.of, turn: tk.turn, hint: '', token: { kept: 0, choices: [] } };
+B.started(tk);
+const liveTk = responses[liveState.index], begunTk = JSON.parse(JSON.stringify(liveTk.branch));
+B.told({ of: 20, turn: 2, hint: 'a hint' }); const untold = JSON.parse(JSON.stringify(liveTk.branch));                 // a hint's branch has nothing to tell
+B.told({ of: 20, turn: 2, hint: '', token: REC });
+B.announced({ type: 'id', chain_id: 26, thread_id: 7, parent_chain_id: 10, branch_of: 20, branch_turn: 2 });
+check('a choice taken at a token (0425): the branch it starts names the chain on screen, the turn before the reply\'s - turn 0 before the first -, the chain that turn is a turn of its own, '
+  + 'the analysis\'s question and where it attached, and what names the token to the server; it has no hint; on a chain that is not on screen there is none. The chain begun is its '
+  + 'analysis\'s; what it keeps of the reply, and the choices that stand, are the server\'s to say when the run starts, and the chain keeps them - with the chain and the turn '
+  + 'gone on from as the server says them, which puts right a branch whose turn the dialog could not say',
+  notOn === null && same([tk.chain, tk.of, tk.turn, tk.hint, tk.token, tk.question, tk.parent], [20, 20, 2, '', { mark: 'm1', part: 'reply', i: 19, choice: 1 }, 'How do the two blocks compare?', 10])
+  && same([firstTk.of, firstTk.turn, firstTk.token.mark], [20, 0, 'm0']) && same(begunTk, { of: 20, turn: 2, hint: '', token: { kept: 0, choices: [] } }) && same(untold, begunTk)
+  && same(liveTk.branch, { of: 20, turn: 2, hint: '', token: REC }) && same(currentData.branch, { of: 20, turn: 2, hint: '', token: REC }) && B.unstarted() === false
+  && same(put, [0, { of: 21, turn: 2, hint: '', token: REC }, { of: 21, turn: 2, hint: '', token: REC }]),
+  [notOn, tk, firstTk, begunTk, untold, liveTk.branch]);
+responses[liveState.index] = entry(26, 10, tk.question, keep(A.slice(0, 2)).concat([{ n: 3, kind: 'cell', step: 'Another way. This turn takes the mean.', cell: 6, out: 'mean 4.4' }, { n: 4, kind: 'report', step: 'By the mean.' }]),
+                                   { branch: { of: 20, turn: 2, hint: '', token: REC }, entryBranch: currentData.branch });
+Object.assign(liveState, { running: false, index: null }); const tke = responses[responses.length - 1]; show(tke);
+const cardT = $('streamOutput').querySelector('.sp-token');
+openMap();
+const boxT = B.boxes(tke).findIndex(x => x.key === '26:3'), marksT = nodes().map(x => (x.querySelector('.wf-node-made') || {}).textContent || '');
+nodes()[boxT].dispatch('click'); const panelT = panel();
+M.shut();
+check('... once saved it is one more way of its analysis: its pane has the card of the choices that stand - one made in an earlier branch says in which -, and on the Analysis map '
+  + 'its first turn follows the turn before, marked token; the panel lists the choices',
+  !!cardT && cardT.querySelector('.hd').textContent === 'Branch from turn 3, at a token'
+  && same(cardT.querySelectorAll('.at').map(x => x.textContent), ['thinking · token 12 · made in branch 1', 'reply · token 20'])
+  && same(B.boxes(tke).filter(x => x.entry === tke).map(x => [x.key, x.from]), [['26:3', '20:2'], ['26:4', '26:3']]) && marksT[boxT] === 'token' && marksT.filter(m => m === 'token').length === 1
+  && panelT.includes('[In [6], token]') && panelT.includes('Choice=token 12 of the thinking: " <all>" in place of " mostly"') && panelT.includes('Choice=token 20 of the reply: " mean\u21b5" in place of " median"')
+  && !panelT.includes('Hint='), [cardT && cardT.textContent, marksT, panelT]);
+// from a token of the first turn's reply: nothing is kept, and the branch's first turn follows no turn
+responses.push(entry(27, 10, tk.question, [{ n: 1, kind: 'report', step: 'At once.' }], { branch: { of: 20, turn: 0, hint: '', token: { kept: 3, choices: [REC.choices[0]] } },
+                                                                                          entryBranch: { of: 20, turn: 0, hint: '', token: { kept: 3, choices: [REC.choices[0]] } } }));
+const zero = responses[responses.length - 1]; show(zero);
+const cardZ = $('streamOutput').querySelector('.sp-token');
+check('... and from a token of the first turn\'s reply the branch keeps no turn: its pane has no fold, its card names turn 1, its first turn on the map follows none, and it is a way of '
+  + 'the same analysis',
+  !!cardZ && cardZ.querySelector('.hd').textContent === 'Branch from turn 1, at a token' && !$('streamOutput').querySelector('.sp-kept')
+  && same(B.boxes(zero).filter(x => x.entry === zero).map(x => [x.key, x.from]), [['27:1', null]]) && B.first(zero) === a && B.members(a).includes(zero), [cardZ && cardZ.textContent, B.boxes(zero).filter(x => x.entry === zero).map(x => [x.key, x.from])]);
+// a choice the server did not start: the chain is as it stood - no turn gone back to, nothing put in the composer
+show(a); $('queryInput').value = 'something typed';
+const tk2 = B.token({ chain: 20, turn: 3, mark: 'gone', part: 'reply', i: 0, choice: 1 }), nT = responses.length, tT = toasts.length;
+responses.push({ status: 'running', chain_id: null, thread_id: 7, parentChainId: 10, queryText: tk2.question, streamOutput: '' });
+Object.assign(liveState, { running: true, index: responses.length - 1, parent: 10 }); currentResponseIndex = liveState.index; currentData.branch = { of: 20, turn: 2, hint: '', token: { kept: 0, choices: [] } };
+B.started(tk2); B.heard('The tokens of this turn were not kept: it cannot be gone on from at a token.'); B.notStarted();
+check('a choice the server did not start: the chain begun for it leaves the thread, the chain it was taken on is back on screen as it stood - at no turn -, what was typed in the '
+  + 'composer is left alone, and the server\'s sentence is said',
+  responses.length === nT && responses[currentResponseIndex] === a && B.standing() === null && $('queryInput').value === 'something typed' && currentData.branch === null
+  && same(toasts.slice(tT), ['The tokens of this turn were not kept: it cannot be gone on from at a token.']), [responses.length, nT, B.standing(), $('queryInput').value, toasts.slice(tT)]);
+$('queryInput').value = '';
 // ---- the page's hooks, from the sources
 const js = n => fs.readFileSync(path.join(JS, n), 'utf8'), css = n => fs.readFileSync(path.join(JS, '..', 'css', n), 'utf8');
 const qp = js('query-processing.js'), wm = js('workflow-management.js'), uc = js('ui-controls.js'), graph = js('workflowGraph.js'), core = js('core.js'), ar = js('architect.js');
 const shell = css('shell.css'), paneCss = css('pane.css');
 check('the composer\'s send: a typed text is offered to the branch first - a hint where a turn is gone back to - and the Pathfinder is not asked for a branch; the chain begun keeps the '
   + 'analysis\'s question and the branch; the request names the turn; a branch the server did not start - the limit, the network, its own refusal - is undone, and nothing is saved of it',
-  qp.includes("const branch = typed && window.BranchUI ? window.BranchUI.hint(query) : null;") && qp.includes("if (window.ArchitectUI && !framed && !branch) {")
+  qp.includes("const branch = token ? (window.BranchUI ? window.BranchUI.token(token) : null) : typed && window.BranchUI ? window.BranchUI.hint(query) : null;")
+  && qp.includes("if (window.ArchitectUI && !framed && !branch) {")
   && qp.indexOf('window.BranchUI.hint(query)') < qp.indexOf('window.ArchitectUI.framingInView()') && qp.includes("currentData.queryText = branch ? branch.question : query;")
-  && qp.includes("currentData.branch = branch ? { of: branch.of, turn: branch.turn, hint: query } : null;") && qp.includes("if (branch) window.BranchUI.started(branch);")
-  && qp.indexOf('beginLiveChain(framed);') < qp.indexOf('window.BranchUI.started(branch)') && qp.includes("if (branch) requestBody.branch = { turn: branch.turn };")
+  && qp.includes("currentData.branch = branch ? { of: branch.of, turn: branch.turn, hint: query, ...(branch.token ? { token: { kept: 0, choices: [] } } : {}) } : null;")
+  && qp.includes("if (branch) window.BranchUI.started(branch);")
+  && qp.indexOf('beginLiveChain(framed);') < qp.indexOf('window.BranchUI.started(branch)') && qp.includes("if (branch) requestBody.branch = branch.token ? { token: branch.token } : { turn: branch.turn };")
   && qp.includes("if (branch) window.BranchUI.notStarted();") && qp.includes("if (branch && window.BranchUI.unstarted()) window.BranchUI.notStarted();")
   && qp.includes("else if (typeof saveCurrentResponse === 'function') saveCurrentResponse();") && qp.includes("if (branch && !streaming) window.BranchUI.notStarted(error.message);"));
+const appPy = fs.readFileSync(path.join(JS, '..', '..', 'app.py'), 'utf8'), ai = js('agent-instructions.js'), pane = js('stream-pane.js');
+check('a choice taken at a token (0425), from the sources: the dialog hands it to the composer\'s send, which reads and empties nothing typed, starts nothing while an analysis runs, '
+  + 'and names the token to the server in the branch it asks for; the server takes a branch that names a token as one from a token and no turn, and hands what such a branch '
+  + 'keeps to a thread that is opened again; the pane tells the branch module what the run keeps',
+  ai.includes("handleQuerySubmit({ token });") && qp.includes("const { typed, framed, next, step, token } = options;") && qp.includes("if (token && (queryRunning || autoExploreRunning)) {")
+  && qp.includes("if (!query && !token) {") && qp.includes("if (token && !branch) return;") && qp.includes("if (!next && !token) emptyComposer();")
+  && appPy.includes("token = branch.get('token') if isinstance(branch, dict) and isinstance(branch.get('token'), dict) else None") && appPy.includes("            token=token,")
+  && appPy.includes("if isinstance(branch, dict) and token is None else None,") && appPy.includes("'hint': own_hint(branch, run.hints), **({'token': branch['token']} if branch.get('token') else {})} if branch else None,")
+  && pane.includes("if (ev.branch && window.BranchUI && typeof window.BranchUI.told === 'function') window.BranchUI.told(ev.branch);"));
 check('the stream: the chain\'s announcement is handed to the branch, and so is an error; the saved chain keeps its branch; the arrows and their count go by analyses, and a chain on '
   + 'screen is told to the branch before the brief\'s hold reads the composer; the module is started with the page, after the scripts it leans on',
   qp.includes("if (window.BranchUI) window.BranchUI.announced(data);") && qp.includes("if (window.BranchUI) window.BranchUI.heard(data.error);") && wm.includes("branch: data.branch || null")
@@ -769,6 +846,14 @@ B.onChain(null); B.onChain(undefined);
 responses.push(bare); show(nbA); B.flip(1); B.flip(1); B.flip(1); B.flip(1);       // to a branch with no Investigation tab
 const toBare = [currentData.chain_id, $('content-plan'), activated.splice(0)];
 responses.pop();
+// ... a branch from a token (0425): its row says the turn whose reply was gone on from, and the last choice that stands
+const nbT = tabbed(a, { chain_id: 28, branch: { of: 20, turn: 2, hint: '', token: REC } }), nbZ = tabbed(a, { chain_id: 29, branch: { of: 20, turn: 0, hint: '', token: { kept: 3, choices: [REC.choices[0]] } } });
+responses.push(nbT, nbZ); show(nbT); const atTokenRow = head(); show(nbZ); const atFirstRow = head();
+responses.pop(); responses.pop();
+check('the row at the head of the Investigation tab, for a branch from a token (0425): the turn whose reply was gone on from, and the last choice that stands - where it is, the token '
+  + 'taken and the one it stands for, a line\'s end shown; from the first reply, turn 1',
+  atTokenRow.from === 'From turn 3' && same(atTokenRow.said, ['token 20 of the reply: " mean\u21b5" in place of " median"', 'token 20 of the reply: " mean\u21b5" in place of " median"'])
+  && atFirstRow.from === 'From turn 1' && atFirstRow.said[0] === 'token 12 of the thinking: " <all>" in place of " mostly"', [atTokenRow, atFirstRow]);
 const tabsCss = css('tabs.css');
 check('the arrows in the Investigation tab (0329): an analysis that went on more than one way has a row at the head of the tab - for a branch, the turn it went on from and its hint, whole '
   + 'under the pointer and as text; then "Branch", and between the arrows the original, or the branch by its place among them in the order they were made; an arrow with nothing beyond is '

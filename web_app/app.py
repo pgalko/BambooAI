@@ -1146,7 +1146,9 @@ def query():
     candidate = request.json.get('next')     # {set, k}: the next question of the chain this one follows that it was started from (architect_routes.py)
     run_id = request.json.get('run_id')      # the framing run this analysis continues (architect_routes.py): it runs under that run's brief
     step = request.json.get('step')          # ... under the brief of the step of its conversation on the person's screen when they started; none: the one in use
-    branch = request.json.get('branch')      # {turn}: a branch (docs/BRANCH_DESIGN.md) - go on from that turn of chain `chain_id`, the query being the hint
+    branch = request.json.get('branch')      # {turn}: a branch (docs/BRANCH_DESIGN.md) - go on from that turn of chain `chain_id`, the query being the hint;
+                                             # {token}: a branch from a token of one of its replies (docs/TOKEN_VIEW_DESIGN.md, section 6) - no hint
+    token = branch.get('token') if isinstance(branch, dict) and isinstance(branch.get('token'), dict) else None
 
     mode = request.json.get('mode')          # quick | deep | adaptive (2026-09-05: the brain's menu); none: a quick run
     # THE SIMPLIFICATION (2026-08-18): the interface dial now means
@@ -1170,7 +1172,8 @@ def query():
             step=step if isinstance(step, int) and not isinstance(step, bool) else None,
             candidate=(candidate.get('set'), candidate.get('k')) if isinstance(candidate, dict) else None,
             # a turn that is no number is no turn: the branch is refused, the hint never runs as a question
-            after=(branch.get('turn') if isinstance(branch.get('turn'), int) and not isinstance(branch.get('turn'), bool) else 0) if isinstance(branch, dict) else None,
+            after=(branch.get('turn') if isinstance(branch.get('turn'), int) and not isinstance(branch.get('turn'), bool) else 0) if isinstance(branch, dict) and token is None else None,
+            token=token,
         )
 
     thread = threading.Thread(target=run_bamboo_ai)
@@ -1466,7 +1469,7 @@ def load_thread(thread_id, chain_id):
                     'chain_id': chain_data.get('chain_id', ''),
                     'parentChainId': chain_data.get('parentChainId'),
                     'branch': {'of': int(branch['of']) if str(branch['of']).isdigit() else branch['of'], 'turn': branch['turn'],
-                               'hint': own_hint(branch, run.hints)} if branch else None,
+                               'hint': own_hint(branch, run.hints), **({'token': branch['token']} if branch.get('token') else {})} if branch else None,
                     'index': chain_data.get('index'),
                     'bookmark_type': chain_data.get('bookmark_type'),
                     'tabContent': chain_data.get('tabContent', ''),

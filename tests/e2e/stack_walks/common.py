@@ -5,6 +5,14 @@ def check(name, cond, detail=""):
     print(("  ok   " if cond else "  FAIL ") + name + ("" if cond else f"  <- {str(detail)[:900]}"))
 
 
+def prompt_text(page, which="user"):
+    """A section of the prompt dialog as the person reads it: the turn prompt, or the system prompt. With a call's tokens on screen the two prompts are shut
+    (0423): the section is opened by its head first."""
+    page.evaluate("(id) => { const s = document.getElementById(id).closest('.instructions-section'); if (s && s.classList.contains('collapsed')) s.querySelector('.section-header').click(); }",
+                  which + "Instructions")
+    return page.inner_text(f"#{which}Instructions")
+
+
 def wait_run_end(page, n_responses, timeout=180000):
     """The run is over for the page: the closing card is up, the `end` event has been handled (the snapshot
     saved) and the chain is in responses[]."""

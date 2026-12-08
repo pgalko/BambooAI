@@ -37,12 +37,18 @@ function initializeMainQuerySubmission() {
 // options.typed: the composer's own send; options.framed: the chain whose brief is being started (architect.js), with
 // options.step, the step of its conversation on screen, from which the analysis starts - under the brief that stands there;
 // options.next: the next question the analysis is started from (next-questions.js) - run as it stands, with no brief.
-// With a turn gone back to (branch.js) what is typed is a hint: the analysis on screen goes on from that turn, another way
+// With a turn gone back to (branch.js) what is typed is a hint: the analysis on screen goes on from that turn, another way.
+// options.token: a choice taken in the dialog of a turn's reply (agent-instructions.js) - {chain, turn, mark, part, i, choice}:
+// the analysis goes on from that token, as a branch, at once; nothing typed is read or emptied
 function handleQuerySubmit(options = {}) {
-    const { typed, framed, next, step } = options;
+    const { typed, framed, next, step, token } = options;
     const queryInput = document.getElementById('queryInput');
     const submitButton = document.getElementById('submitQuery');
-    const query = framed ? String(framed.queryText || '').trim() : (next ? String(next.text || '').trim() : queryInput.value.trim());
+    const query = token ? '' : framed ? String(framed.queryText || '').trim() : (next ? String(next.text || '').trim() : queryInput.value.trim());
+    if (token && (queryRunning || autoExploreRunning)) {       // a choice taken while an analysis runs starts nothing, and stops nothing
+        if (window.BranchUI && typeof showSystemMessage === 'function') showSystemMessage(window.BranchUI.WORDS.busyAtToken);
+        return;
+    }
     
     // If normal query is running, clicking submit = stop
     if (queryRunning && !autoExploreRunning) {
@@ -57,7 +63,7 @@ function handleQuerySubmit(options = {}) {
     }
     
     if (typed && window.DictationUI && window.DictationUI.holds()) return;     // what is being dictated is not in the box yet: a typed send waits for it
-    if (!query) {
+    if (!query && !token) {
         return;
     }
     if (window.NextQuestionsUI && window.NextQuestionsUI.holds()) return;      // a set of next questions is being written: nothing starts beside it
@@ -71,7 +77,8 @@ function handleQuerySubmit(options = {}) {
 
     // a turn gone back to: the branch the hint starts - in the mode, under the limits and the brief of the analysis it
     // goes on from, so the Pathfinder is not asked
-    const branch = typed && window.BranchUI ? window.BranchUI.hint(query) : null;
+    const branch = token ? (window.BranchUI ? window.BranchUI.token(token) : null) : typed && window.BranchUI ? window.BranchUI.hint(query) : null;
+    if (token && !branch) return;                              // the chain the choice was taken on is no longer the one on screen
 
     if (window.ArchitectUI && !framed && !branch) {
         // a brief not yet run is on screen: what is typed is said to the Pathfinder, and nothing else starts from it
@@ -107,7 +114,8 @@ function handleQuerySubmit(options = {}) {
     if (window.MapsUI) window.MapsUI.shut();
 
     currentData.queryText = branch ? branch.question : query;      // a branch is its analysis's question, asked another way
-    currentData.branch = branch ? { of: branch.of, turn: branch.turn, hint: query } : null;      // kept with the chain (saveCurrentResponse)
+    // kept with the chain (saveCurrentResponse); what a branch from a token keeps of the reply is the server's to say (BranchUI.told)
+    currentData.branch = branch ? { of: branch.of, turn: branch.turn, hint: query, ...(branch.token ? { token: { kept: 0, choices: [] } } : {}) } : null;
 
     if (typeof liveState !== 'undefined' && liveState.running && liveState.away) liveComeBack();   // a new run takes the view
     const streamOutputDiv = document.getElementById('streamOutput');
@@ -120,8 +128,8 @@ function handleQuerySubmit(options = {}) {
     if (framed) window.ArchitectUI.started(framed);
     if (next) window.NextQuestionsUI.started(next);
 
-    // Clear and reset input (not for a next question: it was not typed there)
-    if (!next) emptyComposer();
+    // Clear and reset input (not for a next question, nor for a choice taken at a token: neither was typed there)
+    if (!next && !token) emptyComposer();
 
     // Prepare request
     const requestBody = {
@@ -137,7 +145,8 @@ function handleQuerySubmit(options = {}) {
     if (next) requestBody.next = { set: next.set, k: next.k };      // the server marks it as run on the analysis it follows
     if (framed) requestBody.run_id = framed.chain_id;   // the analysis continues the run its brief was written in
     if (framed && step) requestBody.step = step;               // ... from the step of its conversation on screen
-    if (branch) requestBody.branch = { turn: branch.turn };    // the chain on screen goes on from that turn; the query is the hint
+    // the chain on screen goes on from that turn, the query being the hint - or from a token of one of its replies, with no hint
+    if (branch) requestBody.branch = branch.token ? { token: branch.token } : { turn: branch.turn };
 
     let streaming = false;      // the server has started the run
 

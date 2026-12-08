@@ -24,7 +24,7 @@ def walk_tutor(page, mod, wa, edition, user):
     wording = mod.TUTOR_QUESTION + ", season by season"
     read_of = lambda button, mark: (page.click(button),      # noqa: E731 - the prompt behind a button: opened, read once it holds `mark`, and shut
                                     page.wait_for_function("(mark) => { const u = document.getElementById('userInstructions'); return u && u.textContent.includes(mark); }", arg=mark, timeout=15000),
-                                    page.inner_text("#userInstructions"),
+                                    prompt_text(page),
                                     page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }"))[2]
     read_last = lambda: read_of("#streamOutput .sp-stream > .ar-msg.arch .sp-prompt >> nth=-1", "CONVERSATION:")      # noqa: E731
     t0, b0 = talk_on_screen(page), brief_on_screen(page)
@@ -219,7 +219,7 @@ def walk_tutor(page, mod, wa, edition, user):
                      whole: out.scrollWidth <= out.clientWidth + 1 && getComputedStyle(out).whiteSpace === 'normal' } : null; }""") or {}
     page.click("#streamOutput .sp-stream > .sp-row.tool.read .sp-prompt[data-agent='Question check'] >> nth=-1")
     page.wait_for_function("() => { const u = document.getElementById('userInstructions'); return u && /QUESTION:/.test(u.textContent); }", timeout=15000)
-    given7 = page.inner_text("#userInstructions")
+    given7 = prompt_text(page)
     page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }")
     page.wait_for_timeout(200)
     used7 = [r["agent"] for r in usage_rows(wa, edition, user)[rows_c:]]

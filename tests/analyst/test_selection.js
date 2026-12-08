@@ -327,11 +327,11 @@ const quoteOn = () => quote.classList.contains('on');
   const sheets = fs.readdirSync(path.join(web, 'static', 'css')).filter(f => f.endsWith('.css') && f !== '_retired.css').map(f => [f, css(f)]);
   check('the send: with a quote on the box the composer\'s own send is the module\'s - the question is asked about the passage, the box emptied by the one function, and nothing else starts: no analysis, no '
     + 'brief, no branch. A send with nothing typed is none; a next question and a brief\'s analysis are not typed. A plot\'s chat button asks the module to quote the plot',
-    qp.includes("const query = framed ? String(framed.queryText || '').trim() : (next ? String(next.text || '').trim() : queryInput.value.trim());")
+    qp.includes("const query = token ? '' : framed ? String(framed.queryText || '').trim() : (next ? String(next.text || '').trim() : queryInput.value.trim());")
     && qp.includes('if (typed && window.SelectionUI && window.SelectionUI.send(query)) { emptyComposer(); return; }')
-    && qp.indexOf('if (!query) {') < qp.indexOf('window.SelectionUI.send(query)') && qp.indexOf('window.SelectionUI.send(query)') < qp.indexOf('window.BranchUI.hint(query)')
+    && qp.indexOf('if (!query && !token) {') < qp.indexOf('window.SelectionUI.send(query)') && qp.indexOf('window.SelectionUI.send(query)') < qp.indexOf('window.BranchUI.hint(query)')
     && qp.indexOf('window.SelectionUI.send(query)') < qp.indexOf('if (window.ArchitectUI && !framed && !branch)')
-    && qp.includes('if (!next) emptyComposer();') && !qp.includes("queryInput.value = '';") && cr.includes('if (plotContainer && window.SelectionUI) window.SelectionUI.plot(plotContainer);'));
+    && qp.includes('if (!next && !token) emptyComposer();') && !qp.includes("queryInput.value = '';") && cr.includes('if (plotContainer && window.SelectionUI) window.SelectionUI.plot(plotContainer);'));
   check('one place empties the query box: the Pathfinder calls it when a brief opens and when it is told something; nowhere else is the box emptied by hand',
     (ar.match(/emptyComposer\(\);/g) || []).length === 2 && scripts.filter(([, s]) => /\.value = '';\s*\w+\.style\.height = 'auto';/.test(s)).map(([f]) => f).join() === 'core.js',
     scripts.filter(([, s]) => /\.value = '';\s*\w+\.style\.height = 'auto';/.test(s)).map(([f]) => f));

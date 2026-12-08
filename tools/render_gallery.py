@@ -63,10 +63,22 @@ def prompt_tokens():
     return {'thinking': run(PROMPT_THINKING, 3), 'reply': run(PROMPT_REPLY, 7), 'whole': True}
 
 
+def prompt_started():
+    """That turn's tokens for a reply that had a start (0425): its thinking up to ' mostly' kept from the reply it went on from, ' all' chosen there by hand in place
+    of it, the rest written after."""
+    tokens = prompt_tokens()
+    at = next(k for k, t in enumerate(tokens['thinking']) if t[0] == ' mostly')
+    tokens['thinking'] = [t + ['kept'] for t in tokens['thinking'][:at]] + [[' all', 0.22, tokens['thinking'][at][2], 'chosen']] + [t + [''] for t in tokens['thinking'][at + 1:]]
+    tokens['reply'] = [t + [''] for t in tokens['reply']]
+    return tokens
+
+
 # the page asks the dialog's route, and the answer comes with the turn's tokens
 PROMPT_TOKENS = ("{ const asks = window.authService.fetch.bind(window.authService); window.authService.fetch = async (url, how) => { const r = await asks(url, how);"
                  " if (!String(url).includes('/api/agent-instructions/')) return r; const d = await r.json(); d.tokens = %s; return new Response(JSON.stringify(d)); }; } "
                  % json.dumps(prompt_tokens()))
+# ... and with the tokens of a reply that had a start, a choice of which the page may offer to go on from
+PROMPT_STARTED = PROMPT_TOKENS.replace("d.tokens = %s;" % json.dumps(prompt_tokens()), "d.tokens = %s; d.mark = 'abc123abc123'; d.branch = true;" % json.dumps(prompt_started()))
 STATES = {
     'page_answer': BUTTONS,                              # a finished analysis: Simplify beside PDF - its plain version is written when asked for
     # Simplify pressed (tools/fixtures/simplify.json answers): the plain version shown, the button now Technical, the call's card in the left pane and the run's cost raised
@@ -105,6 +117,8 @@ STATES = {
     'dlg_prompt': "showAgentInstructions('Analyst', 7, 6);",      # the prompt dialog (0422): a call's prompt, and what the seat wrote back
     # ... and of a call whose tokens the token view kept (0423): the strip, the thinking and the reply in colour, a token's choices open
     'dlg_prompt_tokens': PROMPT_TOKENS + "showAgentInstructions('Analyst', 7, 6); setTimeout(() => { const t = [...document.querySelectorAll('#thinkingInstructions .tk')].filter(x => x.textContent === ' median').pop(); if (t) t.click(); }, 500);",
+    # ... and of a reply that had a start (0425): its kept tokens underlined, the chosen one ringed, the strip's line, and a token's choices with their Branch buttons
+    'dlg_prompt_started': PROMPT_STARTED + "showAgentInstructions('Analyst', 7, 6); setTimeout(() => { const t = [...document.querySelectorAll('#thinkingInstructions .tk')].filter(x => x.textContent === ' median').pop(); if (t) t.click(); }, 500);",
     'dlg_codebook': "CodebookUI.open();",
     'architect_talk': ARCHITECT + "galleryArchitect.talk();",          # the Pathfinder's first question, with its choices (docs/ARCHITECT_DESIGN.md §2.12)
     'architect_reading': ARCHITECT + "galleryArchitect.reading();",    # a message on its way: the Pathfinder reading, the composer held
@@ -134,6 +148,21 @@ STATES = {
         paneCell({cell_no: null, ok: false, error_line: "KeyError: 'soil'", elapsed: 0.1});
         turn(3, 'The last cell failed because the column is named soil_type, not soil. The same join with the right name, then the comparison.', 'plots.merge(soils, on="soil_type")');
         paneCell({cell_no: 2, ok: true, peek: 'B - A within soil: +0.57 t/ha', elapsed: 0.3, chars: 380, figs: 0});
+    })();""",
+    # a branch from a token (0425): the fold of the turns it keeps, the card of the choices that stand - one made in an earlier branch says so -, its own turn
+    'pane_token_branch': """(function () {
+        document.querySelector('#streamOutput .sp-stream').innerHTML = '';      // the rows of this state alone
+        window.BranchUI.whose = chain => (chain === 9003 ? 'branch 3' : '');
+        paneRunStart({mode: 'Deep', of: 15, dollars: 1.5, branch: {of: 9001, turn: 2, hint: '', token: {kept: 19, choices: [
+            {at: 11, part: 'thinking', place: 12, chosen: ' all', instead_of: ' mostly', made_in: 9003}, {at: 19, part: 'thinking', place: 20, chosen: ' mean', instead_of: ' median', made_in: 9004}]}}});
+        const turn = (n, says, code, kept) => { paneTurnStart({turn: n, of: 15, seat: 'Analyst', model: 'provider/model', chain_id: 9004, kept: kept});
+                                                paneTurnEnd({turn: n, kind: 'cell', thinking: says, note: '', code: code, elapsed: 9 + n, cost: 0.004, kept: kept}); };
+        turn(1, 'Look at the plots of the trial first: how many there are for each regime and soil type.', 'plots.groupby(["regime", "soil_type"]).size()', true);
+        paneCell({cell_no: 1, ok: true, peek: 'regime A 40, regime B 40, regime C 40', elapsed: 0.2, chars: 412, figs: 0, kept: 'kept'});
+        turn(2, 'Join the yields to the soil table, so the regimes are compared on the same soil.', 'plots.merge(soils, on="soil_type")', true);
+        paneCell({cell_no: 2, ok: true, peek: 'B - A within soil: +0.57 t/ha', elapsed: 0.3, chars: 380, figs: 0, kept: 'kept'});
+        turn(3, 'Yield differs by soil type, so the regimes are compared within each soil. This turn takes the mean of each.', 'plots.groupby(["soil_type", "regime"])["yield_t_ha"].mean()');
+        paneCell({cell_no: 3, ok: true, peek: 'loam: A 4.21, B 4.78; clay: A 3.64, B 4.02', elapsed: 0.2, chars: 240, figs: 0});
     })();""",
     'synthesis_pick': PLOTLY + SYNTHESIS + "gallerySynthesis.pick();",          # a thread's synthesis: Pick, the marks suggested, a chain opened - its numbers, its plots
     'synthesis_outline': PLOTLY + SYNTHESIS + "gallerySynthesis.outline();",    # the Outline: the title, the parts every synthesis has, the sections and what each uses

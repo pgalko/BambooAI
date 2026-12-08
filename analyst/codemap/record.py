@@ -55,7 +55,8 @@ def chain_record(nb, run, inputs=None, context=False, earlier=None, registry_sta
     path's earlier runs; `registry_start` what the kernel held when the chain began. A branch (docs/BRANCH_DESIGN.md)
     holds the turns it kept and then its own, so its record is of its whole way: `kept` marks a cell or a failed
     attempt it kept - "differs" where the cell printed something else when it was run again -, each hint is an event
-    at the turn it was given after, and `branch` says after which turn the run went on, `kept` how many turns it kept."""
+    at the turn it was given after, and `branch` says after which turn the run went on - with `token` where it went
+    on from a token of the next turn's reply (docs/TOKEN_VIEW_DESIGN.md) -, `kept` how many turns it kept."""
     nums = turn_numbers(run)
     cells, failed, events = [], [], []
     last_cell = 0
@@ -105,5 +106,5 @@ def chain_record(nb, run, inputs=None, context=False, earlier=None, registry_sta
                 ideas=any(t.kind == "ideas" for t in run.turns),
                 path=path_ids, path_cells=path_cells, titles=titles,
                 registry_start=dict(registry_start or {}), earlier=earlier or dict(names={}, funcs={}),
-                branch=dict(turn=branch["turn"]) if branch else {}, kept=sum(1 for t, n in zip(run.turns, nums) if n and getattr(t, "kept", "")),
+                branch=dict(turn=branch["turn"], **({"token": True} if branch.get("token") else {})) if branch else {}, kept=sum(1 for t, n in zip(run.turns, nums) if n and getattr(t, "kept", "")),
                 sandbox=dict(getattr(run, "sandbox", None) or {}))              # the box the cells ran on, for the reach report (2026-10-28)

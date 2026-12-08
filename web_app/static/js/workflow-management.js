@@ -494,7 +494,7 @@ function _reattachRestoredListeners() {
                 const agent = this.dataset.agent;
                 const chain = this.dataset.chain;
                 if (typeof showAgentInstructions === 'function') {
-                    showAgentInstructions(agent, chain, this.dataset.call);      // this call's prompt, not the seat's first (2026-09-10)
+                    showAgentInstructions(agent, chain, this.dataset.call, this);      // this call's prompt, not the seat's first (2026-09-10); the button says the turn (0425)
                 }
             });
         });

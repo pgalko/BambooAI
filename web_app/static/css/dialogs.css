@@ -798,6 +798,11 @@ body.composer-locked .left-panel #queryInput { cursor: not-allowed; }
 #agentInstructionsModal .tk, #agentInstructionsModal .tk-chip, #agentInstructionsModal .tk-swatch { border-radius: 3px; background: hsl(var(--tk-h, 135) var(--tk-s) var(--tk-l) / var(--tk-a, 0)); }
 #agentInstructionsModal .tk { padding: 1px 0; margin-right: 1px; cursor: pointer; }
 #agentInstructionsModal .tk:hover, #agentInstructionsModal .tk.picked { outline: 1.5px solid var(--c-model); }
+/* a reply that had a start (0425): a line under the tokens kept from the reply it went on from, a ring round those chosen by hand */
+#agentInstructionsModal .tk.kept, #agentInstructionsModal .tk.chosen { text-decoration: underline; text-decoration-color: var(--text-tertiary); text-underline-offset: 3px; }
+#agentInstructionsModal .tk.chosen { box-shadow: 0 0 0 1.5px var(--text-primary); }
+#agentInstructionsModal .tk-began { color: var(--text-secondary); }
+#agentInstructionsModal .tk-choices .tk-go { margin-left: auto; height: 22px; padding: 0 8px; font-size: var(--fs-small); }
 #agentInstructionsModal .tk-strip { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: var(--r-2); background: var(--bg-primary); font-size: var(--fs-meta); color: var(--text-secondary); }
 #agentInstructionsModal .tk-means { display: flex; align-items: center; gap: 8px; }
 #agentInstructionsModal .tk-means .t { flex: 1; color: var(--text-primary); }

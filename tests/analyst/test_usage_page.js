@@ -168,6 +168,11 @@ check('a branch of an analysis (2.9): its row says from which turn it went on, t
   && el(b.detail(Object.assign({}, DET, { analysis: BR }))).querySelector('.us-detail-h').elements.map(e => e.className).join() === 'q,t hint,t,m'
   && b.filterLedger([AN[2], BR], Object.assign({}, ST, { find: 'soil types' })).map(e => e.chain).join() === 'b1'
   && !el(b.detail(Object.assign({}, DET, { analysis: Object.assign({}, AN[2], { branch: {} }) }))).querySelector('.us-detail-h .hint'));
+const BT = Object.assign({}, BR, { chain: 'b2', branch: { turn: 2, hint: '', token: true } });
+check('a branch from a token (0425): its row names the turn whose reply it went on from and says it was at a token, and the detail pane says so where a hint would stand',
+  txt(el(b.ledgerItem(BT, 1, false)), '.m').startsWith('04:00 · Deep · from turn 3, at a token · 14 cells · ')
+  && txt(el(b.detail(Object.assign({}, DET, { analysis: BT }))), '.us-detail-h .hint') === 'From turn 3at a token'
+  && txt(el(b.ledgerItem(Object.assign({}, BT, { branch: { turn: 0, hint: '', token: true } }), 1, false)), '.m').startsWith('04:00 · Deep · from turn 1, at a token · '));
 d = el(b.detail(Object.assign({}, DET, { analysis: AN[0] })));
 check('detail of a chain the thread store does not know (Save as routine): no title, no "open the analysis"', !d.querySelector('.open') && txt(d, '.us-detail-h .q') === 'Save as routine: the proposal' && !d.querySelector('.us-detail-h .muted'));
 d = el(b.detail(Object.assign({}, DET, { analysis: Object.assign({}, AN[2], { saved: false }) })));

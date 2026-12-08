@@ -16,6 +16,13 @@ json.dump([_made("turn 1", content=_wrote, token_view=_mark), _made("turn 2", co
 _pr = Flask("prompt_reply"); _pr.register_blueprint(_PR.agent_instructions_bp); _prc = _pr.test_client()
 _got = lambda agent, call: _prc.get(f"/api/agent-instructions/7002/{agent}?call={call}").get_json()
 _calls = [_got("Analyst", n) for n in (1, 2, 3, 4)] + [_got("Reviewer", 1)]
+_switch_was = os.environ.pop(_TV.SWITCH, None)
+_offers = [(_got("Analyst", 1).get("mark"), _got("Analyst", 1).get("branch"), _got("Analyst", 2).get("mark"), _got("Analyst", 2).get("branch"))]
+os.environ[_TV.SWITCH] = "on"
+_offers.append((_got("Analyst", 1).get("mark"), _got("Analyst", 1).get("branch"), _got("Analyst", 2).get("mark"), _got("Analyst", 2).get("branch")))
+os.environ.pop(_TV.SWITCH, None)
+if _switch_was is not None:
+    os.environ[_TV.SWITCH] = _switch_was
 os.chdir(_cwd2)
 check("the prompt dialog's route gives what the seat wrote back beside what it received (0422): the reply of that very call as the run log holds it, word for word - "
       "marker lines, line ends and a cell's indentation; an empty text where the call has none, or the log has no such field; a reply that is not text as JSON; "
@@ -23,6 +30,9 @@ check("the prompt dialog's route gives what the seat wrote back beside what it r
       [c.get("reply") for c in _calls] == [_wrote, "", '{"cells": [3], "note": "é"}', "", "CONTINUE"]
       and [(c.get("user"), c.get("call"), c.get("calls")) for c in _calls] == [("turn 1", 1, 4), ("turn 2", 2, 4), ("turn 3", 3, 4), ("turn 4", 4, 4), ("review", 1, 1)]
       and all(c.get("system") == "the contract" for c in _calls[:4]), _calls)
+check("... and what the page needs to go on from one of those tokens (0425): the mark of their line, and whether it may offer that - with the token view switched on, "
+      "for a call whose tokens were kept, and for no other",
+      _offers == [(_mark, False, None, False), (_mark, True, None, False)], _offers)
 check("... and the call's tokens where the token view kept them (0423), found by the mark the run log's entry keeps: the thinking and the reply token by token, each with its "
       "share and the choices the model had; null for a call without a mark, and for a mark with no line",
       _calls[0].get("tokens") == {"thinking": [["A", 0.9048, [["A", 0.9048], ["B", 0.0821]]]],

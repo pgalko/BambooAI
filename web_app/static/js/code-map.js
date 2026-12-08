@@ -48,7 +48,7 @@
         rolledBack: 'Rolled back',
         // a branch (2.9): the header's words, the mark of a step it kept of the run it went on from, and of a kept cell that
         // printed something else when it was run again - the left pane's words
-        branchFrom: 'branch from turn {n}', kept: 'kept', keptChanged: 'changed', keptAgain: 'run again: output changed',
+        branchFrom: 'branch from turn {n}', branchAtToken: 'branch from turn {n}, at a token', kept: 'kept', keptChanged: 'changed', keptAgain: 'run again: output changed',
         notRun: 'Not run', restricted: 'restricted operation ({w})',                 // a cell the executor refused before it ran (2026-10-28)
         reaches: { h: 'Reaches outside the data', none: 'None: no cell reached outside the data.', notRecorded: 'Not recorded: the executor that ran this chain predates the record.',
                    asked: 'the question named it', unasked: 'not asked for', blocked: 'refused by the kernel', refused: 'refused', sandbox: 'Sandbox: ', attempt: 'attempt' },
@@ -235,7 +235,7 @@
                 : '<div class="cm-legend">' + WORDS.legendSteps.map(l => '<span><i class="cm-lg cm-lg-' + l[0] + '"></i>' + esc(l[1]) + '</span>').join('') + '</div>') : '';
             return '<div class="cm-head-l"><div class="cm-head-line"><span class="title">' + WORDS.title + '</span>' +
                 (n ? '<span class="cm-chain-no">chain ' + n + '</span>' : (ctx.chainId ? '<span class="cm-chain-no">' + WORDS.earlier + '</span>' : '')) +
-                (view && view.branch ? '<span class="cm-branch">' + esc(fill(WORDS.branchFrom, { n: view.branch.turn })) + '</span>' : '') + pathHtml +
+                (view && view.branch ? '<span class="cm-branch">' + esc(view.branch.token ? fill(WORDS.branchAtToken, { n: view.branch.turn + 1 }) : fill(WORDS.branchFrom, { n: view.branch.turn })) + '</span>' : '') + pathHtml +
                 facts + '</div>' +
                 (view && view.title ? '<div class="cm-title">' + esc(view.title) + '</div>' : '') +
                 (q ? '<div class="cm-question">' + esc(q) + '</div>' : '') + '</div>' +

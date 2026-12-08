@@ -236,12 +236,15 @@ def branch_points(run: Run) -> List[int]:
     return [t.carry["turn"] for t in run.turns if t.carry]
 
 
-def kept_turns(run: Run, turn: int) -> List[Turn]:
+def kept_turns(run: Run, turn: int, review: bool = False) -> List[Turn]:
     """A run's turns up to its working turn `turn`, that one included: what a branch that goes on from it keeps. None
-    for turn 0: a branch from a token of the run's first reply keeps no turn."""
+    for turn 0: a branch from a token of the run's first reply keeps no turn. `review`: a review written after that
+    turn is kept with it - a branch from a token of the reply that followed keeps all that reply was written under."""
     if not turn:
         return []
     cut = next(i for i, t in enumerate(run.turns) if (t.carry or {}).get("turn") == turn)
+    while review and cut + 1 < len(run.turns) and run.turns[cut + 1].kind == "review":
+        cut += 1
     return run.turns[:cut + 1]
 
 
@@ -271,7 +274,10 @@ def hint_lines(hints: Optional[list]) -> List[str]:
 
 def own_hint(branch: dict, hints: Optional[list]) -> str:
     """What the person said when a branch went on from its turn - the hint given at that turn, not those its kept
-    turns were made under. From a Run's `branch` and `hints`, or its dict's."""
+    turns were made under. From a Run's `branch` and `hints`, or its dict's. A branch from a token was given none:
+    a hint at its turn is one the reply it went on from was written under."""
+    if branch.get("token"):
+        return ""
     return next((h["text"] for h in reversed(hints or []) if h["turn"] == branch["turn"]), "")
 
 
@@ -302,13 +308,14 @@ class Notebook:
         where the run has no such turn to go on from.
         `token`: the branch goes on from a token of the reply of the turn after `turn` (docs/TOKEN_VIEW_DESIGN.md,
         section 6) - what it keeps of that reply and the choices that stand, as its `branch` then holds them. That
-        reply was written under the hint given at `turn`, where one was: such a branch carries it too. From a token
-        of the run's first reply `turn` is 0, and no turn is kept."""
+        reply was written under the hint given at `turn`, where one was: such a branch carries it too - and under the
+        review written after `turn`, where one was: that is kept with the turns. From a token of the run's first
+        reply `turn` is 0, and no turn is kept."""
         src = self.runs[str(of)]
         if turn not in branch_points(src) and not (token and turn == 0):
             raise ValueError(f"run {src.id} has no turn {turn} to go on from")
         run = self.new_run(src.question, src.parent, run_id=run_id)
-        run.turns = [copy.deepcopy(t) for t in kept_turns(src, turn)]
+        run.turns = [copy.deepcopy(t) for t in kept_turns(src, turn, review=bool(token))]
         for t in run.turns:
             t.kept = t.kept or "kept"
         run.brief, run.framing, run.drafts = copy.deepcopy(src.brief), copy.deepcopy(src.framing), copy.deepcopy(src.drafts)
@@ -671,7 +678,7 @@ def run_facts(run) -> dict:
     return {"question": g("question") or "", "title": g("title") or "", "mode": g("mode") or "", "status": g("status") or "", "replay": g("replay_status") or "",
             "cells": len(cells), "figures": sum(len(tg(t, "figures") or []) for t in cells), "created": created, "wall": round(max(0.0, last - created), 1),
             "failed_at": failed_at, "refused": any(tg(t, "refused") for t in turns),
-            "branch": {"turn": branch["turn"], "hint": own_hint(branch, g("hints"))} if branch else {}}
+            "branch": {"turn": branch["turn"], "hint": own_hint(branch, g("hints")), **({"token": True} if branch.get("token") else {})} if branch else {}}
 
 
 class NotebookStore:

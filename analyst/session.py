@@ -1089,7 +1089,9 @@ class Session:
         `start`: the branch goes on from a token of the reply of the turn after `turn` (docs/TOKEN_VIEW_DESIGN.md, section
         6): what its first reply begins with, handed to the model call as it stands (bambooai/token_view.py, start); the
         run keeps the start's `record`. Every later reply is the model's own. From a token of the run's first reply
-        `turn` is 0: no turn is kept, and the loop starts at its first."""
+        `turn` is 0: no turn is kept, and the loop starts at its first. A review that reply was written under is kept
+        with the turns, and read again in place of a new one; where the reply is the report the run was asked for at
+        its end, that call is handed the start."""
         run = self.nb.branch(of, turn, hint, run_id=run_id, token=(start or {}).get("record"))
         if data:
             run.data = dict(data)
@@ -1103,12 +1105,13 @@ class Session:
                     t.kept, t.stdout, t.results = "differs", again.get("stdout") or "", list(again.get("results") or [])
         self._save()
         budget = Budget(**run.budget)
-        self._emit_kept(run, budget)
-        return self._loop(run, budget, carry=run.turns[-1].carry if run.turns else None, start=start)
+        carry = next((t.carry for t in reversed(run.turns) if t.carry), None)      # the last working turn's: a review kept after it carries nothing
+        self._emit_kept(run, budget, carry)
+        return self._loop(run, budget, carry=carry, start=start)
 
-    def _emit_kept(self, run: Run, budget: Budget) -> None:
-        """The turns a branch keeps, to the pane, as they were emitted the first time - each marked kept. Nothing for a
-        branch that keeps none."""
+    def _emit_kept(self, run: Run, budget: Budget, carry: Optional[dict]) -> None:
+        """The turns a branch keeps, to the pane, as they were emitted the first time - each marked kept -, then where
+        the run stood after the last working one of them (`carry`). Nothing for a branch that keeps none."""
         if not run.turns:
             return
         for t in run.turns:
@@ -1123,26 +1126,31 @@ class Session:
                        "code": t.code if t.kind == "cell" else "", "elapsed": (t.usage or {}).get("elapsed"),
                        "cost": (t.usage or {}).get("cost", 0.0), "estimate": _estimate_line(t.note), "kept": True})
             self._emit_turn(run, t)
-        last = run.turns[-1].carry
-        self.emit({"type": "heartbeat", "run": run.id, "turn": last["turn"], "of": budget.turns, "spent": last["spent"],
+        self.emit({"type": "heartbeat", "run": run.id, "turn": carry["turn"], "of": budget.turns, "spent": carry["spent"],
                    "dollars": budget.dollars, "estimate": _estimate_line(run.note)})
 
     def _loop(self, run: Run, budget: Budget, carry: Optional[dict] = None, start: Optional[dict] = None) -> Run:
         """The turns of a run to its report: from the first - or, in a branch, from the turn after the one whose `carry`
         is given: what was spent by then, what that turn handed to the next prompt, the failed cells in a row. `start`:
-        what the first reply asked for begins with (go_on); the model call is handed it once."""
+        what the first reply asked for begins with (go_on): the call that asks for that reply is handed it - a turn's,
+        or a forced report's where no turn is asked for before it: the turns run out, a kept review ends them, or the
+        kept turns end in too many failed cells - and no other."""
         carry = carry or {}
         spent, extra, failures = float(carry.get("spent") or 0.0), carry.get("extra") or "", int(carry.get("failures") or 0)
         lost_at = carry.get("lost_at") or ""           # the effort a reply that came back empty or cut short was asked at
         self.system = contract_of(run, self.documents, self.context)
         final_turn, final_extra, forced_by_review = budget.turns, LAST_TURNS_LINE + "\nWrite REPORT now.", False
         tools.run_prelude(self.kernel, self.kernel_prelude)        # the document objects, when the thread has documents
+        if start and budget.max_failures and failures >= budget.max_failures:
+            # the kept turns end where the run gave up: the reply gone on from is the report asked for there, asked for the same way
+            return self._gives_up(run, budget, int(carry.get("turn") or 0), spent, extra, failures, start)
         for turn_no in range(int(carry.get("turn") or 0) + 1, budget.turns + 1):
             if self.is_review(budget, turn_no):
                 # the reviewer: its own prompt and input, no actions; its review rides in the analyst's next prompts, and a
                 # REPORT verdict ends the analysis (2026-10-05: the self-review had been the analyst's own turn with one
-                # line added, and continued the analysis five times in five)
-                rv, cost = self._review(run, budget, after_turn=turn_no - 1)
+                # line added, and continued the analysis five times in five). Before a reply that has a start the review is
+                # the one that reply was written under, kept with the turns: it is read again, not asked for again
+                rv, cost = self._kept_review(run) if start else self._review(run, budget, after_turn=turn_no - 1)
                 spent += cost
                 if rv is not None and rv["verdict"] == "REPORT" and rv.get("binding"):
                     final_turn, final_extra, forced_by_review = turn_no, extra, True
@@ -1213,23 +1221,7 @@ class Session:
                         self.emit({"type": "heartbeat", "run": run.id, "turn": turn_no, "of": budget.turns, "spent": spent,
                                    "dollars": budget.dollars, "estimate": _estimate_line(run.note)})
                         self._save()
-                        halt = (f"STOP: {failures} cells in a row have failed and the analysis could not get past this error. "
-                                "Write REPORT now with what stands: what was established before the failures, what the failing "
-                                "step was meant to add, and what remains unestablished.")
-                        self._ending(run, "failures", forced=True)
-                        self.emit({"type": "turn_start", "run": run.id, "turn": turn_no + 1, "of": budget.turns})   # a card for the report (2026-10-08)
-                        text, usage = self.llm(self.system, self._user_prompt(run, budget, turn_no, spent, halt + "\n\n" + extra, everything=True),
-                                               effort=REPORT_EFFORT)
-                        spent += float((usage or {}).get("cost", 0.0) or 0.0)
-                        _, note, action = parse_turn(text)
-                        body = action.arg if action.verb == "report" else (text or "")
-                        self.emit({"type": "turn_end", "run": run.id, "turn": turn_no + 1, "kind": "report", "thinking": "",
-                                   "note": note or run.note, "code": "", "elapsed": (usage or {}).get("elapsed"), "cost": (usage or {}).get("cost", 0.0)})
-                        rturn = Turn(kind="report", note=note or run.note, text=body, usage=dict(usage or {}))
-                        run.turns.append(rturn)
-                        self._emit_turn(run, rturn)
-                        self._finish(run, body)
-                        return run
+                        return self._gives_up(run, budget, turn_no, spent, extra, failures)
             elif action.verb == "show":
                 arg = str(action.arg).strip()
                 m_run = re.match(r"(?i)^run((?:\s+\d+)+)$", arg)
@@ -1371,7 +1363,7 @@ class Session:
         self.emit({"type": "turn_start", "run": run.id, "turn": report_turn, "of": budget.turns})
         text, usage = self.llm(self.system, self._user_prompt(run, budget, final_turn, spent, final_extra, everything=True,
                                                               tail=REPORT_NOW if forced_by_review else ""),
-                               effort=attempt_effort(True, lost_at))
+                               effort=attempt_effort(True, lost_at), **({"start": start} if start else {}))      # a start still waiting is this reply's
         spent += float((usage or {}).get("cost", 0.0) or 0.0)
         _, note, action = parse_turn(text)
         body = action.arg if action.verb == "report" else (text or "")
@@ -1380,6 +1372,26 @@ class Session:
         turn = Turn(kind="report", note=note or run.note, text=body, usage=dict(usage or {}))
         run.turns.append(turn)
         self._emit_turn(run, turn)
+        self._finish(run, body)
+        return run
+
+    def _gives_up(self, run: Run, budget: Budget, turn_no: int, spent: float, extra: str, failures: int, start: Optional[dict] = None) -> Run:
+        """The report asked for after too many failed cells in a row, turn `turn_no` the last of them: the call, its card,
+        the run's ending. `start`: a branch goes on from a token of that report (go_on) - the call is handed it."""
+        halt = (f"STOP: {failures} cells in a row have failed and the analysis could not get past this error. "
+                "Write REPORT now with what stands: what was established before the failures, what the failing "
+                "step was meant to add, and what remains unestablished.")
+        self._ending(run, "failures", forced=True)
+        self.emit({"type": "turn_start", "run": run.id, "turn": turn_no + 1, "of": budget.turns})   # a card for the report (2026-10-08)
+        text, usage = self.llm(self.system, self._user_prompt(run, budget, turn_no, spent, halt + "\n\n" + extra, everything=True),
+                               effort=REPORT_EFFORT, **({"start": start} if start else {}))
+        _, note, action = parse_turn(text)
+        body = action.arg if action.verb == "report" else (text or "")
+        self.emit({"type": "turn_end", "run": run.id, "turn": turn_no + 1, "kind": "report", "thinking": "",
+                   "note": note or run.note, "code": "", "elapsed": (usage or {}).get("elapsed"), "cost": (usage or {}).get("cost", 0.0)})
+        rturn = Turn(kind="report", note=note or run.note, text=body, usage=dict(usage or {}))
+        run.turns.append(rturn)
+        self._emit_turn(run, rturn)
         self._finish(run, body)
         return run
 
@@ -1767,6 +1779,17 @@ class Session:
                 what = f"{x.kind.upper()} {(x.text or '')[:60]}".rstrip()
             lines.append(f"- turn {k}: {th or '(no step written)'} | {what}")
         return lines
+
+    @staticmethod
+    def _kept_review(run: Run):
+        """The review a branch from a token kept (notebook.kept_turns), as the loop reads a review, and what it cost: what
+        `_review` returned when it was written. (None, 0.0) where the run went on without one."""
+        kept = run.turns[-1] if run.turns and run.turns[-1].kind == "review" else None
+        if kept is None:
+            return None, 0.0
+        verdict = (kept.thinking or "")[len("Verdict: "):].split(" ", 1)[0]
+        return ({"verdict": verdict, "binding": verdict == "REPORT" and not (kept.stdout or "").startswith("not binding")},
+                float((kept.usage or {}).get("cost", 0.0) or 0.0))
 
     def _review(self, run: Run, budget: Budget, after_turn: int):
         """One call on the Reviewer seat with the reviewer's own prompt; the session hands it the cells to check (2026-10-06,

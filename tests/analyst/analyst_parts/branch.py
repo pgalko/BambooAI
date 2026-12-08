@@ -433,5 +433,70 @@ try:
           seen_3[0][0] == seen_h[0][0] and "HINT FROM THE PERSON (given after turn 1" in seen_3[0][0] and r3_.hints == [{"turn": 1, "text": "keep the two apart"}]
           and r3_.branch == {"of": "t0", "turn": 1, "token": _START["record"]} and r4_.hints == [{"turn": 1, "text": "another way"}] and r4_.branch == {"of": "t0", "turn": 1},
           (r3_.hints, r3_.branch, r4_.hints, r4_.branch))
+
+    # ---- 0425: all that the reply was written under is kept - a review too -, and the start goes to the call that asks for that reply,
+    # ---- the forced report's where no turn is asked for before it
+    from analyst.session import REPORT_NOW as _REPORT_NOW, LAST_TURNS_LINE as _LAST_LINE
+    def _both(replies, seen, review):
+        """A model that plays `replies` on the analyst's seat and `review` on the reviewer's, and keeps each call: (seat, prompt, what else it was handed)."""
+        left = list(replies)
+        def llm(system, user, **hints):
+            seat = _seat(system, user)
+            seen.append((seat, user, hints))
+            if seat == "figures": return "NONE", {"cost": 0}
+            if seat == "review": return review, {"cost": 0.02}
+            return left.pop(0), {"cost": 0.01}
+        return llm
+    def _of(seen, seat="analyst"):
+        return [(u, h) for who, u, h in seen if who == seat]
+    _R_CELLS = [act6("CELL\n```python\nprint('step %d')\n```" % n) for n in (1, 2, 3)]
+    _R_TEST = "###REVIEW###\n- The question requires: x\n- Established: nothing yet\n- Most consequential problem: none\n- Verdict: TEST check the second step"
+    _R_DONE = "###REVIEW###\n- The question requires: x\n- Established: y [cell 1]\n- Checked: cell 1 - computes it; matches its line\n- Most consequential problem: none\n- Verdict: REPORT done [cell 1]"
+    _R_ADVICE = "###REVIEW###\n- The question requires: x\n- Established: nothing yet\n- Most consequential problem: none\n- Verdict: REPORT it is done"      # cites no cell: advice, not binding
+    _R_BUDGET = Budget(turns=6, dollars=1.0, review_every=2)
+    nbr = Notebook("tr"); seen_r0, seen_r1 = [], []
+    r0_ = Session(kt, nbr, _both(_R_CELLS + [act6("REPORT\n## r\n\nDone [cell 3].")], seen_r0, _R_ADVICE), data_description="d").run("q", budget=_R_BUDGET, run_id="r0")
+    r1_ = Session(kt, nbr, _both([_R_CELLS[2], act6("REPORT\n## r\n\nDone [cell 3].")], seen_r1, _R_DONE), data_description="d").go_on("r0", 2, "", run_id="r1", start=_START)
+    check("token branch (0425): the reply of the turn after a review was written under that review, so a branch from a token of it keeps the review with the turns - "
+          "marked kept - and asks for no new one: the first prompt is the very prompt that reply had, what the review cost counted as spent, and the start goes with "
+          "it. That review advised the report without binding: kept, it does not end the branch either. Kept turns alone, as a branch after a turn takes them, end "
+          "at the turn",
+          [t.kind for t in r0_.turns] == ["cell", "cell", "review", "cell", "report"] and r0_.turns[2].stdout.startswith("not binding")
+          and [t.kind for t in _kept_turns(r0_, 2)] == ["cell", "cell"] and [t.kind for t in _kept_turns(r0_, 2, review=True)] == ["cell", "cell", "review"]
+          and [t.kind for t in _kept_turns(r0_, 3, review=True)] == ["cell", "cell", "review", "cell"]
+          and [(t.kind, t.kept) for t in r1_.turns if not t.step] == [("cell", "kept"), ("cell", "kept"), ("review", "kept"), ("cell", ""), ("report", "")]
+          and not _of(seen_r1, "review") and len(_of(seen_r1)) == 2 and _of(seen_r1)[0][0] == _of(seen_r0)[2][0] and "REVIEW (after turn 2" in _of(seen_r1)[0][0]
+          and _of(seen_r1)[0][1].get("start") is _START and "start" not in _of(seen_r1)[1][1] and r1_.status == "answered",
+          ([(t.kind, t.kept) for t in r1_.turns], len(_of(seen_r1, "review")), len(_of(seen_r1))))
+    seen_b0, seen_b1 = [], []
+    b0_ = Session(kt, nbr, _both(_R_CELLS[:2] + [act6("REPORT\n## r\n\nDone [cell 1].")], seen_b0, _R_DONE), data_description="d").run("q", budget=_R_BUDGET, run_id="b0")
+    b1_ = Session(kt, nbr, _both([act6("REPORT\n## r\n\nDone [cell 1].")], seen_b1, _R_TEST), data_description="d").go_on("b0", 2, "", run_id="b1", start=_START)
+    check("token branch: where that review ended the run - its verdict REPORT, and binding - the reply gone on from is the report asked for then: the kept review ends "
+          "the branch's turns the same way, no review is asked for, and the one call that asks for the report is handed the start, with the prompt the first one had",
+          [t.kind for t in b0_.turns] == ["cell", "cell", "review", "report"] and [(t.kind, t.kept) for t in b1_.turns if not t.step] == [("cell", "kept"), ("cell", "kept"), ("review", "kept"), ("report", "")]
+          and not _of(seen_b1, "review") and len(_of(seen_b1)) == 1 and _of(seen_b1)[0][0] == _of(seen_b0)[2][0] and _REPORT_NOW in _of(seen_b1)[0][0]
+          and _of(seen_b1)[0][1].get("start") is _START and b1_.status == "answered" and b1_.branch == {"of": "b0", "turn": 2, "token": _START["record"]},
+          ([(t.kind, t.kept) for t in b1_.turns], len(_of(seen_b1, "review")), [h for _, h in _of(seen_b1)]))
+    seen_c0, seen_c1 = [], []
+    c0_ = Session(kt, nbr, _both(_R_CELLS[:2] + [act6("REPORT\n## r\n\nDone [cell 2].")], seen_c0, _R_TEST), data_description="d").run("q", budget=Budget(turns=2, dollars=1.0), run_id="c0")
+    c1_ = Session(kt, nbr, _both([act6("REPORT\n## r\n\nDone [cell 2].")], seen_c1, _R_TEST), data_description="d").go_on("c0", 2, "", run_id="c1", start=_START)
+    check("token branch: where the turns ran out and the report was asked for in a call of its own, a branch from a token of that report keeps every turn, asks for "
+          "no turn, and the call that asks for the report is handed the start, with the prompt the first one had",
+          [t.kind for t in c0_.turns] == ["cell", "cell", "report"] and [(t.kind, t.kept) for t in c1_.turns if not t.step] == [("cell", "kept"), ("cell", "kept"), ("report", "")]
+          and len(_of(seen_c1)) == 1 and _of(seen_c1)[0][0] == _of(seen_c0)[2][0] and _LAST_LINE in _of(seen_c1)[0][0] and _of(seen_c1)[0][1].get("start") is _START
+          and c1_.status == "answered", ([(t.kind, t.kept) for t in c1_.turns], [h for _, h in _of(seen_c1)]))
+    seen_d0, seen_d1, seen_d2 = [], [], []
+    _R_SLIP = act6("CELL\n```python\nraise ValueError('slip')\n```")
+    _R_GAVE_UP = Budget(turns=6, dollars=1.0, max_failures=2)
+    d0_ = Session(kt, nbr, _both([_R_SLIP, _R_SLIP, act6("REPORT\n## r\n\nNothing stands.")], seen_d0, _R_TEST), data_description="d").run("q", budget=_R_GAVE_UP, run_id="d0")
+    d1_ = Session(kt, nbr, _both([act6("REPORT\n## r\n\nNothing stands.")], seen_d1, _R_TEST), data_description="d").go_on("d0", 2, "", run_id="d1", start=_START)
+    d2_ = Session(kt, nbr, _both([act6("REPORT\n## r\n\nNothing stands.")], seen_d2, _R_TEST), data_description="d").go_on("d0", 2, "the name is base", run_id="d2")
+    check("token branch: where the run gave up - too many failed cells in a row - and the report was asked for there, a branch from a token of that report asks for it "
+          "the same way: one call, the prompt the first one had, and the start with it. A branch after that turn under a hint goes on with a turn, as before",
+          [t.kind for t in d0_.turns] == ["cell", "cell", "report"] and [(t.kind, t.kept) for t in d1_.turns if not t.step] == [("cell", "kept"), ("cell", "kept"), ("report", "")]
+          and len(_of(seen_d1)) == 1 and _of(seen_d1)[0][0] == _of(seen_d0)[2][0] and "STOP: 2 cells in a row have failed" in _of(seen_d1)[0][0]
+          and _of(seen_d1)[0][1].get("start") is _START and d1_.status == "answered"
+          and len(_of(seen_d2)) == 1 and "STOP: " not in _of(seen_d2)[0][0] and "start" not in _of(seen_d2)[0][1],
+          ([(t.kind, t.kept) for t in d1_.turns], [h for _, h in _of(seen_d1)], len(_of(seen_d2))))
 finally:
     kt.cleanup()

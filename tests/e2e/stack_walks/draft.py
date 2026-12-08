@@ -40,7 +40,7 @@ def walk_draft(page, st, mod, wa, edition, user):
     tid, cid = page.evaluate("() => [currentData.thread_id, currentData.chain_id]")
     shut = "() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }"
     read = lambda button, mark: (page.click(button), page.wait_for_function("(mark) => { const u = document.getElementById('userInstructions'); return u && u.textContent.includes(mark); }", arg=mark, timeout=15000),      # noqa: E731
-                                 page.inner_text("#userInstructions"), page.evaluate(shut))[2]
+                                 prompt_text(page), page.evaluate(shut))[2]
     drawn = lambda n: page.wait_for_function("(n) => document.querySelectorAll('#content-brief .ar-fig.drawn .plot svg').length === n", arg=n, timeout=30000)      # noqa: E731
     want = mod.described("C", "A")
     line, boxes, target = (f["title"] for f in want)

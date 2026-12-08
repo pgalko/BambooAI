@@ -782,6 +782,16 @@ check("a branch's record: the cells and the failed attempt it kept say so - a ke
       and doc_b["branch"] == {"turn": 4} and doc_b["kept"] == 4 and doc_b["turns"] == 6
       and R.chain_record(nbb, b0)["branch"] == {} and R.chain_record(nbb, b0)["kept"] == 0 and [c["kept"] for c in R.chain_record(nbb, b0)["cells"]] == [""]
       and not [e for e in R.chain_record(nbb, b0)["events"] if e["type"] == "hint"], ({k_: doc_b[k_] for k_ in ("branch", "kept", "turns", "events")}, doc_b["failed"]))
+# a branch from a token (0425, docs/TOKEN_VIEW_DESIGN.md §6): the record and the view say that it went on from one
+b3 = nbb.branch(b1.id, 4, token={"kept": 3, "choices": [{"at": 3, "part": "reply", "place": 4, "chosen": " mean", "instead_of": " median", "made_in": "b3"}]})
+b3.turns += [_bcell(3, 5, "lo = g['loam']\nRESULT(f\"loam: {lo:.2f} t/ha\")", "loam: 5.02 t/ha", "Loam, on its own."), Turn(kind="report", text="done")]
+b3.report = "## Loam\nOn loam 5.02 t/ha [cell 3].\n"
+doc_t, cm_t = R.chain_record(nbb, b3), codemap.build(nbb, b3)
+nbb.runs.pop(b3.id)                                       # the conversation below is the three runs it was
+check("a branch from a token: the record and the view say that it went on from one, beside the turn before - a branch after a turn says no such thing - and keep nothing "
+      "of the token itself",
+      "error" not in cm_t and doc_t["branch"] == {"turn": 4, "token": True} and cm_t["view"].get("branch") == {"turn": 4, "token": True} and doc_b["branch"] == {"turn": 4}
+      and [c["kept"] for c in doc_t["cells"]] == ["kept", "kept", ""], (doc_t["branch"], (cm_t.get("view") or {}).get("branch"), cm_t.get("error")))
 vb2 = cmb[b2.id].get("view") or {}
 check("a branch's map: every step of its way in order, a kept step marked - the failed attempt too -, and each hint in a row where the person gave it: after what ran up "
       "to its turn, the review of an earlier turn with it, and before what was made under it - the review of its own turn first",

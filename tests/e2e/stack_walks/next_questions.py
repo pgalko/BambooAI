@@ -101,7 +101,7 @@ def walk_next_questions(page, mod, wa, edition, user, tid, cid2):
           and not {c["q"] for c in s1[1]["cards"]} & {c["q"] for c in s0[0]["cards"]}, (listed, hidden, s1[1:], p1))
     page.click('#streamOutput .nq-set[data-set="1"] .nq-foot .sp-prompt')
     page.wait_for_function("() => { const u = document.getElementById('userInstructions'); return u && /SOURCES:/.test(u.textContent); }", timeout=15000)
-    read, instructions = page.inner_text("#userInstructions"), page.evaluate("() => document.getElementById('systemInstructions').textContent")
+    read, instructions = prompt_text(page), page.evaluate("() => document.getElementById('systemInstructions').textContent")
     page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }")
     check("what the Pathfinder read for the second set, through the button under it: its instructions for next questions, then the data, the analyses before, the question, the report whole, the brief "
           "as the analyst received it, the questions proposed before, the level, and the lines numbered - what the brief rests on first, then the others",

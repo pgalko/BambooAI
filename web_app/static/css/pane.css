@@ -43,6 +43,9 @@
 #streamOutput .sp-hint .hd { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--c-model); }
 #streamOutput .sp-hint .hd svg { flex-shrink: 0; width: 12px; height: 12px; }
 #streamOutput .sp-hint .said { font-size: 13px; line-height: 1.5; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* a branch from a token (0425): each choice that stands - where it is, then the token taken and the one it stands for */
+#streamOutput .sp-token .at { margin-top: 3px; font-size: 11px; color: var(--text-tertiary); }
+#streamOutput .sp-token .said { font-family: var(--font-mono); font-size: 12.5px; }
 @keyframes sp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 #streamOutput .sp-think { padding: 4px 12px 10px 30px; font-family: Arial, sans-serif; font-size: 13px; line-height: 1.55; color: var(--text-primary); white-space: pre-wrap; }
 #streamOutput .sp-think .cursor { display: inline-block; width: 7px; height: 13px; background: var(--accent-color); vertical-align: -2px; margin-left: 2px; animation: sp-pulse .9s steps(2) infinite; }

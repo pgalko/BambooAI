@@ -580,8 +580,10 @@ check("the record's line of the call with a start says so - what was kept and th
       b_lines[0].get("reply_start") == STOOD and b_lines[0]["raw_reasoning"] == "I look other1 the size first." and b_lines[0]["turn"] == 1
       and not any("reply_start" in ln for ln in b_lines[1:]) and not any("reply_start" in ln for ln in lines)
       and b_entries[0].get("reply_start") == STOOD and not any("reply_start" in e for e in b_entries[1:]) and b_kept[0]["start"] == STOOD and b_kept[0]["whole"] is True
-      and [t[0] for t in b_shown["thinking"]] == ["I", " look", " other1", " the", " size", " first."] and b_shown["thinking"][:2] == f_shown["thinking"][:2]
-      and b_shown["thinking"][2][2] == f_shown["thinking"][2][2] and b_shown["reply"] == f_shown["reply"], (b_lines[0].get("reply_start"), b_lines[0]["raw_reasoning"], b_kept[:1]))
+      and [t[0] for t in b_shown["thinking"]] == ["I", " look", " other1", " the", " size", " first."] and [t[:3] for t in b_shown["thinking"][:2]] == f_shown["thinking"][:2]
+      and b_shown["thinking"][2][2] == f_shown["thinking"][2][2] and [t[:3] for t in b_shown["reply"]] == f_shown["reply"]
+      and [t[3] for t in b_shown["thinking"]] == ["kept", "kept", "chosen", "", "", ""] and {t[3] for t in b_shown["reply"]} == {""},
+      (b_lines[0].get("reply_start"), b_lines[0]["raw_reasoning"], b_kept[:1]))
 own = b_run.turns[0].usage.get("token_view")
 c_lines, c_run, _, c_kept, _ = at_token(b_run.id, {"mark": own, "part": "thinking", "i": 4, "choice": 1}, FIRST)
 d_lines, d_run, _, d_kept, _ = at_token(b_run.id, {"mark": own, "part": "thinking", "i": 1, "choice": 1}, FIRST)

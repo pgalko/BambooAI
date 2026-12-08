@@ -350,7 +350,7 @@ def walk_architect(page, st, mod, wa, edition, user):
           and "at" not in f_walked and (f_walked.get("step"), f_walked.get("tip")) == (12, 12), (b8, b_at8, t_at8["said"][-2:], back, f_walked.get("step")))
     page.click("#streamOutput .sp-stream > .ar-msg.arch .sp-prompt")
     page.wait_for_function("() => { const u = document.getElementById('userInstructions'); return u && /CONVERSATION:/.test(u.textContent); }", timeout=15000)
-    read = {"system": page.inner_text("#systemInstructions"), "user": page.inner_text("#userInstructions")}
+    read = {"system": prompt_text(page, "system"), "user": prompt_text(page)}
     page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }")
     check("what the Pathfinder read for its first message, through the message's button: its instructions, then the data's description, the question, the brief as it stood and the conversation - nothing yet",
           read["system"].startswith("You are the Pathfinder.") and read["user"].startswith("DATA:\n") and ("QUESTION:\n" + mod.BRIEF_QUESTION + "\n\nBRIEF (version 1):\ndecision: (empty)") in read["user"]
@@ -431,7 +431,7 @@ def walk_architect(page, st, mod, wa, edition, user):
           and (v2[1].get("by"), v2[1].get("why")) == ("architect", "question"), (f2, t5, rec_f2.get("parent"), v2))
     page.click("#streamOutput .sp-stream > .ar-msg.arch .sp-prompt")
     page.wait_for_function("() => { const u = document.getElementById('userInstructions'); return u && /CONVERSATION:/.test(u.textContent); }", timeout=15000)
-    read2 = page.inner_text("#userInstructions")
+    read2 = prompt_text(page)
     page.evaluate("() => { const m = document.getElementById('agentInstructionsModal'); if (m) m.style.display = 'none'; const u = document.getElementById('userInstructions'); if (u) u.textContent = ''; }")
     check("on a follow-up the Pathfinder is given the analyses the question follows: the first question, and that the analyst stopped and asked - with what it asked - then the answer as the question and the "
           "last brief as the one that stands",

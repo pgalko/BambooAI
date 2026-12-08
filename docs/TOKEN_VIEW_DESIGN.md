@@ -1,4 +1,4 @@
-# The token view — design v0.3 (2026-12-09; decided with the product owner, built from patch 0422 on)
+# The token view — design v0.4 (2026-12-09; decided with the product owner, built from patch 0422 on)
 
 A model writes token by token, and at each token it rates every piece of text it could write next. A server that
 runs the model itself can say, for each token of a reply, how likely the model rated it and which others it
@@ -10,8 +10,9 @@ It is for a model on a server of one's own (vLLM). It is off unless switched on,
 
 **Where it stands.** 0422 gives the dialog its Reply section, as plain text, for every provider. 0423 brings the
 switch, the capture and the colours (sections 4 and 5). 0424 brings the engine of the branch from a token: a reply
-with a start (sections 6.1, 6.2 and 7). Nothing on the page starts one yet: that is 0425 (section 6.3). Section 8
-has the patches.
+with a start (sections 6.1, 6.2 and 7). 0425 brings the page's part: the *Branch* button, the card, the tab's row,
+the map's mark (section 6.3). It also makes the engine ask again the very call that wrote the reply, under all that
+reply was written under (section 6.2). What is left is the release, 0426. Section 8 has the patches.
 
 ## 1. Words
 
@@ -119,6 +120,8 @@ As built (0423; `bambooai/token_view.py`, the vLLM adapter, the log manager):
 - **Never in the way.** A line that cannot be written leaves the call without a mark, and the run goes on.
 - **The turn keeps the mark too** (0424): the model call hands it back, and it stands in the turn's `usage`
   (`token_view`). A turn a branch keeps carries it along. By it a token is traced to its turn.
+- **Removed with the run log** (0425): when the run log is cleared - a new conversation does that - the folder of
+  the tokens is removed with it. The marks that named their lines stood in the log's entries, and are gone.
 
 ## 5. The view
 
@@ -149,7 +152,13 @@ Where a call's tokens were kept (0423, as built):
   elsewhere in the dialog. The *Branch* button beside a choice comes with 0425.
 - **Tokens that did not come whole** are shown with a line that says so.
 
-A reply with a start (0425) will show its kept tokens with a line under them and its chosen tokens ringed.
+As built (0425):
+
+- **A reply that had a start** shows which of its tokens are kept from the reply it went on from - a line under
+  them - and which were chosen by hand - a ring. The strip says how many are kept and which were chosen. Each is
+  still coloured by the share the model gave it, and can be gone on from again.
+- **Branch.** In a token's choices, each choice that was not written and has text has a *Branch* button, while
+  the token view is switched on. Pressed, the dialog shuts and the branch starts at once.
 
 Where no tokens were kept - the switch off, another provider, a call made before - the reply is plain text, and
 nothing is greyed out.
@@ -202,6 +211,15 @@ As built (0424; `token_view.start`, the vLLM adapter, the model layer, the host,
 - **The line of the reply's tokens** holds the kept tokens as they were kept, the chosen one and the new ones, and
   what a run keeps of the start (`start`).
 - **Every later reply of the branch is the model's own.** A start is handed to one call.
+- **That call is the one that asked for the reply the first time** (0425). Most replies are a turn's. Three are
+  not: the report asked for when the turns ran out, the one asked for when a review found the answer established,
+  and the one asked for after too many failed cells in a row. A branch from a token of such a report asks for it
+  the same way, with the same prompt, and hands that call the start. As 0424 stood, the report was written from
+  its first token and the start was dropped.
+- **A review is kept, not written again** (0425). Where a review stood between the turn before and the reply, the
+  reply was written under it. The branch keeps it with the turns - marked kept, shown in the fold - and reads it
+  again: its verdict, what it cost. A branch under a hint has the review written again, as before: the reviewer is
+  to read the hint.
 - **Where a kept cell prints something else** when it is run again, the prompt is not the first run's to the
   letter: that is so for every branch, and its turn is marked as before.
 
@@ -250,6 +268,29 @@ turn before included.
 - **The map.** The branch's first turn is a box after the turn before it, with the mark *token* where a hint's
   branch has *hint*. The panel says the choices that stand.
 
+As built (0425; `agent-instructions.js`, `query-processing.js`, `branch.js`, `stream-pane.js`, the app's routes):
+
+- **What the dialog is given.** Its route gives, beside a call's tokens, the mark of their line and whether the
+  page may offer the branch. For a reply that had a start each token says what it is of it: kept, chosen, or
+  written after.
+- **The request** is the composer's own send. It carries `branch: {token: {mark, part, i, choice}}` and no text:
+  nothing typed is read or emptied. While an analysis runs it starts nothing, and stops nothing.
+- **The left pane**, as drawn. The card's head names the turn whose reply was gone on from. A choice made in an
+  earlier branch says in which; the last one, the branch's own, does not. From a token of the first reply there
+  is no fold: nothing is kept.
+- **The turn is the card's.** The dialog reads it from the card its button stands on, on a chain shown again too.
+  The server finds the turn itself, by the mark, and its word is the one the chain keeps: the chain and the turn
+  gone on from, and what the run keeps of the reply.
+- **The Investigation tab's row** says *From turn 6*, then the last choice: *token 35 of the thinking: " mean" in
+  place of " median"*.
+- **The map.** The first turn of the branch has the mark *token*; the panel has a row for each choice that stands.
+  From a token of the first reply that turn follows no turn.
+- **Elsewhere.** The code trace's head and the usage record say *from turn 6, at a token*. The trace's record and
+  the run's facts carry that as `token: true`; the choices themselves stay on the run.
+- **A thread opened again** shows the same: all of it is on the run's record.
+- **A branch the server refuses** - the tokens not kept, other data loaded - leaves the chain as it stood: the
+  chain begun for it goes, nothing is put in the composer, and the server's sentence is said.
+
 ## 7. Training mode
 
 - The record's line of a call with a start says so, with what was kept and what was chosen. A reply with a start
@@ -285,7 +326,8 @@ browser suites and the gallery.
 - **A character written over two tokens:** how its pieces come in a stream is not probed. A token whose piece
   carries no text is left out of the view today, wherever it stands; the file keeps it, with its number.
 - **Speed:** what asking for the numbers costs, measured on the local server.
-- **How long a chain's tokens are kept**, and what removes them.
+- **How long a chain's tokens are kept:** as long as the run log's entries that name them (0425). A run log that
+  is never cleared keeps them all: nothing prunes a single chain's file yet.
 - **A thinking that never ended** (a reply cut inside it): gone on from, all that follows is taken for thinking,
   since no token is known to end it.
 - **A reply that ends at the choice:** the token the reply ended with cannot be taken today. Ending a reply early

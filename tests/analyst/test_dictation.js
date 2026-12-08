@@ -237,7 +237,7 @@ const bars = () => live().querySelectorAll('.bars b').map(b => b.style.height ||
   const hold = 'if (typed && window.DictationUI && window.DictationUI.holds()) return;';
   check('the send path asks the module: a typed send waits while a take is made or written down - after the stop of a running analysis, which the same button is, and before anything '
     + 'else is looked at; a start that types nothing - a brief\'s, a next question\'s - does not wait',
-    qp.split(hold).length === 2 && qp.indexOf('stopAutoExplore();') < qp.indexOf(hold) && qp.indexOf(hold) < qp.indexOf('if (!query) {'), null);
+    qp.split(hold).length === 2 && qp.indexOf('stopAutoExplore();') < qp.indexOf(hold) && qp.indexOf(hold) < qp.indexOf('if (!query && !token) {'), null);
   check('the page loads the module after the plain version\'s, and starts it with the others',
     /js\/simplify\.js'\) }}"><\/script>\r?\n\s*<script src="{{ url_for\('static', filename='js\/dictation\.js'\) }}"><\/script>/.test(page) && core.includes('window.DictationUI.initialize();'), null);
   const rule = sel => { const at = css.indexOf(sel + ' {'); return at < 0 ? '' : css.slice(at + sel.length + 2, css.indexOf('}', at)); };

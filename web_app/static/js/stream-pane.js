@@ -10,7 +10,8 @@
 //
 // Server events handled here (all carry chain_id):
 //   id               -> paneIds
-//   pane_run_start   -> paneRunStart     {mode, of, branch:{of, turn, hint}}    branch: the run goes on from a turn of another (2.9)
+//   pane_run_start   -> paneRunStart     {mode, of, branch:{of, turn, hint}}    branch: the run goes on from a turn of another (2.9);
+//                                        from a token of the next turn's reply it has `token` too: {kept, choices} (0425)
 //   pane_turn_start  -> paneTurnStart    {turn, of, seat, model, kept}           kept: a turn a branch keeps from the chain it went on from;
 //                                        such turns, and the rows under them, stand in one fold over the hint (0330)
 //   text (token)     -> paneToken        content tokens of the live turn
@@ -125,6 +126,15 @@
         // the turns it keeps (0330; a row with a green edge before)
         hint(b) {
             return '<div class="sp-hint"><div class="hd">' + ICON_BRANCH + 'Branch from turn ' + esc(b.turn) + '</div><div class="said">' + esc(b.hint) + '</div></div>';
+        },
+        // a branch from a token (0425, docs/TOKEN_VIEW_DESIGN.md §6.3): the card says the turn whose reply was gone on from, and each
+        // choice that stands - where it is, the token taken and the one it stands for; one made in an earlier branch says in which
+        token(b) {
+            const all = (b.token && b.token.choices) || [], quoted = s => '"' + String(s == null ? '' : s).replace(/\n/g, '\u21b5') + '"';
+            const whose = c => (window.BranchUI && typeof window.BranchUI.whose === 'function' ? window.BranchUI.whose(c.made_in) : '');
+            return '<div class="sp-hint sp-token"><div class="hd">' + ICON_BRANCH + 'Branch from turn ' + esc(Number(b.turn) + 1) + ', at a token</div>' +
+                all.map((c, k) => '<div class="at">' + esc(c.part) + ' · token ' + esc(c.place) + (k < all.length - 1 && whose(c) ? ' · made in ' + esc(whose(c)) : '') + '</div>' +
+                                  '<div class="said">' + esc(quoted(c.chosen) + ' in place of ' + quoted(c.instead_of)) + '</div>').join('') + '</div>';
         },
         // the turns a branch keeps, in one fold, shut (0330): what its row says is written as the turns arrive (keptSays)
         kept() {
@@ -311,7 +321,7 @@
     let lastStrip = null;          // the last heartbeat, so the strip can be re-rendered
     let liveCard = null;           // the open turn card, while streaming
     let liveRaw = '';              // its content tokens so far
-    let hint = null;               // a branch's hint, until its card is written: {turn, hint}
+    let hint = null;               // a branch's hint - or, from a token, its choices -, until its card is written: {turn, hint, token}
     let keptFrom = '';             // where a branch's kept turns come from, in words: 'the original', 'branch 2' (branch.js)
     let noteSeen = false;          // the reply reached its structured part
     const TOOL_CALL = /<(?:invoke|function_calls)\b/;     // a tool call in a model's own markup (analyst/session.py, 2026-10-18)
@@ -397,11 +407,12 @@
         Object.keys(unitPassages).forEach(k => delete unitPassages[k]);
         renderStrip({ mode: ev.mode, turn: 0, of: ev.of, spent: 0, dollars: ev.dollars, estimate: '' });
         liveCard = null; liveRaw = ''; noteSeen = false;
-        hint = ev.branch && ev.branch.hint ? { turn: ev.branch.turn, hint: ev.branch.hint } : null;
+        hint = ev.branch && (ev.branch.hint || ev.branch.token) ? { turn: ev.branch.turn, hint: ev.branch.hint, token: ev.branch.token } : null;
+        if (ev.branch && window.BranchUI && typeof window.BranchUI.told === 'function') window.BranchUI.told(ev.branch);      // what a branch from a token keeps
         keptFrom = ev.branch && window.BranchUI && typeof window.BranchUI.whose === 'function' ? window.BranchUI.whose(ev.branch.of) : '';
     };
     // the hint's card, once: under the fold of the turns the branch keeps, over its own
-    function hinted() { if (hint) { append(build.hint(hint)); hint = null; } }
+    function hinted() { if (hint) { append(hint.token ? build.token(hint) : build.hint(hint)); hint = null; } }
     window.paneHeartbeat = function (h) { renderStrip(h); };
     // a routine's run in the pane (S4): its id line, its strip, its closing card
     window.paneRunIds = function (d) {

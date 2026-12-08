@@ -319,6 +319,13 @@ check("run_facts() of a branch: its own turns - one cell, its two figures, the t
 check("_ledger(): a branch's entry carries its analysis's question, its own cell count, and the turn and the hint; a chain that is none carries neither",
       (_bled["b1"]["question"], _bled["b1"]["cells"], _bled["b1"]["figures"]) == ("Does regime B yield more than A?", 1, 2) and _bled["b1"]["branch"] == {"turn": 2, "hint": "Keep the soil types apart."}
       and _bled["n1"]["branch"] == {} and _aled["f1"]["branch"] == {}, _bled)
+# a branch from a token (0425, docs/TOKEN_VIEW_DESIGN.md §6): it was given no hint - the one at its turn is the one the reply it went on from was written under
+_b3 = nb9.branch("b1", 2, run_id="b3", token={"kept": 4, "choices": [{"at": 4, "part": "reply", "place": 5, "chosen": " mean", "instead_of": " median", "made_in": "b3"}]})
+_f3 = run_facts(_b3)
+nb9.runs.pop("b3")
+check("run_facts() of a branch from a token: the turn before, no hint of its own though it carries the one given at that turn, and that it went on from a token; a branch after "
+      "a turn says no such thing",
+      [h["text"] for h in _b3.hints] == ["Keep the soil types apart."] and _f3["branch"] == {"turn": 2, "hint": "", "token": True} and "token" not in _f1["branch"], (_b3.hints, _f3["branch"]))
 
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)

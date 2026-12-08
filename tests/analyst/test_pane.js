@@ -483,6 +483,22 @@ w.paneLate(pane4, Object.assign({}, late3));
 check('a run whose steps were put into plain words: that card is the last of the run\'s own, after the replay\'s row; the plain version asked for later stands after it, before the closing card, and its prompt is the second of the Rewriter\'s in the chain\'s log',
   same(order3(pane4), ['turn 1', 'sp-row', 'turn 2', 'sp-row tool', 'turn plain', 'turn rewrite', 'sp-done'])
   && ['plain', 'rewrite'].map(t => pane4.querySelector('.sp-turn[data-turn="' + t + '"] .sp-prompt').getAttribute('data-call')).join() === '1,2', order3(pane4));
+// a branch from a token (0425, docs/TOKEN_VIEW_DESIGN.md §6.3): the card where the branch's own turns begin, under the fold of the kept ones
+const toldTk = []; w.BranchUI = { whose: c => (c === 3 ? 'branch 2' : ''), told: b => toldTk.push(b) };
+const TK = { of: 3, turn: 5, hint: '', token: { kept: 34, choices: [{ at: 11, part: 'thinking', place: 12, chosen: ' all', instead_of: ' mostly', made_in: 3 },
+                                                                     { at: 34, part: 'reply', place: 20, chosen: ' mean\n', instead_of: '<b>', made_in: 3 }] } };
+pane4.innerHTML = ''; w.paneIds({thread_id:'t', chain_id:9, df_id:'d'}); w.paneRunStart({mode:'Deep', of:15, dollars:1, branch: TK});
+w.paneTurnStart({turn:5, of:15, seat:'Analyst', model:'m', chain_id:9, kept:true}); w.paneTurnEnd({turn:5, kind:'cell', thinking:'t', note:'', code:'x = 1', elapsed:1, cost:0.001, kept:true});
+w.paneTurnStart({turn:6, of:15, seat:'Analyst', model:'m', chain_id:9}); w.paneTurnEnd({turn:6, kind:'report', thinking:'t', note:'', code:'', elapsed:1, cost:0.001});
+const cardTk = pane4.querySelector('.sp-token');
+check('a branch from a token (0425): where its own turns begin stands a card - the turn whose reply was gone on from, at a token, and each choice that stands: where it is, the token '
+  + 'taken and the one it stands for, a line\'s end shown and a tag as text; a choice made in an earlier branch says in which, the last one - its own - does not. The branch module '
+  + 'is told what the run keeps of the reply',
+  !!cardTk && cardTk.querySelector('.hd').textContent === 'Branch from turn 6, at a token'
+  && same(Array.from(cardTk.querySelectorAll('.at')).map(x => x.textContent), ['thinking · token 12 · made in branch 2', 'reply · token 20'])
+  && same(Array.from(cardTk.querySelectorAll('.said')).map(x => x.textContent), ['" all" in place of " mostly"', '" mean\u21b5" in place of "<b>"']) && !cardTk.innerHTML.includes('<b>')
+  && same(toldTk, [TK]) && pane4.querySelectorAll('.sp-hint').length === 1 && pane4.querySelector('.sp-kept') !== null, cardTk && cardTk.innerHTML);
+delete w.BranchUI;
 // every check above is printed and counted here (2026-11-15: the loop sat above the last checks, which then counted as passed whatever they found;
 // three of them read the first pane after the second had taken its place)
 let fails = 0; for (const [n, ok, d] of results) { console.log((ok ? '  ok   ' : '  FAIL ') + n + (ok ? '' : '  <- ' + (d || ''))); if (!ok) fails++; }

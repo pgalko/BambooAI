@@ -518,5 +518,6 @@ class LogAndCallManager:
 
     def clear_run_logs(self):
         self.token_summary.clear()
+        token_view.clear(self.log_dir)                  # the tokens kept of its calls go with the run log: nothing names their lines any more
         with open(self.run_log_file_path, 'w') as json_file:
             json.dump([], json_file, indent=2, cls=FlexibleJSONEncoder)

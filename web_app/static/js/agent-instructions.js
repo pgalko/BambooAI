@@ -111,6 +111,8 @@
         
         // a token, or a row of the strip's least sure, opens that token's choices; any other click in the dialog shuts them
         modal.addEventListener('click', function(e) {
+            const go = e.target.closest('.tk-go');
+            if (go) { branchFrom(go); return; }
             const row = e.target.closest('.tk-least');
             const token = row ? Array.from(modal.querySelectorAll('.tk')).find(t => t.dataset.part === row.dataset.part && t.dataset.i === row.dataset.i) : e.target.closest('.tk');
             if (token && row && typeof token.scrollIntoView === 'function') token.scrollIntoView({ block: 'center' });
@@ -129,7 +131,9 @@
     }
     
     // Fetch and display instructions
-    async function showInstructions(agent, chainId, call) {
+    async function showInstructions(agent, chainId, call, button) {
+        // `button`: the button pressed. The turn of the card it stands on is the turn a choice of the reply's tokens goes on from (0425)
+        const card = button && typeof button.closest === 'function' ? button.closest('.sp-turn') : null, turn = card ? card.getAttribute('data-turn') : null;
         if (!chainId) {
             console.error('No chain ID available');
             if (window.showSystemMessage) {
@@ -175,6 +179,7 @@
             userContent.dataset.rawContent = data.user;
             if (data.reply) replyContent.dataset.rawContent = data.reply;
             showTokens(data.tokens);
+            asked = { chain: chainId, turn, mark: data.mark || '', branch: !!data.branch };
             
         } catch (error) {
             console.error('Error fetching instructions:', error);
@@ -218,11 +223,14 @@
     // click on a token lists the choices it had there. A call without tokens is shown as before: its reply as text.
     let kept = null;                       // the tokens of the call on screen - { thinking, reply, whole } - or null
     let box = null;                        // the choices of the token that was clicked, where they are open
+    let asked = null;                      // the call on screen: {chain, turn, mark, branch: a choice of its tokens can be gone on from}
     const WORDS = {
         thinking: n => `Thinking (${n} ${n === 1 ? 'token' : 'tokens'})`, reply: 'Reply (what the seat wrote back)',
         replyOf: n => `Reply (${n} ${n === 1 ? 'token' : 'tokens'})`,
         means: 'The colour shows how sure the model was of each token. Click a token for its other choices.',
         sure: 'sure', unsure: 'unsure', least: 'Least sure', also: 'also', written: 'written', part: { thinking: 'thinking', reply: 'reply' },
+        branch: 'Branch', branchSaid: 'Go on from here with this token in place of the one written',
+        began: (n, taken) => (n ? `The first ${n} ${n === 1 ? 'token is' : 'tokens are'} kept (underlined) and can still be branched from. ` : '') + `Chosen by hand (ringed): ${taken}.`,
         where: (part, i, n) => `${part} \u00b7 token ${i + 1} of ${n}`,
         notWhole: 'Some tokens of this call came without their numbers.'
     };
@@ -240,13 +248,16 @@
     // A part of what the model wrote, token by token: each token its own piece, a line's end shown where it was written
     function tokensHtml(part, list) {
         return '<div class="instruction-content tk-run">' + list.map((t, i) =>
-            `<span class="tk" data-part="${part}" data-i="${i}"` + (typeof t[1] === 'number' ? ` style="${tint(t[1])}"` : '') + '>'
+            `<span class="tk${t[3] === 'kept' || t[3] === 'chosen' ? ' ' + t[3] : ''}" data-part="${part}" data-i="${i}"` + (typeof t[1] === 'number' ? ` style="${tint(t[1])}"` : '') + '>'
             + escapeHtml(t[0]).replace(/\n/g, '\u21b5\n') + '</span>').join('') + '</div>';
     }
 
     // The strip: what the colours mean, the scale, and the three tokens with the lowest share - a blank or a line's end
-    // is none of them - each with the other choices the model had
+    // is none of them - each with the other choices the model had. For a reply that had a start (0425): how many of its
+    // tokens are kept from the reply it went on from, and which were chosen by hand
     function stripHtml(tokens) {
+        const begun = ['thinking', 'reply'].reduce((got, part) => got.concat((tokens[part] || []).filter(t => t[3])), []);
+        const taken = begun.filter(t => t[3] === 'chosen');
         const all = [];
         ['thinking', 'reply'].forEach(part => (tokens[part] || []).forEach((t, i) => { if (typeof t[1] === 'number' && t[0].trim()) all.push({ part, i, t }); }));
         const least = all.sort((a, b) => a.t[1] - b.t[1]).slice(0, 3);
@@ -258,6 +269,7 @@
                 + (others.length ? `<span class="k">${WORDS.also}</span><span class="o">${others.map(c => escapeHtml(quoted(c[0])) + ' ' + pct(c[1])).join('   ')}</span>` : '') + '</button>';
         };
         return `<div class="tk-means"><span class="t">${WORDS.means}</span><span class="k">${WORDS.sure}</span><span class="tk-scale" aria-hidden="true">${scale}</span><span class="k">${WORDS.unsure}</span></div>`
+            + (taken.length ? `<div class="tk-began">${WORDS.began(begun.length - taken.length, taken.map(t => escapeHtml(quoted(t[0]))).join(', '))}</div>` : '')
             + (least.length ? `<div class="tk-leasts"><span class="hd">${WORDS.least}</span><div class="rows">${least.map(row).join('')}</div></div>` : '')
             + (tokens.whole ? '' : `<div class="tk-note">${WORDS.notWhole}</div>`);
     }
@@ -299,14 +311,16 @@
         const again = el.classList.contains('picked');
         closeChoices();
         if (!t || (again && !stay)) return;
-        const rows = (t[2] || []).filter(c => typeof c[1] === 'number').slice(0, 3).map(c => ({ text: c[0], share: c[1], written: c[0] === t[0] }));
+        const rows = (t[2] || []).map((c, k) => ({ text: c[0], share: c[1], written: c[0] === t[0], k })).filter(r => typeof r.share === 'number').slice(0, 3);
+        const go = r => (asked && asked.branch && r.text && r.k != null       // a choice that was not written can be gone on from (0425)
+            ? `<button type="button" class="ui-btn tk-go" data-choice="${r.k}" title="${WORDS.branchSaid}">${WORDS.branch}</button>` : '');
         if (!rows.some(r => r.written) && typeof t[1] === 'number') rows.push({ text: t[0], share: t[1], written: true });
         box = document.createElement('div');
         box.className = 'tk-choices';
         box.innerHTML = `<div class="at">${WORDS.where(WORDS.part[part], i, kept[part].length)}</div>` + rows.map(r =>
             `<div class="row"><span class="c">${escapeHtml(quoted(r.text))}</span><span class="p">${pct(r.share)}</span>`
             + `<span class="bar" aria-hidden="true"><i style="width:${Math.max(2, Math.round(r.share * 72))}px"></i></span>`
-            + (r.written ? `<span class="tag">${WORDS.written}</span>` : '') + '</div>').join('');
+            + (r.written ? `<span class="tag">${WORDS.written}</span>` : go(r)) + '</div>').join('');
         el.classList.add('picked');
         const body = el.closest('.agent-instructions-body');
         body.appendChild(box);
@@ -315,6 +329,16 @@
             box.style.left = Math.max(8, Math.min(a.left - b.left + body.scrollLeft, body.clientWidth - 336)) + 'px';
             box.style.top = (a.bottom - b.top + body.scrollTop + 5) + 'px';
         }
+    }
+
+    // A choice taken (0425, docs/TOKEN_VIEW_DESIGN.md section 6.3): the analysis goes on from the token whose choices are open,
+    // with this choice in place of the token written - a branch, started at once and without a hint (branch.js)
+    function branchFrom(button) {
+        const modal = document.getElementById('agentInstructionsModal'), picked = modal ? modal.querySelector('.picked') : null;
+        if (!picked || !asked || typeof handleQuerySubmit !== 'function') return;
+        const token = { chain: asked.chain, turn: asked.turn, mark: asked.mark, part: picked.dataset.part, i: Number(picked.dataset.i), choice: Number(button.dataset.choice) };
+        closeModal();
+        handleQuerySubmit({ token });
     }
 
     // Highlight XML tags
@@ -425,7 +449,7 @@
                 const chainId = btn.dataset.chain;
                 const call = btn.dataset.call;
                 console.log('Clicked instructions for agent:', agent, 'Chain:', chainId, 'call:', call);
-                showInstructions(agent, chainId, call);
+                showInstructions(agent, chainId, call, btn);
             }
         });
     }
@@ -439,11 +463,5 @@
             setupButtonHandlers();
         }
     };
-    
-    // Initialize when DOM is ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', window.AgentInstructions.initialize);
-    } else {
-        window.AgentInstructions.initialize();
-    }
+    // started by the app, with the page's other modules (core.js) - once: started twice it hears every press twice
 })();
