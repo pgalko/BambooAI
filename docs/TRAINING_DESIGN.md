@@ -4,7 +4,8 @@
 eight steps of section 18 (patches 0405 to 0413) and four small patches after them (0414 to 0417), and released
 as BambooAI 2.10.0. 2.10.1 mends one fault of that release: a fresh install could not build the client for the
 vLLM server (patch 0419, section 18). 2.10.2 mends another: a table that an integration loaded kept the name of a
-file uploaded before it, and a lock wrote that name (patch 0420, section 18). Where the build settled more than
+file uploaded before it, and a lock wrote that name (patch 0420, section 18). 2.11.0 adds one field to a line of
+`turns.jsonl`, on a call made in the page only: `reply_start` (section 11). Where the build settled more than
 this text said, it stands under *As built* in its section.
 The decisions stand in section 19. Before the release the pipeline's agent read the result, and the product owner
 tried it on his own machines. What that corrected in this text is marked *after the review*; what was tried
@@ -609,6 +610,7 @@ shortened and wrapped for reading:
 | `execution.logged_results` | The `RESULT(...)` lines the cell recorded |
 | `infra_error` | `null`, or `{category, message}`. Categories: `model_unreachable`, `provider_error`, `executor_unreachable`, `time_limit`, `dataset_changed`, `internal` |
 | `token_capture` | Section 14 |
+| `reply_start` | Since 2.11.0, and only on a call whose reply had a start. In the page, with the token view on (`docs/TOKEN_VIEW_DESIGN.md`), a person took another choice at a token of a reply, and the analysis went on from that token as a branch. This reply is then not the model's own from its first token: its first tokens are kept from the reply gone on from, one is the choice taken, and the model wrote the rest. `{kept, choices}`: how many tokens are kept, and the choices that stand, each with its place among the reply's tokens (`at`), the same as the page says it (`part`, `place`), the token taken (`chosen`), the token it stands for (`instead_of`) and the chain started with it (`made_in`). `raw_reasoning` and `raw_content` hold the reply whole. Every other line is without the key, and so is every record `bambooai run` and `bambooai episode` write: they start no such branch. `schema_version` stays `1.0` |
 
 The fields `parse_status`, `action` and `execution` are filled for the Analyst's turns. Other calls carry them as
 `null`.
@@ -674,7 +676,8 @@ used, the task file's fingerprint, the options, the `--meta` values. No key is e
 
 **Runs made in the page** leave the same two files under `training/sessions/<thread>-<chain>/`. There `task_id`
 is `null`, every seat that was called is recorded, and `input_spec` says what was on the Data tab and, where that
-data had been locked, under which name.
+data had been locked, under which name. Since 2.11.0 such a run can be a branch from a token of a reply: the line of
+its first call then has `reply_start`.
 
 **When the record itself fails.** In the page the run goes on and the log says so. In the runner the episode ends
 as an infrastructure fault.

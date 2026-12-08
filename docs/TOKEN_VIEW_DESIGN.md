@@ -1,4 +1,4 @@
-# The token view — design v0.4 (2026-12-09; decided with the product owner, built from patch 0422 on)
+# The token view — design v1.0 (2026-12-09; decided with the product owner; in BambooAI from 2.11.0)
 
 A model writes token by token, and at each token it rates every piece of text it could write next. A server that
 runs the model itself can say, for each token of a reply, how likely the model rated it and which others it
@@ -12,7 +12,8 @@ It is for a model on a server of one's own (vLLM). It is off unless switched on,
 switch, the capture and the colours (sections 4 and 5). 0424 brings the engine of the branch from a token: a reply
 with a start (sections 6.1, 6.2 and 7). 0425 brings the page's part: the *Branch* button, the card, the tab's row,
 the map's mark (section 6.3). It also makes the engine ask again the very call that wrote the reply, under all that
-reply was written under (section 6.2). What is left is the release, 0426. Section 8 has the patches.
+reply was written under (section 6.2). 0426 is the release: BambooAI 2.11.0. Section 8 has the patches, section
+10 what is open.
 
 ## 1. Words
 
@@ -310,7 +311,7 @@ log's entry of the call has `reply_start` too.
 | 0423 | The switch, the capture, the tokens' file. The view: the colours, the strip, a token's choices. |
 | 0424 | A reply with a start: the adapter's way to the completions route, the session, the record. |
 | 0425 | The branch from a token on the page: the button, the pane's card, the tab's line, the map. |
-| 0426 | The release, 2.11.0. |
+| 0426 | The release, 2.11.0: the version, the README's section and its variable, the switch as a line in a new `.env`. |
 
 ## 9. Tests
 

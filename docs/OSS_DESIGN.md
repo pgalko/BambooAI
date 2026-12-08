@@ -316,6 +316,13 @@ leaves the hosted edition working unchanged. "Done" is the acceptance line, not 
   follow-up on other data; the figures step; the Code tab; the Plots tab in order; Ask about a plot with the picture;
   PR #63 (Stripe API 2026-09-30) with the SDK pinned and the webhook crediting a paid session only - patches
   0111-0141. Executor build v52 (each Intervals load marked with its key): the image is rebuilt with this ship.
+- **Status 2026-12-09: 2.11.0 (patches 0422-0426; executor image v80).** The token view
+  (`docs/TOKEN_VIEW_DESIGN.md`). With `BAMBOO_TOKEN_VIEW=on` and the Analyst on a vLLM server, the
+  prompt dialog of a turn shows the reply as tokens, each coloured by the share the model gave it,
+  the tokens it was least sure of, and a token's other choices. **Branch** beside a choice goes on
+  from that token with the choice in its place: a branch of the Analyst's turns whose first reply
+  the server writes on from the kept tokens. For every provider the prompt dialog now shows what the
+  seat wrote back. The switch is off by default; the executor image is unchanged; no migration.
 - **Status 2026-12-08: 2.10.2 (patches 0420 and 0421; executor image v80).** The name of an uploaded
   file stayed with the session after another load: a table that an integration or the dataset cache
   loaded afterwards was headed by it in the data block the Analyst reads, and a dataset locked from

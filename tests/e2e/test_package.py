@@ -125,6 +125,9 @@ def main():
           "where it is",
           "\n# BAMBOO_TRAINING=on\n" in env_text and "\nBAMBOO_TRAINING=" not in env_text and beside == ["TRAINING_DESIGN.md"] and said.rstrip().endswith(shipped),
           (beside, said[-200:]))
+    check("the token view (2.11.0): off in a new .env, where its switch waits as a line to uncomment, under a line that says what it turns on",
+          "\n# BAMBOO_TOKEN_VIEW=on\n" in env_text and "\nBAMBOO_TOKEN_VIEW=" not in env_text and "# --- the token view (the README's \"The token view\") ---" in env_text,
+          env_text[env_text.find("# --- the token view"):][:400])
 
     # ---- bambooai serve
     port = free_port()

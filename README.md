@@ -42,6 +42,7 @@ The underlying principle is simple: AI-generated analysis should be open to the 
   - [The Pathfinder](#the-pathfinder)
   - [Dictation](#dictation)
   - [Branching](#branching)
+  - [The token view](#the-token-view)
   - [Synthesis](#synthesis)
   - [Saved analyses as memory](#saved-analyses-as-memory)
   - [Routines](#routines)
@@ -348,6 +349,22 @@ Saving a thread keeps all its branches. An analysis can be branched only if it w
 and its data is loaded; routine runs and questions about a plot cannot. See
 [`docs/BRANCH_DESIGN.md`](docs/BRANCH_DESIGN.md).
 
+### The token view
+
+A model writes its reply one token at a time and weighs several candidates at each step. With the Analyst on a
+[vLLM](#vllm) server and `BAMBOO_TOKEN_VIEW=on`, BambooAI keeps those weights. The prompt button on a turn's card
+then shows the reply as tokens, each coloured by how sure the model was of it: green where it was sure, red where
+it was not. A strip above the reply lists the tokens it was least sure of.
+
+Click a token to see the other choices the model had there, each with its share. **Branch** beside a choice
+continues the analysis from that token, with that choice in place of the one the model wrote: the reply is kept
+up to there, and the model writes on. This is a [branch](#branching) of the Analyst's turns, started by a choice
+instead of a hint. The left pane, the Investigation tab and the Analysis map show the choice, and a token the
+branch kept can be branched from again.
+
+The tokens are kept with the run log and go with it when a new thread starts. The token view needs vLLM: a seat
+on Ollama or on a hosted provider has none. See [`docs/TOKEN_VIEW_DESIGN.md`](docs/TOKEN_VIEW_DESIGN.md).
+
 ### Synthesis
 
 A thread of many chains can be put together into one document: what the exploration found, which chains it rests
@@ -442,6 +459,7 @@ supported.
 | `REMOTE_OLLAMA`, `REMOTE_VLLM` | Local model server base URLs, for example `http://localhost:11434`. |
 | `BAMBOO_USER` | Identity for per-user paths (default `local`). |
 | `BAMBOO_TRAINING` | `on` turns on [training mode](#model-training-and-benchmarking): runs are recorded, and the `run`, `episode` and `compare` commands work. Off by default. |
+| `BAMBOO_TOKEN_VIEW` | `on` turns on [the token view](#the-token-view) for an Analyst on vLLM: its replies are kept token by token, with how sure the model was of each. Off by default. |
 | `SWEATSTACK_CLIENT_ID`, `SWEATSTACK_CLIENT_SECRET` | SweatStack app registration; the integration is unavailable without these. |
 | `APP_PORT` | Web app port (default `5001`). |
 | `SESSION_COOKIE_NAME`, `FLASK_SECRET`, `LLM_CONFIG_ENCRYPTION_KEY` | Server settings; the last two secrets are generated on first use. |
@@ -908,6 +926,8 @@ browser ── HTTP / SSE ── web_app (Flask) ── HTTP ── executor con
 - `logs/<user>/bambooai_run_log.json`: model calls for the current thread, with seat, prompt, response,
   tokens, time and cost. Replaced when a new thread starts.
 - `logs/<user>/consolidated_logs.json`: accumulated calls across threads, rotated at 5 MB.
+- `logs/<user>/tokens/<chain>.jsonl`: with [the token view](#the-token-view) on, the tokens of the Analyst's
+  replies in a chain, each with its share and the other choices. Removed when the run log is replaced.
 
 The **Usage** dialog (gear menu) filters by the last 24 hours, 7, 30 or 90 days, or the current or
 previous month. It compares cost, tokens, calls, time and analyses with the preceding period; breaks

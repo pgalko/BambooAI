@@ -102,6 +102,11 @@ OPENROUTER_API_KEY=
 # `bambooai run`, `bambooai episode` and `bambooai compare` work. For your own machine only.
 # BAMBOO_TRAINING=on
 
+# --- the token view (the README's "The token view") ----------------------------------
+# on: with the Analyst on a vLLM server, its replies are kept token by token. The prompt button on a turn's card
+# then shows how sure the model was of each token, and the analysis can go on from another choice at a token.
+# BAMBOO_TOKEN_VIEW=on
+
 # --- the server ----------------------------------------------------------------------
 # WEB_SEARCH_MODE=off        (the analyst does not search the web)
 APP_PORT=5001
