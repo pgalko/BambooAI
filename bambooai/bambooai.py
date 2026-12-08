@@ -90,9 +90,9 @@ class BambooAI:
         self.locked = None                # training mode: what was last locked from the Data tab (bambooai/training.py), for a run's record
         self.tokens = False               # a runner's `--tokens`: the Analyst's own calls ask the model's server for their tokens
         self._mode_label = 'Deep'
-        self.df_name = ''
         self.df = df
         self.df_id = df_id
+        self.df_name = ''                 # the file the dataset of this id came from (the property at the data record): none yet
         self.auxiliary_datasets = auxiliary_datasets or []
         self.load_params = None          # how the data loaded now was loaded (the integration routes set it; a routine's run repeats it)
         self.search_tool = bool(search_tool)
@@ -715,6 +715,21 @@ class BambooAI:
         return results or "", error or ""
 
     # ------------------------------------------------------------ the data record
+    @property
+    def df_name(self):
+        """The name of the file the primary dataset came from - an upload's file name, or the name a runner's dataset was
+        shown under; '' for data an integration loaded. It is kept with the id of the dataset it was given for, so it
+        goes with that dataset: a load that puts another dataset in its place, or the dataset's removal, leaves no name
+        behind, whichever route did it. Set it after `df_id`. (0420: it was a plain attribute that only an upload
+        wrote, and the name of an uploaded file stayed after another load in the same session - at the head of the
+        data block, in the data record a routine keeps, and as `shown_as` in a dataset locked from the Data tab.)"""
+        name, of = getattr(self, "_named", ("", None))
+        return name if of == getattr(self, "df_id", None) else ""
+
+    @df_name.setter
+    def df_name(self, name):
+        self._named = (name or "", getattr(self, "df_id", None))
+
     def _data_record(self, light=False):
         """What a run ran on (2026-10-10, routines): the frame's identity and name, its source as the executor's cache
         knows it, its columns with their types, its size, the loader's details, the auxiliary files. Kept on the run,

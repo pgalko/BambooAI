@@ -330,7 +330,9 @@ it holds with no download (3 m, 6 m, 1 y, or dates), and each window that is wan
   (image v80). The same route hands back a file beside the table as its bytes: the route that was there reads
   text and stops at 8 MB. Where the kernel runs on this machine the table is written from memory.
 - **A main table shown with no name** (data from an integration) is locked with `"shown_as": ""`, and a run
-  shows it with no name, as the page did.
+  shows it with no name, as the page did. The name of a file is the uploaded table's alone: until patch 0420 the
+  name of a file uploaded earlier in the same session stayed above the integration's data in the page, and the
+  lock wrote it as `shown_as`.
 - **The person's list of codes** is locked where the Data tab holds notes.
 - **Documents** are those of the thread the page is on. In an episode they are attached to the episode's thread
   in the order listed, by the function the page's upload uses, and so are numbered anew: D1, D2, and so on. A
@@ -1163,6 +1165,13 @@ be built, and an episode ended on its first turn with a `TypeError` that reads *
 the client's timeout with another library than the one the client is built on. It now uses the client's own class.
 The record, the runner and the comparison are as they were: a machine that runs episodes on the local model needs
 2.10.1, and nothing else changes for it.
+
+Patch 0420, after 2.10.1 and not released yet. A table that an integration loaded after a file had been uploaded
+in the same session kept the file's name: the page's data block was headed by it, and a lock wrote it as
+`shown_as`, beside a `source` that named the integration. The name now goes with the uploaded table alone. A
+dataset locked with the wrong name keeps it, because a dataset is never changed, and every episode on it reads
+that name. Lock the Data tab again under another name; or, to keep the very same files, copy the dataset's folder
+under another name and set `name` and `shown_as` in the copy's `dataset.json`.
 
 ---
 

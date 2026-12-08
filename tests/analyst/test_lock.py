@@ -352,6 +352,37 @@ check("the web app has the two routes in training mode alone, and tells the page
       "if training.on():" in app_source and app_source.index("if training.on():") < app_source.index("app.register_blueprint(training_bp)") < app_source.index("if training.on():") + 400
       and "common_context['training_mode'] = training.on()" in app_source)
 
+# ---------------------------------------------------------------------------------------------------- a file, and then another load
+# an upload, and then an integration's load in the same session, as the page's routes hand each to the session's host: the new
+# frame's id, then how it was loaded
+E.df_cache.put("page-frame-3", utils.load_table(source), {"source": "fieldbook", "date_range": "2026-01-01 to 2026-06-30"})       # as an integration's loader leaves it there
+WINDOW = {"source": "fieldbook", "start_date": "2026-01-01", "end_date": "2026-06-30", "df_id": "page-frame-3"}
+uploaded = remote.df_name, remote._dataset_description().splitlines()[0]
+remote.df_id, remote.load_params = "page-frame-3", dict(WINDOW)
+loaded = remote.df_name, remote._dataset_description().splitlines()[0], remote._data_record()["name"]
+parts, came = training.data_tab(remote)
+remote.df_id = None                                       # the dataset taken off
+off = remote.df_name
+remote.df_id = "page-frame-2"                             # the uploaded table back on the Data tab, as a load from the cache puts it there
+back = remote.df_name
+check("the name of an uploaded file is that table's alone (0420: it stayed with the session, and headed whatever data came after it): an integration's load in the same "
+      "session leaves no name on the host - not at the head of the data block the Analyst reads, not in the record of the data - nor does taking the dataset "
+      "off; and the uploaded table, back on the Data tab, has its name again",
+      uploaded == ("trial.csv", "File: trial.csv") and loaded[0] == "" and loaded[1].startswith("`df`") and loaded[2] == "" and off == "" and back == "trial.csv",
+      (uploaded, loaded, off, back))
+check("... so the lock takes the table the integration loaded under no name, and says which integration it came by and for which window",
+      (parts[0]["role"], parts[0]["name"], parts[0]["rows"]) == ("primary", "", 720) and came == {"kind": "integration", "integration": "fieldbook", "window": ["2026-01-01", "2026-06-30"]},
+      (parts[0]["name"], came))
+remote.df_id, remote.load_params = "page-frame-3", dict(WINDOW)
+remote.df_name = "trial.csv"                              # a host that holds a file's name for such data all the same, as every host did before 0420
+held_name = remote.df_name
+windowed = training.lock_data_tab(remote, "field-trial-window")
+said = read(os.path.join(DATASETS, "field-trial-window", training.DESCRIPTION), "r")
+check("... and where a host holds a file's name for such data all the same, the lock does not take it: the dataset is shown as \"\", and the file is named nowhere in "
+      "its description",
+      held_name == "trial.csv" and windowed["files"][0]["shown_as"] == "" and json.loads(said)["files"][0]["shown_as"] == "" and "trial.csv" not in said
+      and windowed["source"] == {"kind": "integration", "integration": "fieldbook", "window": ["2026-01-01", "2026-06-30"]}, (held_name, windowed["files"][0], windowed["source"]))
+
 host.cleanup()
 n_fail = sum(1 for _, ok in results if not ok)
 print(f"\n{len(results) - n_fail} passed, {n_fail} failed")

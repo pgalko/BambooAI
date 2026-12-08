@@ -9,7 +9,7 @@ tests/e2e/test_integrations.py walks these loads in a browser, against the real 
 Intervals.icu; it needs Playwright, the FIT parser and pyarrow, and is skipped where they are not installed. This
 suite needs none of them and runs wherever the battery does.
 Run: python3 tests/analyst/test_integration_routes.py"""
-import ast, datetime, json, logging, os, re, sys, tempfile, types
+import ast, datetime, io, json, logging, os, re, sys, tempfile, types
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, ROOT, os.path.join(ROOT, "delve"), os.path.join(ROOT, "web_app")]
@@ -23,6 +23,7 @@ import requests  # noqa: E402
 from flask import Flask  # noqa: E402
 from analyst.routines import key_fingerprint  # noqa: E402
 from bambooai import executor_client, utils  # noqa: E402
+from bambooai.bambooai import BambooAI  # noqa: E402
 
 passed, failed = [], []
 def check(name, cond, detail=""):
@@ -83,7 +84,10 @@ with open(os.path.join(ROOT, "web_app", "app.py"), encoding="utf-8") as f:
 
 class Host(types.SimpleNamespace):
     """A session's instance as far as these routes touch it: what the host keeps of its data, as the host keeps it - the
-    files it is handed, or a list of its own where it is handed none."""
+    files it is handed, or a list of its own where it is handed none; and the name of the file its data came from, by
+    the host's own rule for it."""
+    df_name = BambooAI.df_name
+
     def __init__(self, df=None, df_id=None, auxiliary_datasets=None, executor_api_url=None, **more):
         super().__init__(df=df, df_id=df_id, auxiliary_datasets=auxiliary_datasets or [], load_params=None, kill_signal=False, executor_api_url=executor_api_url)
 
@@ -100,6 +104,12 @@ def from_the_app(name, **names):
 instance_of = from_the_app("get_bamboo_ai", user_preferences=SETTINGS, bamboo_ai_instances=INSTANCES, BambooAI=Host, get_user_id=lambda: "u1",
                            executor_base_url=lambda user_id: ADDRESS["now"], logger=quiet, SEARCH_TOOL=True, GLOBAL_EXECUTION_MODE="api",
                            cleanup_and_remove_bamboo_instance=lambda session_id, instances: (put_away.append(session_id), instances.pop(session_id, None)))
+
+# a file uploaded: the web app's own function for it, which hands the executor the file under a new frame's id
+FRAMES = (f"file-frame-{n}" for n in range(1, 99))
+upload = from_the_app("load_dataframe_to_bamboo_ai_instance", user_preferences=SETTINGS, bamboo_ai_instances=INSTANCES, get_bamboo_ai=instance_of, get_user_id=lambda: "u1",
+                      generate_dataframe_id=lambda: next(FRAMES), get_executor_client=lambda user_id: types.SimpleNamespace(upload_dataset=lambda *handed: None),
+                      _dataframe_first_page=lambda df, mode, df_id, client: dict(PAGE, df_id=df_id), requests=requests, json=json, utils=utils)
 
 
 class Orchestrator:
@@ -290,6 +300,46 @@ with mock.patch.object(requests, "post", executor), mock.patch.object(requests, 
           and "Maximum 2" in (files[3].get_json() or {}).get("error", "") and SETTINGS.get("s6") == {"auxiliary_datasets": ["datasets/u1/plots.csv", "datasets/u1/soil.csv"]},
           ([f.status_code for f in files], SETTINGS.get("s6")))
 
+    # -------------------------------------------------------------------------------------- a file, and then another load
+    named, after = [], {}
+
+    def a_file_up():
+        """A file uploaded in the session: what its instance then holds of it."""
+        upload("s7", file=types.SimpleNamespace(filename="trial_plots.csv", stream=io.BytesIO(b"plot,yield_t_ha\n1,4.4\n2,4.9\n"), content_type="text/csv"), execution_mode="api")
+        inst = INSTANCES["s7"]
+        named.append((inst.df_name, inst.load_params == {"source": "file", "name": "trial_plots.csv", "df_id": inst.df_id}))
+        return inst
+
+    def then(what):
+        inst = INSTANCES["s7"]
+        after[what] = (inst.df_name, bool(inst.df_id), (inst.load_params or {}).get("source"))
+
+    stood = a_file_up()
+    ANSWERS["/fetch_intervals_data"] = {"job_id": "job-7"}
+    page("s7").post("/intervals/load_data", json=dict(WINDOW, metrics=[], aux_datasets=[], athlete="i77001"))
+    ANSWERS["/intervals_job/job-7"] = {"status": "completed", "result": {"df_id": (sent_to("/fetch_intervals_data") or {}).get("df_id"), "aux_datasets": [], "kinds": [], "subject": FIRST}}
+    page("s7").get("/intervals/job/job-7")
+    then("Intervals.icu")
+    a_file_up()
+    ANSWERS["/endura/load_race_data"] = {"race_title": "The spring race", "aux_datasets": []}
+    page("s7").post("/endura/load_data", json={"race_id": "r9", "aux_datasets": []})
+    then("Endura")
+    a_file_up()
+    page("s7").post("/sweatstack/load_data", json=dict(WINDOW, sports=["running"], metrics=["power"], users=["the-first"]))
+    then("SweatStack")
+    a_file_up()
+    page("s7").post("/cache/load_primary", json={"df_id": "frame-11"})
+    then("the dataset cache")
+    a_file_up()
+    page("s7").post("/endura/remove_data")
+    then("taken off")
+    check("a file uploaded, and then another load in the same session (0420: the name of the uploaded file stayed on the session's instance, and headed whatever data came "
+          "after it): after the upload the instance holds the file's name and that a file was loaded; after a load from Intervals.icu, from Endura, from SweatStack "
+          "or from the dataset cache it holds the new frame and no name, and none after the dataset is taken off - the instance that stood all along",
+          named == [("trial_plots.csv", True)] * 5 and INSTANCES.get("s7") is stood
+          and after == {"Intervals.icu": ("", True, "intervals"), "Endura": ("", True, "endura"), "SweatStack": ("", True, "sweatstack"), "the dataset cache": ("", True, "cache"),
+                        "taken off": ("", False, "file")}, (named, after))
+
     # -------------------------------------------------------------------------------------- the container
     loaded = dict(SETTINGS["s1"])
     r = page("s1").post("/api/container/restart")
@@ -324,7 +374,7 @@ with mock.patch.object(requests, "post", executor), mock.patch.object(requests, 
 # ------------------------------------------------------------------------------------------ what a session's settings hold
 kept = sorted({key for prefs in SETTINGS.values() for key in prefs})
 check("a session's settings hold three things and no other, whichever way its data came: the files, the frame's id, and how the data was asked for (0347: two more "
-      "keys were written into them by every one of these routes and read by none)", kept == ["auxiliary_datasets", "df_id", "load"] and len(SETTINGS) == 6, kept)
+      "keys were written into them by every one of these routes and read by none)", kept == ["auxiliary_datasets", "df_id", "load"] and len(SETTINGS) == 7, kept)
 
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 sys.exit(1 if failed else 0)

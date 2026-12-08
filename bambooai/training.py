@@ -214,12 +214,16 @@ def data_tab(host) -> tuple:
     """What is on a host's Data tab, as `lock` takes it - (parts, source): the main table as it stands in memory, as
     parquet, so that its column types go with it; each file beside it as its bytes, at the place it has under the
     user's files; the person's list of codes, where the files hold notes; the documents of the host's thread, as they
-    were uploaded. `source` says how the data came: an upload, or an integration and its window. ValueError where the
-    executor does not hand a part back."""
+    were uploaded. `source` says how the data came: an upload, or an integration and its window. An uploaded table goes
+    under its file's name; a table an integration loaded goes under none, whatever name the host holds (0420).
+    ValueError where the executor does not hand a part back."""
     from analyst import codebook
     from bambooai import documents
     parts, seen = [], host._data_record()
     client = host.api_client if host.execution_mode == "api" else None
+    load = seen.get("load") or {}
+    kind = load.get("source") or seen.get("source") or "file"
+    uploaded = kind in ("file", "frame", "csv", "none")
 
     def fetched(what, **asked):
         got = client.export(**asked)
@@ -237,7 +241,7 @@ def data_tab(host) -> tuple:
     else:
         table = None
     if table is not None:
-        parts.append({"role": "primary", "name": host.df_name or "", "bytes": table, "rows": seen.get("rows"), "columns": len(seen.get("columns") or []) or None})
+        parts.append({"role": "primary", "name": (host.df_name or "") if uploaded else "", "bytes": table, "rows": seen.get("rows"), "columns": len(seen.get("columns") or []) or None})
     notes, codes = host._context_paths()
     under = "/".join(("datasets", host.user_id or "", ""))                # the user's files, as the kernel sees them
     for path in (path for path in host.auxiliary_datasets or [] if path):
@@ -257,9 +261,7 @@ def data_tab(host) -> tuple:
     for entry in documents.load_manifest(folder_of).get("documents", []):
         with open(os.path.join(folder_of, entry["id"], "original" + os.path.splitext(entry["file"])[1].lower()), "rb") as fh:
             parts.append({"role": "document", "name": entry["file"], "bytes": fh.read()})
-    load = seen.get("load") or {}
-    kind = load.get("source") or seen.get("source") or "file"
-    if kind in ("file", "frame", "csv", "none"):
+    if uploaded:
         return parts, {"kind": "upload"}
     window = {"window": [load["start_date"], load["end_date"]]} if load.get("start_date") and load.get("end_date") else {}
     return parts, {"kind": "integration", "integration": kind, **window}
