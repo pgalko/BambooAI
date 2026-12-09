@@ -12,8 +12,8 @@ It is for a model on a server of one's own (vLLM). It is off unless switched on,
 switch, the capture and the colours (sections 4 and 5). 0424 brings the engine of the branch from a token: a reply
 with a start (sections 6.1, 6.2 and 7). 0425 brings the page's part: the *Branch* button, the card, the tab's row,
 the map's mark (section 6.3). It also makes the engine ask again the very call that wrote the reply, under all that
-reply was written under (section 6.2). 0426 is the release: BambooAI 2.11.0. Section 8 has the patches, section
-10 what is open.
+reply was written under (section 6.2). 0426 is the release: BambooAI 2.11.0. 0427 sets down what was measured with the
+product on a real server (section 3). Section 8 has the patches, section 10 what is open.
 
 ## 1. Words
 
@@ -55,7 +55,7 @@ out at first; the two prompts shut when a call's tokens are shown.
 
 The drafts were drawn on a canvas of six frames (*Token view mockups*, 2026-12-08), with an invented field trial.
 
-## 3. What the servers give (tests of 2026-12-08)
+## 3. What the servers give (tests of 2026-12-08 and 2026-12-09)
 
 **The local server (vLLM)**, asked by plain requests from the product owner's machine:
 
@@ -69,7 +69,7 @@ The drafts were drawn on a canvas of six frames (*Token view mockups*, 2026-12-0
   sent twice while another job used the server, gave two replies that parted after 70 tokens. On the tokens they
   share, the numbers differ by up to about 0.1 in log terms. vLLM says so itself: no repeatable results by
   default, for the sake of speed. Its batch invariance mode (`VLLM_BATCH_INVARIANT=1`, in beta, slower) is the way
-  to them. A run on an idle server is still to be made.
+  to them. An idle server does not repeat itself either: see what was measured on 2026-12-09, below.
 
 **A third probe, 2026-12-09,** of what the build rests on, on the same server:
 
@@ -83,11 +83,45 @@ The drafts were drawn on a canvas of six frames (*Token view mockups*, 2026-12-0
 - A reply gone on from a chosen token comes as a stream, whole, with its numbers and its choices.
 - On the wire a token with its choices takes about 540 bytes.
 
+**Measured with the product, 2026-12-09,** on the same server with nothing else using it, the Analyst's seat at
+temperature 0. Probes that call the product's own code were run after two analyses, each time on the newest replies of
+the run log, and one branch from a token was made on the page:
+
+- **The product writes a reply on.** Its own code went on from a token of the thinking three times, on two replies.
+  Each new reply came whole, the longest of some six thousand tokens: the kept tokens first, every new token with its
+  number, its share and three choices, the end of the thinking found. Two were turns with a cell to run. One had no
+  action line: the model wrote it so. The session meets such a reply as it always does: it says so and asks again, at
+  the cost of a turn.
+- **The prompt is the first call's.** Rebuilt through `/tokenize`, it is number for number the prompt the chat route
+  builds from the same messages (the server gives it back with `return_token_ids`), both times. The first reply of the
+  branch made on the page was asked for with the system prompt, the user prompt and the effort of the reply it went on
+  from.
+- **The shares are the model's own,** from before the temperature and the other sampling settings. A choice that held
+  70% was asked for again at the temperatures 0.5 and 1.5: it held 65.5% and 67.3% the first time, 70.2% and 72.7% the
+  second. Taken after the temperature, the two would stand 20 points or more apart. It is vLLM's default
+  (`--logprobs-mode raw_logprobs`).
+- **The numbers cost about 2% of the speed.** The first call's own request, its reply held to 400 tokens, three times
+  with them and three times without: the reply came 2.3% slower with them, and the three runs of either way stood
+  within a quarter of a percent of each other. On the wire a token takes about 620 bytes with its number and choices,
+  about 250 without.
+- **An idle server does not repeat itself either.** One place asked six times in a row: the leading choice held
+  between 28.4% and 33.1% the first time, between 31.2% and 36.8% the second. Seven places asked three times each: the
+  shares stood up to 7.4 points apart the first time and 8.0 the second. At three of the fourteen places the shares
+  did not move, and at one the first choice changed. One request with one seed, sent twice, wrote the same 127 tokens
+  and then parted; the second time, the same 51.
+- **A kept share is as near to the server's answer now as the server's answers are to each other.** The shares a reply
+  was kept with, set against three new answers for the same place: up to 7.6 points from the nearest of them the first
+  time, where the three stood up to 7.4 apart; 3.4 against 8.0 the second. As far as this server can tell, the model
+  sees at a kept token what it saw when it wrote it.
+
 What follows from the server not repeating itself:
 
 - The colours are the numbers of the moment the reply was written. They are kept then, not asked for later.
 - A branch keeps the same tokens up to the chosen one. The model's state behind them is computed anew, and is the
   same only as far as the server repeats itself. The page promises the same tokens, not the same state.
+- A share is good to a few points. Two choices a point or two apart are a tie.
+- A branch is one way the model goes on from the chosen token. Made again from the same token, it can go another way,
+  at temperature 0 as well.
 
 **A hosted model through OpenRouter**, one small model tried: numbers for the answer and none for the thinking,
 and a started reply is not carried on. Asking for the numbers there also changes which provider answers. So
@@ -312,6 +346,7 @@ log's entry of the call has `reply_start` too.
 | 0424 | A reply with a start: the adapter's way to the completions route, the session, the record. |
 | 0425 | The branch from a token on the page: the button, the pane's card, the tab's line, the map. |
 | 0426 | The release, 2.11.0: the version, the README's section and its variable, the switch as a line in a new `.env`. |
+| 0427 | Documents only: what was measured with the product on a real server (section 3). |
 
 ## 9. Tests
 
@@ -321,17 +356,18 @@ browser suites and the gallery.
 
 ## 10. Open
 
-- **To confirm with the product owner:** the numbers kept when the reply is written; hosted models left out at
-  first; the two prompts shut when a call's tokens are shown (built so in 0423, and one line to turn round).
-- **An idle server:** how much of the difference between two same requests is the server's own.
+- **To confirm with the product owner:** the numbers kept when the reply is written; hosted models left out at first;
+  the two prompts shut when a call's tokens are shown (built so in 0423, and one line to turn round); whether the
+  switch stays, now that the numbers are known to cost about 2% of the speed (section 3).
+- **Why an idle server does not repeat itself** was not looked for, and vLLM's batch invariance mode was not tried on
+  it.
 - **A character written over two tokens:** how its pieces come in a stream is not probed. A token whose piece
   carries no text is left out of the view today, wherever it stands; the file keeps it, with its number.
-- **Speed:** what asking for the numbers costs, measured on the local server.
 - **How long a chain's tokens are kept:** as long as the run log's entries that name them (0425). A run log that
   is never cleared keeps them all: nothing prunes a single chain's file yet.
 - **A thinking that never ended** (a reply cut inside it): gone on from, all that follows is taken for thinking,
   since no token is known to end it.
 - **A reply that ends at the choice:** the token the reply ended with cannot be taken today. Ending a reply early
   is a branch of its own kind, and not built.
-- **The real server:** the three requests are the third probe's, and the suites play the server's answers as that
-  probe showed them. The first reply written on by the product on the real server is still to be seen.
+- **Another model, another server:** all that this document says of a local server was seen with one model on one vLLM
+  server.

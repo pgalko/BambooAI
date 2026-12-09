@@ -362,6 +362,10 @@ up to there, and the model writes on. This is a [branch](#branching) of the Anal
 instead of a hint. The left pane, the Investigation tab and the Analysis map show the choice, and a token the
 branch kept can be branched from again.
 
+The shares are the model's own, from before the temperature and the other sampling settings. Read them to a few
+points: a vLLM server does not promise the same numbers twice, so two choices a point or two apart are a tie, and
+a branch made again from the same token can go another way.
+
 The tokens are kept with the run log and go with it when a new thread starts. The token view needs vLLM: a seat
 on Ollama or on a hosted provider has none. See [`docs/TOKEN_VIEW_DESIGN.md`](docs/TOKEN_VIEW_DESIGN.md).
 
