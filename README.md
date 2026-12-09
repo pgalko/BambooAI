@@ -24,6 +24,10 @@ The underlying principle is simple: AI-generated analysis should be open to the 
 
 *5 · Usage: what a month of analyses cost and where the money and the time went, by day and by seat · 6 · one analysis: its seats, its calls in time, its models.*
 
+![BambooAI: the token view - a reply token by token, coloured by how confident the model was; Synthesis - a thread of analyses written up as one document](docs/images/bambooai_tokens_synthesis.jpg)
+
+*7 · The token view: each token of a reply coloured by how confident the model was. Allows branching and exploration of different trajectories. · 8 · Synthesis: a thread of analyses written up as one document, with its figures. Every finding points back to the chain it rests on.*
+
 ## Table of Contents
 
 - [Overview](#overview)

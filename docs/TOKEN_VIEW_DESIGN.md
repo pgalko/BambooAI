@@ -13,7 +13,8 @@ switch, the capture and the colours (sections 4 and 5). 0424 brings the engine o
 with a start (sections 6.1, 6.2 and 7). 0425 brings the page's part: the *Branch* button, the card, the tab's row,
 the map's mark (section 6.3). It also makes the engine ask again the very call that wrote the reply, under all that
 reply was written under (section 6.2). 0426 is the release: BambooAI 2.11.0. 0427 sets down what was measured with the
-product on a real server (section 3). Section 8 has the patches, section 10 what is open.
+product on a real server (section 3). 0428 shows the view among the README's pictures. Section 8 has the patches,
+section 10 what is open.
 
 ## 1. Words
 
@@ -347,6 +348,7 @@ log's entry of the call has `reply_start` too.
 | 0425 | The branch from a token on the page: the button, the pane's card, the tab's line, the map. |
 | 0426 | The release, 2.11.0: the version, the README's section and its variable, the switch as a line in a new `.env`. |
 | 0427 | Documents only: what was measured with the product on a real server (section 3). |
+| 0428 | Documents only: the view among the README's pictures, as tile 7 of a row of two. |
 
 ## 9. Tests
 
