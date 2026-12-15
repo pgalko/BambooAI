@@ -7,6 +7,9 @@ test of the batch needs the scripted provider in each of those processes, as the
 webapp_launcher.py: this registers harness_models.py as bambooai.models.vllm_models, loads the scenario
 (STACK_SCENARIO, field_trial unless it says another) and then runs the module as `python -m` does, with its own
 arguments. A test points the runner at this file (runner.EPISODE). No production file changes.
+
+With STACK_DEAF set the episode does not hear its time limit: the host's stop does nothing. It is the stand-in for
+an episode that does not end, which the batch must end itself, whatever the machine's speed.
 """
 import os
 import runpy
@@ -28,6 +31,10 @@ import harness_models  # noqa: E402
 
 harness_models.load(os.environ.get("STACK_SCENARIO", "field_trial"))
 sys.modules["bambooai.models.vllm_models"] = harness_models
+
+if os.environ.get("STACK_DEAF"):          # an episode that does not end: its own time limit reaches nothing
+    from bambooai import bambooai as hosting
+    hosting.BambooAI.stop = lambda self, why="": None
 
 sys.argv = ["bambooai", "episode", *sys.argv[1:]]
 runpy.run_module("bambooai.cli", run_name="__main__", alter_sys=True)

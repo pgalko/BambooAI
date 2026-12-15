@@ -206,7 +206,8 @@ def under_way(folder, then):
 SLOW, seen = os.path.join(BASE, "runs", "slow"), []
 at = os.path.join(SLOW, "episodes", "ft-002", "0")
 under_way(at, lambda: seen.append(sorted(os.listdir(at))))
-with mock.patch.dict(os.environ, {"STACK_TURN_PAUSE": "90"}), mock.patch.object(runner, "GRACE", 19):
+# deaf to its own limit (STACK_DEAF, tools/stack/episode_launcher.py): otherwise a limit of 1 second that comes before the first call ends the run by itself, on a slow machine
+with mock.patch.dict(os.environ, {"STACK_TURN_PAUSE": "90", "STACK_DEAF": "1"}), mock.patch.object(runner, "GRACE", 19):
     code, lines = batch(SLOW, only=["ft-002"], time_limit=1)
 index = read(os.path.join(SLOW, runner.INDEX))
 check("an episode that has not ended some time after its limit is ended by the batch: its line says so, it is to be run again, and neither its working folder - which stood "
