@@ -44,7 +44,7 @@ def check(name, cond, detail=""):
 
 TPL = json.load(open(os.path.join(ROOT, "web_app", "LLM_CONFIG_template.json"), encoding="utf-8"))
 CFG = W.flat(TPL, "cost")
-DEEPSEEK = "deepseek/deepseek-v4.1-flash-1017"
+DEEPSEEK = "deepseek/deepseek-v4.1-flash-1214"
 FAO = {"title": "Designing crop field trials", "link": "https://www.fao.org/agriculture/crops/field-trials"}
 JOURNAL = {"title": "Repeated measures in plot trials", "link": "https://onlinelibrary.wiley.com/journal/agronomy"}
 OTHER = {"title": "Notes on trial design", "link": "https://www.example.org/trial-design"}      # a page a search returns and no answer links

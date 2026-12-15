@@ -103,7 +103,7 @@ check("... and shut again, the face is back", page.evaluate(search_card)["face"]
 searched = [r for r in usage_rows(os.path.join(workdir, "webapp"), edition, USER) if r["agent"] == "Web Search"]
 check("the search ran on the Web Search seat (0335): one call on the record - the template's model on OpenRouter, the tokens OpenRouter reported - with the fee of its two "
       "searches on Perplexity in its cost",
-      len(searched) == 1 and searched[0]["model"] == "deepseek/deepseek-v4.1-flash-1017" and (searched[0]["prompt_tokens"], searched[0]["completion_tokens"]) == (5200, 140)
+      len(searched) == 1 and searched[0]["model"] == "deepseek/deepseek-v4.1-flash-1214" and (searched[0]["prompt_tokens"], searched[0]["completion_tokens"]) == (5200, 140)
       and abs(float(searched[0]["search_fee"]) - 0.01) < 1e-9 and abs(float(searched[0]["cost"]) - round((5200 * 0.0003 + 140 * 0.0012) / 1000 + 0.01, 4)) < 1e-9, searched)
 page.evaluate("activateTab('answer')")
 page.wait_for_timeout(300)
