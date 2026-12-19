@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass
 from typing import Callable, Dict, List, Optional
 
 from . import tools, report as rep, reach, brief as briefs, plain, sources
-from .notebook import Notebook, NotebookStore, Run, Turn, has_data, hint_block
+from .notebook import Notebook, NotebookStore, Run, Turn, has_data, hint_block, not_run, NOT_RUN_WHY
 from .routines import corrected_by
 from .replay import verify
 
@@ -154,6 +154,13 @@ SHOWN_RUNS_CHARS = 60_000    # the runs SHOW RUN re-opened stay in the prompt fo
                              # synthesis cycling - ten of its fourteen turns re-opened runs it had already shown)
 FIGURES_LATER = ("(Figures come after the report, from a request of their own, not from a cell of the analysis: this cell "
                  "was not run. Write the computation without the figure.)")     # 2026-10-11: cells compute; the figures request draws
+# ... and what the next prompt says of such a cell (0431), in the form of a failed cell's block: the cell itself, the line
+# that draws, what to do. The line above alone - "this cell was not run", the cell nowhere in the prompt - was read as said
+# of the last cell in view, and a model drew in six cells one after the other
+NOT_RUN = ("YOUR LAST CELL WAS NOT RUN - it draws a figure ({line}), and a cell of the analysis draws none. It is not among "
+           "the cells above, and nothing it defined exists:\n```python\n{code}\n```\n"
+           "Figures come after the report, from a request of their own. Write this cell again without the figure: the "
+           "computation and what it prints.")
 FIGURES_ATTEMPTS = 4         # the figures step's cell: one try and up to three corrections of a cell that fails
 # the figures cell runs wrapped (the record keeps the analyst's code alone): the analysis kernel's Plotly show is silent,
 # so the wrap collects the figures shown and prints their titles after FIGURES: for the step to read. The collector
@@ -586,7 +593,7 @@ class Budget:
     turns: int = 15
     dollars: float = 2.0
     review_every: int = 0       # 0 = no self-review turns; long budgets use 8
-    max_failures: int = 5       # consecutive failed cells before the session forces the report
+    max_failures: int = 5       # cells in a row that failed, or were not run for drawing a figure, before the session forces the report
     searches: int = 4           # web searches per run; beyond it SEARCH answers with what is already on hand (the app sets it by mode)
     reads: int = 3              # document reads per run, the same way (docs/DOCUMENTS_DESIGN.md)
 
@@ -610,9 +617,13 @@ def lookups_done(run: Run, kind: str) -> int:
     return sum(1 for t in run.turns if t.kind == kind and t.stdout and not answered_by_budget(t))
 
 
-def _draws_figure(code: str) -> bool:
-    """A cell that draws a figure the reader will see: a Plotly fig.show() or a matplotlib show/savefig."""
-    return bool(re.search(r"\.show\(|plt\.savefig\(|\.write_image\(|\.write_html\(", code or ""))
+DRAWS = re.compile(r"\.show\(|plt\.savefig\(|\.write_image\(|\.write_html\(")
+
+
+def _drawing_line(code: str) -> str:
+    """Where a cell draws a figure the reader will see - a Plotly fig.show(), a matplotlib show or savefig: the first
+    such line, as "line n: its text"; '' for a cell that draws none."""
+    return next((f"line {n}: {line.strip()}" for n, line in enumerate((code or "").splitlines(), 1) if DRAWS.search(line)), "")
 
 
 def view_digest(text: str, how_to_see_all: str, cap: int = DIGEST_VIEW_CHARS) -> str:
@@ -1131,10 +1142,10 @@ class Session:
 
     def _loop(self, run: Run, budget: Budget, carry: Optional[dict] = None, start: Optional[dict] = None) -> Run:
         """The turns of a run to its report: from the first - or, in a branch, from the turn after the one whose `carry`
-        is given: what was spent by then, what that turn handed to the next prompt, the failed cells in a row. `start`:
-        what the first reply asked for begins with (go_on): the call that asks for that reply is handed it - a turn's,
-        or a forced report's where no turn is asked for before it: the turns run out, a kept review ends them, or the
-        kept turns end in too many failed cells - and no other."""
+        is given: what was spent by then, what that turn handed to the next prompt, the cells in a row that failed or
+        were not run. `start`: what the first reply asked for begins with (go_on): the call that asks for that reply
+        is handed it - a turn's, or a forced report's where no turn is asked for before it: the turns run out, a kept
+        review ends them, or the kept turns end in too many such cells - and no other."""
         carry = carry or {}
         spent, extra, failures = float(carry.get("spent") or 0.0), carry.get("extra") or "", int(carry.get("failures") or 0)
         lost_at = carry.get("lost_at") or ""           # the effort a reply that came back empty or cut short was asked at
@@ -1183,38 +1194,42 @@ class Session:
                        "elapsed": usage.get("elapsed"), "cost": usage.get("cost", 0.0),
                        "estimate": _estimate_line(note)})
 
-            if action.verb == "cell" and _draws_figure(action.arg):
-                # cells compute, the figures step draws (2026-10-11: a run drew the same chart in three cells as it refined
-                # the numbers, and the reader saw all three; before that a cap of three figure cells was the only brake).
-                # The cell is not run, and the reply says why and what to do instead
+            if action.verb == "cell":
                 turn.code = action.arg
-                turn.stdout = FIGURES_LATER
-                extra = turn.stdout
-            elif action.verb == "cell":
-                turn.code = action.arg
-                t_cell = time.time()
-                self.emit({"type": "cell_start", "run": run.id, "turn": turn_no})   # the executor is busy from here (2026-09-08)
-                before = tools.namespace(self.kernel)
-                out, err, figs, recs, rc = tools.run_cell(self.kernel, action.arg)
-                turn.elapsed = round(time.time() - t_cell, 1)
-                turn.stdout, turn.error, turn.figures, turn.results = out, err, figs, recs
-                turn.reaches, turn.refused = reach.mark(rc["reaches"], self._questions(run)), rc["refused"]   # 2026-10-28
-                if not err:
-                    turn.cell_no = self.nb.next_cell_no(run.id)
-                    turn.snap = tools.snap(self.kernel)        # the state the kernel can come back to (2.9)
-                    turn.registry = registry_delta(before, tools.namespace(self.kernel))   # what the cell made or changed (the code trace, 2026-10-20)
-                    failures = 0
+                draws = _drawing_line(action.arg)
+                if draws:
+                    # cells compute, the figures step draws (2026-10-11: a run drew the same chart in three cells as it refined
+                    # the numbers, and the reader saw all three; before that a cap of three figure cells was the only brake).
+                    # The cell is not run, and the next prompt shows it with why and what to do instead
+                    turn.stdout = FIGURES_LATER
+                    extra = NOT_RUN.format(line=draws, code=action.arg.rstrip())
                 else:
+                    t_cell = time.time()
+                    self.emit({"type": "cell_start", "run": run.id, "turn": turn_no})   # the executor is busy from here (2026-09-08)
+                    before = tools.namespace(self.kernel)
+                    out, err, figs, recs, rc = tools.run_cell(self.kernel, action.arg)
+                    turn.elapsed = round(time.time() - t_cell, 1)
+                    turn.stdout, turn.error, turn.figures, turn.results = out, err, figs, recs
+                    turn.reaches, turn.refused = reach.mark(rc["reaches"], self._questions(run)), rc["refused"]   # 2026-10-28
+                    if not err:
+                        turn.cell_no = self.nb.next_cell_no(run.id)
+                        turn.snap = tools.snap(self.kernel)        # the state the kernel can come back to (2.9)
+                        turn.registry = registry_delta(before, tools.namespace(self.kernel))   # what the cell made or changed (the code trace, 2026-10-20)
+                        failures = 0
+                    else:
+                        tools.rebind_aliases(self.kernel)          # a rollback on an older kernel loses pd/np/plt
+                        tools.run_prelude(self.kernel, self.kernel_prelude)      # ... and the document objects
+                        extra = ("YOUR LAST CELL FAILED - it was rolled back, nothing it defined persists:\n"
+                                 f"```python\n{action.arg.rstrip()}\n```\nERROR:\n{tools.condense_error(err, code=action.arg)}")
+                if turn.cell_no is None:
+                    # a cell that failed and one that was not run count alike, in a row (0431: only the failed ones did, and
+                    # nothing but the turns' limit ended a run of cells that draw)
                     failures += 1
-                    tools.rebind_aliases(self.kernel)          # a rollback on an older kernel loses pd/np/plt
-                    tools.run_prelude(self.kernel, self.kernel_prelude)      # ... and the document objects
-                    extra = ("YOUR LAST CELL FAILED - it was rolled back, nothing it defined persists:\n"
-                             f"```python\n{action.arg.rstrip()}\n```\nERROR:\n{tools.condense_error(err, code=action.arg)}")
                     if failures >= 2:
                         extra += (f"\n\n{failures} attempts in a row have failed.")
                     if budget.max_failures and failures >= budget.max_failures:
                         # five in a row is a model looping, not analysing: close with what stands
-                        logger.warning("Analyst: %d consecutive failed cells; forcing the report", failures)
+                        logger.warning("Analyst: %d cells in a row failed or were not run; forcing the report", failures)
                         turn.carry = dict(turn=turn_no, extra=extra, spent=spent, failures=failures, lost_at=lost_at)
                         run.turns.append(turn)
                         self._emit_turn(run, turn)
@@ -1376,11 +1391,12 @@ class Session:
         return run
 
     def _gives_up(self, run: Run, budget: Budget, turn_no: int, spent: float, extra: str, failures: int, start: Optional[dict] = None) -> Run:
-        """The report asked for after too many failed cells in a row, turn `turn_no` the last of them: the call, its card,
-        the run's ending. `start`: a branch goes on from a token of that report (go_on) - the call is handed it."""
-        halt = (f"STOP: {failures} cells in a row have failed and the analysis could not get past this error. "
-                "Write REPORT now with what stands: what was established before the failures, what the failing "
-                "step was meant to add, and what remains unestablished.")
+        """The report asked for after too many cells in a row that failed or were not run, turn `turn_no` the last of
+        them: the call, its card, the run's ending. `start`: a branch goes on from a token of that report (go_on) - the
+        call is handed it."""
+        halt = (f"STOP: {failures} cells in a row have failed or were not run, and the analysis could not get past this. "
+                "Write REPORT now with what stands: what was established before them, what the step was meant to "
+                "add, and what remains unestablished.")
         self._ending(run, "failures", forced=True)
         self.emit({"type": "turn_start", "run": run.id, "turn": turn_no + 1, "of": budget.turns})   # a card for the report (2026-10-08)
         text, usage = self.llm(self.system, self._user_prompt(run, budget, turn_no, spent, halt + "\n\n" + extra, everything=True),
@@ -1770,7 +1786,7 @@ class Session:
             if x.kind == "cell" and x.cell_no is not None:
                 what = f"cell {x.cell_no} -> {_first_line(x.stdout) or '(printed nothing)'}"
             elif x.kind == "cell":
-                what = f"cell failed, rolled back -> {tools.exception_line(x.error or '')[:160]}"
+                what = f"cell {NOT_RUN_WHY}" if not_run(x) else f"cell failed, rolled back -> {tools.exception_line(x.error or '')[:160]}"
             elif x.kind == "error":
                 what = f"refused -> {_first_sentence(x.stdout or '', 160)}"
             elif x.kind in ("search", "read"):
@@ -1835,7 +1851,7 @@ class Session:
     def _ending(self, run: Run, why: str, forced: bool = False) -> None:
         """Say how the run comes to its report, for a host that records runs (bambooai/record.py; the page takes no notice):
         `why` - report, the analyst's own choice; turns or dollars, the limit that made the turn the report's; failures,
-        the failed cells in a row; review, the reviewer's verdict - and `forced` where the session asks for the report in
+        the cells in a row that failed or were not run; review, the reviewer's verdict - and `forced` where the session asks for the report in
         a call of its own."""
         self.emit({"type": "ending", "run": run.id, "why": why, "forced": forced})
 

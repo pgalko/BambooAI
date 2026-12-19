@@ -101,7 +101,7 @@ def _ended(why, forced, at, of):
     if why == "turns":
         return "max_turns", f"the turns ran out at {of}, and the report was asked for" if forced else f"the report was written on the last turn, {at} of {of}"
     return {"dollars": ("budget_exhausted", f"nine tenths of the dollar limit were spent by turn {at} of {of}, where the report was asked for"),
-            "failures": ("too_many_failures", f"cells failed in a row up to turn {at} of {of}, and the report was asked for"),
+            "failures": ("too_many_failures", f"cells in a row failed or were not run, up to turn {at} of {of}, and the report was asked for"),
             "review": ("review_closed", f"the reviewer found the answer established after turn {at} of {of} and closed the run"),
             }.get(why, ("completed", f"the Analyst wrote its report at turn {at} of {of}"))
 

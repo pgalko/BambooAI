@@ -653,7 +653,7 @@ reader never sees half of it.
 | `completed` | The Analyst wrote its report by its own choice |
 | `max_turns` | The turns ran out. The report was written on the last turn, or asked for after it |
 | `budget_exhausted` | Nine tenths of the dollar limit were spent, and the report was asked for |
-| `too_many_failures` | Five cells in a row failed, and the report was asked for |
+| `too_many_failures` | Five cells in a row failed or, drawing a figure, were not run, and the report was asked for |
 | `review_closed` | Adaptive only: the reviewer found the answer established and closed the run |
 | `asked` | The Analyst ended on a question to the person |
 | `aborted` | The time limit was reached |

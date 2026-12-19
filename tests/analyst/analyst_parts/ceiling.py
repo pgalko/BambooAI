@@ -4,7 +4,7 @@ seen_loop = {"n": 0, "halt_seen": False, "prompts": []}
 def loop_llm(system, user, **hints):
     seen_loop["prompts"].append(user)
     if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
-    if "STOP:" in user and "could not get past this error" in user:
+    if "STOP:" in user and "have failed or were not run, and the analysis could not get past this." in user:
         seen_loop["halt_seen"] = True
         return "###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT\n## Answer\nCould not get past the error; nothing established.\n", {"cost": 0.01}
     i = seen_loop["n"]; seen_loop["n"] += 1

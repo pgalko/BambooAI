@@ -51,11 +51,64 @@ finally:
     else: os.environ["PYTHONPATH"] = _pp
 analysis_prompts = [u for s_, u in fig_prompts if not s_.startswith("You are drawing")]
 step_prompts = [u for s_, u in fig_prompts if s_.startswith("You are drawing")]
+_drawn = "import matplotlib.pyplot as plt\nplt.plot([1, 2]); plt.show()"
 check("figures: a cell that draws during the analysis is not run - no cell number, its output says figures come after the report, the refusal reaches the next prompt - and the run goes on",
       rf.turns[1].kind == "cell" and rf.turns[1].cell_no is None and not rf.turns[1].error and "Figures come after the report" in rf.turns[1].stdout
-      and any("Figures come after the report" in u for u in analysis_prompts) and [x.cell_no for x in rf.cells() if not x.step] == [1, 2] and rf.status == "answered",
+      and rf.turns[1].code == _drawn and "Figures come after the report" in analysis_prompts[2] and [x.cell_no for x in rf.cells() if not x.step] == [1, 2] and rf.status == "answered",
       [(x.kind, x.cell_no, x.step) for x in rf.turns])
+# what the analyst is told of a cell that was not run (0431): the cell itself and the line that draws, in the next prompt
+# alone; a line among the failed attempts from then on; a count toward the cells in a row that end a run
+_listed = "\nFAILED ATTEMPTS THIS RUN (rolled back, nothing persisted):\n- turn 2, after cell 1: plt.plot([1, 2]); plt.show()  ->  not run: it draws a figure"
+check("not run: the next prompt shows the cell that was not run - its code, the line that draws, that nothing of it exists and what to write instead - as a failed cell is shown; "
+      "the prompts after it do not",
+      ("YOUR LAST CELL WAS NOT RUN - it draws a figure (line 2: plt.plot([1, 2]); plt.show()), and a cell of the analysis draws none. It is not among the cells above, and "
+       "nothing it defined exists:\n```python\n" + _drawn + "\n```\nFigures come after the report, from a request of their own. Write this cell again without the figure: "
+       "the computation and what it prints.\n\nTASK: turn 3;") in analysis_prompts[2]
+      and [("YOUR LAST CELL WAS NOT RUN" in u, "YOUR LAST CELL FAILED" in u, "attempts in a row" in u) for u in analysis_prompts] == [(False, False, False), (False, False, False),
+                                                                                                                                (True, False, False), (False, False, False)],
+      analysis_prompts[2][-700:])
+check("not run: the cell stays listed among the run's failed attempts, with its turn, the cell before it and what stopped it; the reviewer's log of turns says the same, not that it failed",
+      [_listed in u for u in analysis_prompts] == [False, False, True, True] and Session._turn_log(rf)[1] == "- turn 2: (no step written) | cell not run: it draws a figure"
+      and Session._turn_log(rf)[0].startswith("- turn 1: (no step written) | cell 1 -> mean"), (analysis_prompts[3][-600:], Session._turn_log(rf)[:2]))
+_DRAW = ["CELL\n```python\nv%d = df['x'].mean()\nfig = px.bar(y=[v%d])\nfig.show()\n```" % (i, i) for i in range(9)]
+def _draws_run(replies, name, turns=12):
+    """A run on scripted replies; the report when the session asks for it. -> (the run, the analysis prompts, the events)."""
+    seen_, events_ = [], []
+    def llm(system, user, **h):
+        if system.startswith("You are drawing the figures"):
+            return "NONE", {"cost": 0}
+        seen_.append(user)
+        if "STOP:" in user:
+            return act6("REPORT\n## r\n\nNothing was established."), {"cost": 0.001}
+        return act6(replies[min(len(seen_) - 1, len(replies) - 1)]), {"cost": 0.001}
+    k_ = PersistentKernel(df=df)
+    try:
+        return Session(k_, Notebook(name), llm, data_description="d", emit=events_.append).run("q", budget=Budget(turns=turns, dollars=1.0, review_every=0)), seen_, events_
+    finally:
+        k_.cleanup()
+_rd, _pd, _ed = _draws_run(_DRAW, "tdraws")
+check("not run: five cells in a row that draw end the run as five that fail do - the report asked for at the sixth call, not the turns used up; from the second on the "
+      "prompt says how many in a row",
+      [(x.kind, x.cell_no, bool(x.error)) for x in _rd.turns] == [("cell", None, False)] * 5 + [("report", None, False)] and _rd.status == "answered" and len(_pd) == 6
+      and _pd[5].count("STOP: 5 cells in a row have failed or were not run, and the analysis could not get past this.") == 1 and "(line 3: fig.show())" in _pd[5] and "v4 = df['x'].mean()" in _pd[5]
+      and ["attempts in a row have failed." in u for u in _pd] == [False, False, True, True, True, True] and "2 attempts in a row have failed." in _pd[2]
+      and [x.carry.get("failures") for x in _rd.turns[:5]] == [1, 2, 3, 4, 5] and [e["why"] for e in _ed if e["type"] == "ending"] == ["failures"],
+      ([(x.kind, x.cell_no, bool(x.error)) for x in _rd.turns], len(_pd), [x.carry.get("failures") for x in _rd.turns]))
+_rm, _pm, _ = _draws_run(["CELL\n```python\nundefined_thing + 1\n```", _DRAW[0], "CELL\n```python\nprint('fine')\n```", _DRAW[1], "REPORT\n## r\n\nFine [cell 1]."], "tmixed")
+check("not run: a cell that failed and one that was not run count as one row - two in a row said after the second - and a cell that runs ends the row",
+      [x.carry.get("failures") for x in _rm.turns[:4]] == [1, 2, 0, 1] and "YOUR LAST CELL WAS NOT RUN" in _pm[2] and "2 attempts in a row have failed." in _pm[2]
+      and "YOUR LAST CELL WAS NOT RUN" in _pm[4] and "attempts in a row" not in _pm[4] and "STOP:" not in "".join(_pm)
+      and "- turn 1, before any cell: undefined_thing + 1  ->  NameError" in _pm[4] and "- turn 2, before any cell: v0 = df['x'].mean()  ->  not run: it draws a figure" in _pm[4]
+      and "- turn 4, after cell 1: v1 = df['x'].mean()  ->  not run: it draws a figure" in _pm[4], ([x.carry.get("failures") for x in _rm.turns], _pm[4][-900:]))
 step_turns = [x for x in rf.turns if x.step == "figures"]
+# a cell of the figures step is marked as one wherever a prompt shows it (0431)
+_mark = "--- cell 3 (a figures cell: run after a report, by the request for its figures) ---\n```python\n"
+check("the figures cell is marked: among the cells so far and in the report turn's view its head says the request after a report ran it, and a cell of the analysis has the plain head; "
+      "collapsed to a line among the older cells it is marked too - the line alone, as the Pathfinder is given it, is not",
+      all(_mark in v and "--- cell 1 ---\n```python\n" in v and "--- cell 2 ---\n```python\n" in v and v.count("a figures cell") == 1
+          for v in (nbf.render_cells(rf.id), nbf.render_cells(rf.id, everything=True)))
+      and [ln.endswith("  (a figures cell: run after a report, by the request for its figures)") for ln in nbf.render_cells(rf.id, recent=0).splitlines()[1:4]] == [False, False, True]
+      and nbf.render_cells(rf.id, recent=0).splitlines()[3].startswith("[cell 3] ") and "figures cell" not in Notebook.headline(step_turns[1]), nbf.render_cells(rf.id, recent=0))
 check("figures: the step after the report - its first cell failed and is on the record with its error and no number; the corrected cell committed as cell 3 with the two Plotly figures it showed",
       len(step_turns) == 2 and step_turns[0].error and step_turns[0].cell_no is None and step_turns[1].cell_no == 3 and not step_turns[1].error
       and step_turns[1].figures == [{"plotly": True, "title": f"the mean, {df['x'].mean():.2f}"}, {"plotly": True, "title": "again"}] and step_turns[1].stdout.strip().endswith("drawn")

@@ -137,6 +137,15 @@ def purpose_of(turn: "Turn", width: int = 110) -> str:
     return next((ln for ln in lines if not ln.startswith("#") and not boiler.match(ln)), lines[0] if lines else "")[:width]
 
 
+NOT_RUN_WHY = "not run: it draws a figure"       # what stopped such a cell, where a list of turns names it
+
+
+def not_run(turn: "Turn") -> bool:
+    """A cell of the analysis that was not run because it draws a figure (session.py: cells compute, the request
+    after the report draws): on the record, a cell of the analysis with no number and no error."""
+    return turn.kind == "cell" and turn.cell_no is None and not turn.error and not turn.step
+
+
 @dataclass
 class Turn:
     kind: str                       # cell | show | names | search | read | ask | report | rewrite | review | plain | error (recall, ideas: in runs made before 2.8)
@@ -162,7 +171,8 @@ class Turn:
     step: str = ""                  # "figures" for the cells of the figures step after the report (2026-10-11), "plain" for the call that put the
                                     # steps into plain words (2026-11-28); "" for a turn of the analysis
     carry: dict = field(default_factory=dict)   # a working turn of the analysis (2.9): what the loop carried out of it into the next - {turn: its
-                                    # number, extra: what it handed to the next prompt, spent, failures: failed cells in a row, lost_at}.
+                                    # number, extra: what it handed to the next prompt, spent, failures: the cells in a row that failed or
+                                    # were not run, lost_at}.
                                     # A branch goes on from a turn that has it; the report, a question to the person, a review have none
     kept: str = ""                  # in a branch: "kept" for a turn copied from the chain it went on from; "differs" where its cell, run again
                                     # to rebuild the kernel, printed something else than there - the output here is then the new one
@@ -282,6 +292,9 @@ def own_hint(branch: dict, hints: Optional[list]) -> str:
 
 
 AGAIN_LINE = "(run again to rebuild the kernel: it printed something else than the first time, and this is the new output)\n"
+# a cell of the figures step, wherever a prompt shows it (0431): unmarked among the cells of an analysis - it ends in a
+# show and saved a figure - it read as a cell of the analysis that had drawn, and the analyst drew in its own
+FIGURES_CELL = "a figures cell: run after a report, by the request for its figures"
 
 
 class Notebook:
@@ -442,6 +455,13 @@ class Notebook:
         line = f"[cell {turn.cell_no}] " + ("(run again: output changed) " if turn.kept == "differs" else "") + f"{what}  ->  {out}"
         return line[:width]
 
+    @staticmethod
+    def cell_head(turn: Turn) -> str:
+        """The lines a cell shown in full begins with: its number - a cell of the figures step marked as one - and,
+        where it was run again and printed something else, the line that says so."""
+        mark = f" ({FIGURES_CELL})" if turn.step == "figures" else ""
+        return f"--- cell {turn.cell_no}{mark} ---\n" + (AGAIN_LINE if turn.kept == "differs" else "")
+
     REPORT_VIEW_CHARS = 160_000   # the report turn's total for outputs (~40k tokens); only a pathological print reaches it
     CAP_SLACK = 160               # an earlier recent cell's output within this of its cap is not cut: the cut line itself is some 50 characters
 
@@ -467,7 +487,7 @@ class Notebook:
         parts = []
         if older:
             parts.append("OLDER CELLS (one line each; SHOW <n> re-opens one):")
-            parts.extend(self.headline(t) for t in older)
+            parts.extend(self.headline(t) + (f"  ({FIGURES_CELL})" if t.step == "figures" else "") for t in older)
         for k, t in enumerate(latest):
             is_last = (k == len(latest) - 1)
             out = (t.stdout or "")
@@ -480,7 +500,7 @@ class Notebook:
             code_lines = code.splitlines()
             if not is_last and len(code_lines) > 14:                 # earlier recent cells: the head of the code only
                 code = "\n".join(code_lines[:14]) + f"\n# ... {len(code_lines) - 14} more lines (SHOW {t.cell_no} for the whole cell)"
-            body = f"--- cell {t.cell_no} ---\n" + (AGAIN_LINE if t.kept == "differs" else "") + f"```python\n{code}\n```\n"
+            body = self.cell_head(t) + f"```python\n{code}\n```\n"
             body += ("ERROR:\n" + t.error.strip() + "\n") if t.error else ("OUTPUT:\n" + (out if out.strip() else "(no output)") + "\n")
             if t.figures:
                 body += f"(saved {len(t.figures)} figure(s): [fig {t.cell_no}])\n"
@@ -489,10 +509,11 @@ class Notebook:
 
     @staticmethod
     def failed_attempts(run: "Run", keep: int = 5) -> str:
-        """This run's failed cells, one line each, placed in time - the turn, and the last cell committed before it
-        (2026-10-11: listed after the cells with no position, a failure at turn 1 read as a failure after cell 2;
-        the analyst rebuilt what it had and then spent two turns arguing which attempt had failed). The step's
-        sentence says what the attempt was for; the error line what stopped it."""
+        """This run's failed cells, and those not run because they draw a figure, one line each, placed in time - the
+        turn, and the last cell committed before it (2026-10-11: listed after the cells with no position, a failure at
+        turn 1 read as a failure after cell 2; the analyst rebuilt what it had and then spent two turns arguing which
+        attempt had failed). The step's sentence says what the attempt was for; the error line, or that it draws, what
+        stopped it (0431: a cell that was not run left no line, and nothing in a later prompt said it had been tried)."""
         from .tools import exception_line
         lines, turn_no, last_cell = [], 0, 0
         for t in run.turns:
@@ -501,9 +522,9 @@ class Notebook:
             turn_no += 1
             if t.kind == "cell" and t.cell_no:
                 last_cell = t.cell_no
-            elif t.kind == "cell" and t.error:
+            elif t.kind == "cell" and (t.error or not_run(t)):
                 where = f"after cell {last_cell}" if last_cell else "before any cell"
-                lines.append(f"- turn {turn_no}, {where}: {purpose_of(t)}  ->  {exception_line(t.error)[:110]}")
+                lines.append(f"- turn {turn_no}, {where}: {purpose_of(t)}  ->  {exception_line(t.error)[:110] if t.error else NOT_RUN_WHY}")
         if not lines:
             return ""
         return "\nFAILED ATTEMPTS THIS RUN (rolled back, nothing persisted):\n" + "\n".join(lines[-keep:])
@@ -531,7 +552,7 @@ class Notebook:
             code_lines = t.code.rstrip().splitlines()
             code = "\n".join(code_lines[:14]) + (f"\n# ... {len(code_lines) - 14} more lines" if len(code_lines) > 14 else "")
             out = outs[t.cell_no]
-            body = f"--- cell {t.cell_no} ---\n" + (AGAIN_LINE if t.kept == "differs" else "") + f"```python\n{code}\n```\n"
+            body = self.cell_head(t) + f"```python\n{code}\n```\n"
             body += ("ERROR:\n" + t.error.strip() + "\n") if t.error else ("OUTPUT:\n" + (out if out.strip() else "(no output)") + "\n")
             if t.figures:
                 body += f"(saved {len(t.figures)} figure(s): [fig {t.cell_no}])\n"
