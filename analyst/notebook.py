@@ -36,7 +36,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field, fields, asdict
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 
 def _now() -> float:
@@ -144,6 +144,53 @@ def not_run(turn: "Turn") -> bool:
     """A cell of the analysis that was not run because it draws a figure (session.py: cells compute, the request
     after the report draws): on the record, a cell of the analysis with no number and no error."""
     return turn.kind == "cell" and turn.cell_no is None and not turn.error and not turn.step
+
+
+_NOTE_MARK = re.compile(r"(?:[-•*]+|\d+[.)])\s+")                                             # a line's list mark: a bullet, or a number
+_NOTE_LABEL = re.compile(r"([^\W\d_][^:\u2014\u2013]{1,39}?)\s*[:\u2014\u2013](?:\s+|$)(.*)")     # 'Label: text'; a dash may stand for the colon
+
+
+def note_fields(note: str) -> List[Tuple[str, str, List[str]]]:
+    """The working note read as the outline it is: [(label, the text beside it, the items under it)], in its order.
+    Three rules, and no guess at what the content says (0432: every reader split each line at its first colon,
+    wherever the line stood - a list under a heading came out as rows of its own or as text in the label's column,
+    and an estimate written as a list was read as none):
+    - a line at the left margin that reads 'Label: text' opens a field: the label short and a letter first, its list
+      mark and bold marks not part of it;
+    - any other line that begins with a list mark is one item of the field above it, a bullet shown as one mark
+      whatever the model wrote, a number kept;
+    - a line with no mark goes on with the text before it.
+    Text before the first label is a field with no label. The page reads a note by the same rules (noteFields in
+    stream-pane.js), and tests/analyst/note_cases.json holds the notes both are tested on."""
+    fields: List[list] = []
+    for raw in (note or "").splitlines():
+        line = raw.replace("**", "")
+        text = line.strip()
+        if not text:
+            continue
+        mark = _NOTE_MARK.match(text)
+        bare = text[mark.end():] if mark else text
+        label = None if line[:1].isspace() else _NOTE_LABEL.fullmatch(bare)
+        if label:
+            fields.append([label.group(1).strip(), label.group(2).strip(), []])
+            continue
+        if not fields:
+            fields.append(["", "", []])
+        field = fields[-1]
+        if mark:
+            field[2].append(text if text[0].isdigit() else "• " + bare)
+        elif field[2]:
+            field[2][-1] += " " + text
+        else:
+            field[1] = f"{field[1]} {text}".strip()
+    return [(label, text, items) for label, text, items in fields]
+
+
+def note_content(note: str, label: str) -> List[str]:
+    """What the note holds under the heading that begins with `label`, whatever its case: the text beside it, then
+    its items without their bullets; [] where the note has no such heading."""
+    return next(([x.removeprefix("• ") for x in (text, *items) if x]
+                 for name, text, items in note_fields(note) if name.lower().startswith(label.lower())), [])
 
 
 @dataclass
@@ -578,11 +625,7 @@ class Notebook:
 
     @staticmethod
     def names_line(run: "Run") -> str:
-        for ln in (run.note or "").splitlines():
-            t = ln.strip().lstrip("-• ").strip()
-            if t.lower().startswith("names"):
-                return t.split(":", 1)[1].strip() if ":" in t else ""
-        return ""
+        return " ".join(note_content(run.note, "Names"))
 
     def searches(self, run_id: str) -> List[Turn]:
         """Every search on the path, in order (SHOW SEARCH k opens one)."""

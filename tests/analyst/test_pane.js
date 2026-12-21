@@ -305,6 +305,19 @@ check('peek: a two-sentence THINKING shows the step (its second sentence), not w
 w.paneRunStart({mode:'Deep', of:15, dollars:1}); w.paneTurnStart({turn:12, of:15, seat:'Analyst', model:'m'}); w.paneTurnEnd({turn:12, kind:'cell', thinking:'t', note:'- **Best estimate so far:** 7.4%\n- Names: df', code:'print(1)', elapsed:1, cost:0.001});
 const boldRow = Array.from(pane2.querySelectorAll('.sp-note b')).map(b => b.textContent);
 check('note grid: bold markers around a heading in a stored note are not shown', boldRow.includes('Best estimate so far') && !boldRow.some(t => t.includes('*')), boldRow);
+// the note read as the outline it is (0432): the pane's reader on the notes the server's reader is tested on - the same notes, the same fields
+const noteCases = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'note_cases.json'), 'utf8')).cases;
+const gridOf = note => { const d = doc.createElement('div'); d.innerHTML = w.__paneBuild.turnDetail({ note }); return d.querySelector('.sp-note'); };
+const fieldsOf = grid => !grid ? [] : grid.elements.filter(e => e.tagName.toLowerCase() === 'b').map(b => { const cell = b.nextElementSibling;
+  return [b.textContent, cell.childNodes.filter(n => n.nodeType === 3).map(n => n.textContent).join(''), Array.from(cell.querySelectorAll('.sp-note-item')).map(i => i.textContent)]; });
+const noteRead = noteCases.map(c => [c.name, fieldsOf(gridOf(c.note)), c.fields]);
+check('note grid: each of the ' + noteCases.length + ' notes of note_cases.json is drawn as the fields written beside it - a row to each field, its label in the first cell, its text and then its items in the second',
+  noteCases.length >= 16 && noteRead.every(([, got, want]) => JSON.stringify(got) === JSON.stringify(want)), JSON.stringify(noteRead.filter(([, got, want]) => JSON.stringify(got) !== JSON.stringify(want)).slice(0, 2)));
+const nestedGrid = gridOf(noteCases[1].note);
+check('note grid: a list under a heading is in the heading\'s row, a line to each item - no item is a row of its own, and every row has both its cells; an empty note draws no grid',
+  nestedGrid.elements.map(e => e.tagName.toLowerCase()).join('') === 'bspan'.repeat(7) && nestedGrid.querySelectorAll('.sp-note-item').length === 6
+  && nestedGrid.innerHTML.includes('<b>Plan</b><span><span class="sp-note-item">1. This turn: adjust for rainfall</span><span class="sp-note-item">2. Then: report</span></span>')
+  && gridOf('') === null && gridOf(' \n') === null && !gridOf(noteCases[13].note).innerHTML.includes('<b>gap'), nestedGrid.innerHTML);
 // the closing card (0313, the product owner's choice of three mockups): the title with the run's numbers beside it, what was reproduced, and one row of what can be done next. It links to no tab
 const cardOf = r => { const d = doc.createElement('div'); d.innerHTML = w.__paneBuild.runEnd(Object.assign({ status: 'answered', turns: 2, cells: 1, cost: 0.1, seconds: 9 }, r)); return d.querySelector('.sp-done'); };
 const shape = c => c.elements.map(e => e.className).join('|'), numsOf = r => cardOf(r).querySelector('.head .nums').textContent;

@@ -82,15 +82,28 @@
         return ({ cell: 'cell', show: 'look-up', names: 'look-up', search: 'search', review: 'review',
                   ask: 'question', report: 'report', rewrite: 'plain-language version', plain: 'in plain words', figures: 'figures', routine: 'routine', error: 'lost' })[kind] || kind || '';
     }
-    function noteGrid(note) {
-        const rows = [];
-        String(note || '').split('\n').forEach(ln => {
-            const s = ln.trim().replace(/^[-•]\s*/, '').replace(/\*\*/g, '');   // a model's bold markers around a heading are not part of it
-            if (!s) return;
-            const i = s.indexOf(':');
-            if (i > 0 && i <= 40) rows.push('<b>' + esc(s.slice(0, i).trim()) + '</b><span>' + esc(s.slice(i + 1).trim()) + '</span>');
-            else rows.push('<b></b><span>' + esc(s) + '</span>');
+    // The note read as the outline it is: the rules of note_fields in analyst/notebook.py, kept the same by the notes of
+    // tests/analyst/note_cases.json, which both are tested on. A line at the left margin that reads 'Label: text' opens a
+    // field (a list mark and a model's bold markers not part of it); any other line that begins with a list mark is one
+    // item of the field above it; a line with no mark goes on with the text before it
+    function noteFields(note) {
+        const fields = [];
+        String(note || '').split('\n').forEach(raw => {
+            const line = raw.replace(/\*\*/g, ''), text = line.trim();
+            if (!text) return;
+            const mark = /^(?:[-•*]+|\d+[.)])\s+/.exec(text), bare = mark ? text.slice(mark[0].length) : text;
+            const label = /^\s/.test(line) ? null : /^(\p{L}[^:\u2014\u2013]{1,39}?)\s*[:\u2014\u2013](?:\s+|$)(.*)$/u.exec(bare);
+            if (label) { fields.push({ label: label[1].trim(), text: label[2].trim(), items: [] }); return; }
+            if (!fields.length) fields.push({ label: '', text: '', items: [] });
+            const field = fields[fields.length - 1];
+            if (mark) field.items.push(/^\d/.test(text) ? text : '• ' + bare);
+            else if (field.items.length) field.items[field.items.length - 1] += ' ' + text;
+            else field.text = (field.text + ' ' + text).trim();
         });
+        return fields;
+    }
+    function noteGrid(note) {         // a field to a row: its label, and beside it its text and then its items, a line each
+        const rows = noteFields(note).map(f => '<b>' + esc(f.label) + '</b><span>' + esc(f.text) + f.items.map(x => '<span class="sp-note-item">' + esc(x) + '</span>').join('') + '</span>');
         return rows.length ? '<div class="sp-note">' + rows.join('') + '</div>' : '';
     }
     const ICON_SEARCH = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>';

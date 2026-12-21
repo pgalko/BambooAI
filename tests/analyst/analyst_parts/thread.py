@@ -122,6 +122,57 @@ pn = parse_turn("###NOTE###\n- **Question as understood:** q\n- **Best estimate 
 check("parse_turn: a model's bold or italic markers around the note's headings are removed at the source - every reader sees 'Heading: content' (2026-10-04: '**' reached the pane)",
       pn[1] == "- Question as understood: q\n- Best estimate so far: 7.4% [D1.7]\n- Plan: next", repr(pn[1]))
 check("clean_note: a plain note is unchanged, and a line with no heading is left alone", clean_note("- Names: df\nfree text line") == "- Names: df\nfree text line")
+# the note read as the outline it is (0432): one reader, tested on the notes the page's reader is tested on too
+import types as _types
+from html.parser import HTMLParser as _HTMLParser
+from analyst.notebook import note_fields, note_content
+from analyst.session import _estimate_line as _est
+from analyst.render import _note_html
+_cases = json.load(open(os.path.join(ROOT, "tests", "analyst", "note_cases.json"), encoding="utf-8"))["cases"]
+_read = [(c["name"], [[a, b, list(i)] for a, b, i in note_fields(c["note"])], c["fields"]) for c in _cases]
+check("note_fields: each of the %d notes of note_cases.json is read as the fields written beside it - a heading at the margin opens a field, a line with a list mark is an "
+      "item of the field above, a line with no mark goes on with the text before it" % len(_cases),
+      len(_cases) >= 16 and all(got == want for _, got, want in _read), [(n, got) for n, got, want in _read if got != want][:2])
+class _Rows(_HTMLParser):
+    """The note's table as the page gets it: [[the classes of a row's cells], ...] and [(label, text beside it, [items])]."""
+    def __init__(self):
+        super().__init__(); self.cells, self.fields, self.at = [], [], ""
+    def handle_starttag(self, tag, attrs):
+        cls = dict(attrs).get("class", "")
+        if cls == "nb-note-row": self.cells.append([]); self.fields.append(["", "", []])
+        elif cls.startswith(("nb-note-key", "nb-note-val")): self.cells[-1].append(cls); self.at = cls[:11]
+        elif cls == "nb-note-item": self.fields[-1][2].append(""); self.at = cls
+    def handle_data(self, data):
+        if self.at == "nb-note-key": self.fields[-1][0] += data
+        elif self.at == "nb-note-val": self.fields[-1][1] += data
+        elif self.at == "nb-note-item": self.fields[-1][2][-1] += data
+def _table(note):
+    p = _Rows(); p.feed(_note_html(note)); return p
+_tables = [(c["name"], _table(c["note"]), c["fields"], _note_html(c["note"])) for c in _cases]
+check("the tab's table: a row to each field and no more, every row with both its cells - the label's and the text's - so no text can land in the label's column; the items inside "
+      "the text's cell; what a note holds escaped; no blank line (the tab is one HTML block)",
+      all(t.fields == want and all(cells == ["nb-note-key", "nb-note-val"] for cells in t.cells) and "\n\n" not in page for _, t, want, page in _tables if want)
+      and _table(_cases[1]["note"]).fields[1][0] == "Best estimate so far" and len(_table(_cases[1]["note"]).fields) == 7
+      and '<span class="nb-note-key">Open doubts</span><span class="nb-note-val"><span class="nb-note-item">• Soil type was not randomised</span>' in _tables[1][3]
+      and "df, &lt;b&gt;gap&lt;/b&gt; &amp; &quot;fit&quot;" in _note_html(_cases[13]["note"]) and "<b>" not in _note_html(_cases[13]["note"])
+      and _table("").cells == [["nb-note-key", "nb-note-val nb-muted"]] and _table("").fields == [["", "no note yet", []]],
+      [(n, t.fields, t.cells) for n, t, want, _ in _tables if want and (t.fields != want or any(c != ["nb-note-key", "nb-note-val"] for c in t.cells))][:1])
+_nested = _cases[1]["note"]
+check("the note's lookups read the same fields: the strip's estimate is the text beside the heading or, of a list under it, the first item (it was 'none yet'); the reviewer's is "
+      "all of it; the question and the names run on over the lines under their headings; a heading the note has not is ''",
+      _est(_cases[0]["note"]) == "0.8 t/ha (95% CI 0.3 to 1.3), B over A, loam plots"
+      and _est(_nested) == "Yield gap between regimes A and B, 40 plots on loam: 0.8 t/ha (95% CI 0.3 to 1.3)" and _est("- Best estimate so far: none yet") == "none yet"
+      and note_content(_nested, "Best estimate so far") == ["Yield gap between regimes A and B, 40 plots on loam: 0.8 t/ha (95% CI 0.3 to 1.3)", "Check: the gap holds without the two wettest plots"]
+      and note_content(_nested, "best ESTIMATE") == note_content(_nested, "Best estimate so far") and note_content(_nested, "Re-check") == [] and _est("- Plan: p") == "" and _est("") == ""
+      and _sess.question_line("- Question as understood:\n  - is B higher than A\n  - on loam only\n- Plan: p") == "is B higher than A on loam only"
+      and Notebook.names_line(_types.SimpleNamespace(note="- Names:\n  - df: the plots\n  - gap, fit\n- Plan: p")) == "df: the plots gap, fit"
+      and Notebook.names_line(_types.SimpleNamespace(note="- Names: df, gap")) == "df, gap" and Notebook.names_line(_types.SimpleNamespace(note="- Plan: p")) == "",
+      (_est(_nested), note_content(_nested, "Best estimate so far")))
+_set_in = parse_turn("###STEP###\ns\n###NOTE###\n\n    - Question as understood: q\n    - Plan:\n      1. compare\n      2. report\n    - Names: df\n###ACTION###\nNAMES")[1]
+check("parse_turn: a note the model set in as a whole is kept at the margin, its lists still under their headings - the readers tell a heading from an item by the margin",
+      _set_in == "- Question as understood: q\n- Plan:\n  1. compare\n  2. report\n- Names: df"
+      and [[a, b, list(i)] for a, b, i in note_fields(_set_in)] == [["Question as understood", "q", []], ["Plan", "", ["1. compare", "2. report"]], ["Names", "df", []]]
+      and clean_note("\n\t- Plan: p\n\t\t- one\n") == "- Plan: p\n\t- one" and clean_note("- Plan:\n  - one") == "- Plan:\n  - one", repr(_set_in))
 check("contract: the note's headings are shown plainly, not in bold", "- Question as understood: what you take" in c_all and "**Question" not in c_all)
 pb = parse_turn("###NOTE###\nn\n###ACTION###\n```python\nprint(1)\n```")
 check("parse_turn: a fenced block directly under ###ACTION### is a cell - no CELL word needed (2026-10-05: six turns of a run were refused for its absence)", pb[2].verb == "cell" and pb[2].arg == "print(1)", (pb[2].verb, pb[2].arg))

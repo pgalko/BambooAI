@@ -24,12 +24,13 @@ import json
 import logging
 import os
 import re
+import textwrap
 import time
 from dataclasses import asdict, dataclass
 from typing import Callable, Dict, List, Optional
 
 from . import tools, report as rep, reach, brief as briefs, plain, sources
-from .notebook import Notebook, NotebookStore, Run, Turn, has_data, hint_block, not_run, NOT_RUN_WHY
+from .notebook import Notebook, NotebookStore, Run, Turn, has_data, hint_block, not_run, note_content, NOT_RUN_WHY
 from .routines import corrected_by
 from .replay import verify
 
@@ -337,12 +338,14 @@ _NOTE_LINE_RE = re.compile(r"^(\s*[-•]\s*)\**\s*([^:*]{2,60}?)\s*\**\s*:\s*\**
 
 
 def clean_note(note: str) -> str:
-    """The note as every reader expects it - '- Heading: content' - whatever a model wrapped the heading or its
-    content in (2026-10-04: '- **Best estimate so far:** ...' reached the pane's table and the strip as written)."""
+    """The note as every reader expects it - '- Heading: content', the headings at the left margin - whatever a model
+    wrapped the heading or its content in (2026-10-04: '- **Best estimate so far:** ...' reached the pane's table and
+    the strip as written) and however far it set the whole note in (0432: the readers tell a heading from the items
+    under it by the margin, notebook.note_fields)."""
     out = []
-    for ln in (note or "").splitlines():
+    for ln in textwrap.dedent(note or "").strip().splitlines():
         m = _NOTE_LINE_RE.match(ln)
-        out.append(f"{m.group(1)}{m.group(2)}: {m.group(3)}" if m else ln)
+        out.append(f"{m.group(1)}{m.group(2)}: {m.group(3)}".rstrip() if m else ln)      # a heading with its content under it: no space put after its colon
     return "\n".join(out)
 
 
@@ -554,38 +557,18 @@ def checks(nb: Notebook, run: Run, report_text: str, unit_text: Optional[Callabl
     return [check, check_u, check_d, check_b]
 
 
-def _note_heading_line(ln: str) -> str:
-    """A note line with its dressing off - a bullet, a number, bold marks around the heading or the line - so a heading is read
-    whether it is written '- Heading:', '**Heading:**', '**Heading**:' or '1. Heading:' (2026-10-17)."""
-    s = re.sub(r"^\s*(?:[-•*]+|\d+[.)])?\s*", "", ln or "")
-    return s.replace("**", "").replace("__", "").strip()
-
-
 def question_line(note: str) -> str:
     """The note's 'Question as understood' content - the analyst's own statement of what it answered, in context, which the
     report's head carries as the question (2026-10-17: a follow-up's question as typed, 'Extend to 45 terms', says nothing
     to a reader outside the thread, and the thread's earlier questions are the trajectory, not the result). The content
-    runs on over following lines until the next heading; '' when the note has no such line."""
-    out, on = [], False
-    for ln in (note or "").splitlines():
-        s = _note_heading_line(ln)
-        if on and re.match(r"^(Best estimate so far|Held fixed|Open doubts|Plan|Names|Standing instructions from the person|Re-check|Shown)\s*[:\u2014\u2013-]", s, re.I):
-            break
-        if on:
-            out.append(s)
-        elif re.match(r"^question as understood\s*[:\u2014\u2013-]\s*", s, re.I):
-            out.append(re.sub(r"^question as understood\s*[:\u2014\u2013-]\s*", "", s, flags=re.I))
-            on = True
-    return " ".join(" ".join(out).split())
+    runs on over the lines under the heading, as one line; '' when the note has no such heading."""
+    return " ".join(" ".join(note_content(note, "Question as understood")).split())
 
 
 def _estimate_line(note: str) -> str:
-    """The note's 'Best estimate so far' content, for the pane's strip."""
-    for ln in (note or "").splitlines():
-        s = ln.strip().lstrip("-• ").strip()
-        if s.lower().startswith("best estimate so far"):
-            return s.split(":", 1)[1].strip() if ":" in s else ""
-    return ""
+    """The note's 'Best estimate so far' for the pane's strip: the text beside the heading or, where the estimate is a
+    list under it, the list's first item (0432: read from the heading's line alone, such an estimate was 'none yet')."""
+    return next(iter(note_content(note, "Best estimate so far")), "")
 
 
 @dataclass
@@ -682,7 +665,7 @@ def _parse_marked(text: str) -> tuple[str, str, Action]:
     marks = [m.start() for m in re.finditer(r"###ACTION###", text)]
     if not marks:
         m_note = _NOTE_RE.search(text)
-        note = clean_note(m_note.group(1).strip()) if m_note else ""
+        note = clean_note(m_note.group(1)) if m_note else ""
         thinking = text[:text.find("###NOTE###")].strip() if "###NOTE###" in text else ""
         thinking = re.sub(r"^\s*###(?:STEP|THINKING)###\s*", "", thinking).strip()
         return thinking, note, Action("invalid", "no ###ACTION### block")
@@ -710,7 +693,7 @@ def _parse_marked(text: str) -> tuple[str, str, Action]:
     last_note = head.rfind("###NOTE###")
     note_text = head[last_note + len("###NOTE###"):] if last_note >= 0 else ""
     cut = note_text.find("###ACTION###")                    # the note ends where an earlier action began
-    note = clean_note((note_text[:cut] if cut >= 0 else note_text).strip())
+    note = clean_note(note_text[:cut] if cut >= 0 else note_text)
     think_end = last_note if last_note >= 0 else len(head)
     last_think = max((m.end() for m in _STEP_MARK_RE.finditer(head, 0, think_end)), default=-1)
     thinking = head[last_think:think_end].strip() if last_think >= 0 else head[:think_end].strip()
@@ -1700,7 +1683,7 @@ class Session:
             want(n, "you asked to see it again")
         # the first cell behind the estimate, then the TEST's answers, then the rest behind the estimate (2026-10-06: an
         # estimate that cites six cells had crowded the reviewer's own test out of the budget), then the new results
-        est = _estimate_line(run.note)
+        est = " ".join(note_content(run.note, "Best estimate so far"))      # all of it, a list under the heading too
         est_nums = {x for x in rep._numbers(est) if "." in x or len(x.lstrip("+-")) >= 3}
         behind = cited_cells(est) + [n for n, r in result_records(run) if est_nums & rep._numbers(r.get("text", ""))]
         for n in behind[:1]:

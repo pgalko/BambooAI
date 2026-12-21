@@ -56,6 +56,8 @@
 .briefing-content .nb-note-row:first-of-type { border-top: none; }
 .briefing-content .nb-note-key { color: var(--yaml-key); }
 .briefing-content .nb-note-val { color: var(--text-primary); word-break: break-word; }
+/* an item of a list under a heading: a line of its own, its mark hanging */
+.briefing-content .nb-note-item { display: block; padding-left: 14px; text-indent: -14px; }
 .briefing-content .nb-muted { color: var(--text-quaternary); font-style: italic; }
 /* a cell: the app's code header, then the app's code block, then the output collapsed */
 .briefing-content .nb-cell { border: none; background: none; }

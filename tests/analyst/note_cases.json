@@ -1,0 +1,339 @@
+{
+ "about": "Working notes as models write them, and the fields each must be read as: [label, the text beside it, its items]. Read by analyst/notebook.py's note_fields (tested in analyst_parts/thread.py) and by the pane's noteFields in web_app/static/js/stream-pane.js (tested in test_pane.js): the same notes, the same fields.",
+ "cases": [
+  {
+   "name": "the contract's form: a line to each heading",
+   "note": "- Question as understood: Is the yield higher under regime B than under A?\n- Best estimate so far: 0.8 t/ha (95% CI 0.3 to 1.3), B over A, loam plots\n- Held fixed: soil type, by restriction to loam\n- Open doubts: the two wettest plots\n- Plan: adjust for rainfall, then report\n- Names: df, gap, fit\n- Standing instructions from the person: none",
+   "fields": [
+    [
+     "Question as understood",
+     "Is the yield higher under regime B than under A?",
+     []
+    ],
+    [
+     "Best estimate so far",
+     "0.8 t/ha (95% CI 0.3 to 1.3), B over A, loam plots",
+     []
+    ],
+    [
+     "Held fixed",
+     "soil type, by restriction to loam",
+     []
+    ],
+    [
+     "Open doubts",
+     "the two wettest plots",
+     []
+    ],
+    [
+     "Plan",
+     "adjust for rainfall, then report",
+     []
+    ],
+    [
+     "Names",
+     "df, gap, fit",
+     []
+    ],
+    [
+     "Standing instructions from the person",
+     "none",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "lists under the headings, bullets and numbers, set in by two spaces: an item is its heading's, with a colon early in it, late in it or none",
+   "note": "- Question as understood: Is the yield higher under regime B than under A?\n- Best estimate so far:\n  - Yield gap between regimes A and B, 40 plots on loam: 0.8 t/ha (95% CI 0.3 to 1.3)\n  - Check: the gap holds without the two wettest plots\n- Held fixed: soil type, by restriction to loam\n- Open doubts:\n  - Soil type was not randomised\n  - Regime C has 6 plots only\n- Plan:\n  1. This turn: adjust for rainfall\n  2. Then: report\n- Names: df, gap, fit (planned)\n- Standing instructions from the person: none",
+   "fields": [
+    [
+     "Question as understood",
+     "Is the yield higher under regime B than under A?",
+     []
+    ],
+    [
+     "Best estimate so far",
+     "",
+     [
+      "• Yield gap between regimes A and B, 40 plots on loam: 0.8 t/ha (95% CI 0.3 to 1.3)",
+      "• Check: the gap holds without the two wettest plots"
+     ]
+    ],
+    [
+     "Held fixed",
+     "soil type, by restriction to loam",
+     []
+    ],
+    [
+     "Open doubts",
+     "",
+     [
+      "• Soil type was not randomised",
+      "• Regime C has 6 plots only"
+     ]
+    ],
+    [
+     "Plan",
+     "",
+     [
+      "1. This turn: adjust for rainfall",
+      "2. Then: report"
+     ]
+    ],
+    [
+     "Names",
+     "df, gap, fit (planned)",
+     []
+    ],
+    [
+     "Standing instructions from the person",
+     "none",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "text beside a heading and a list under it; a space left after the colon",
+   "note": "- Best estimate so far: 0.8 t/ha, B over A\n  - without the two wettest plots: 0.7 t/ha\n- Plan: \n  - report",
+   "fields": [
+    [
+     "Best estimate so far",
+     "0.8 t/ha, B over A",
+     [
+      "• without the two wettest plots: 0.7 t/ha"
+     ]
+    ],
+    [
+     "Plan",
+     "",
+     [
+      "• report"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "bold marks around a heading or a line",
+   "note": "- **Best estimate so far:** 0.8 t/ha\n**Plan**: report\n- **Names: df**",
+   "fields": [
+    [
+     "Best estimate so far",
+     "0.8 t/ha",
+     []
+    ],
+    [
+     "Plan",
+     "report",
+     []
+    ],
+    [
+     "Names",
+     "df",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "headings with no list mark, and numbered ones",
+   "note": "Question as understood: is B higher than A\n1. Best estimate so far: none yet\n2) Plan: compare the regimes",
+   "fields": [
+    [
+     "Question as understood",
+     "is B higher than A",
+     []
+    ],
+    [
+     "Best estimate so far",
+     "none yet",
+     []
+    ],
+    [
+     "Plan",
+     "compare the regimes",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "a text wrapped onto lines with no mark goes on where it left off, beside a heading and in an item",
+   "note": "- Question as understood: Is the yield higher under regime B\n  than under A, on loam?\n- Open doubts:\n  - Soil type was not randomised,\n    so the gap may be the soil's\n  - Regime C has 6 plots only",
+   "fields": [
+    [
+     "Question as understood",
+     "Is the yield higher under regime B than under A, on loam?",
+     []
+    ],
+    [
+     "Open doubts",
+     "",
+     [
+      "• Soil type was not randomised, so the gap may be the soil's",
+      "• Regime C has 6 plots only"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "other marks and depths: a star, four spaces, a tab, a list within a list",
+   "note": "- Open doubts:\n    * Soil type was not randomised\n\t- Regime C has 6 plots only\n      - two of them on clay\n  • the rain gauge was moved in June",
+   "fields": [
+    [
+     "Open doubts",
+     "",
+     [
+      "• Soil type was not randomised",
+      "• Regime C has 6 plots only",
+      "• two of them on clay",
+      "• the rain gauge was moved in June"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "a list at the margin, its items with no label of their own",
+   "note": "- Open doubts:\n- Soil type was not randomised\n- Regime C has 6 plots only\n- Plan: report",
+   "fields": [
+    [
+     "Open doubts",
+     "",
+     [
+      "• Soil type was not randomised",
+      "• Regime C has 6 plots only"
+     ]
+    ],
+    [
+     "Plan",
+     "report",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "text before the first heading has no label",
+   "note": "Nothing has changed since the last turn.\n- Plan: report",
+   "fields": [
+    [
+     "",
+     "Nothing has changed since the last turn.",
+     []
+    ],
+    [
+     "Plan",
+     "report",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "a dash for the colon",
+   "note": "Question as understood — is B higher than A\n- Plan – report",
+   "fields": [
+    [
+     "Question as understood",
+     "is B higher than A",
+     []
+    ],
+    [
+     "Plan",
+     "report",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "what is not a label: a colon far into the line, a time, an address, a number first",
+   "note": "- Plan: report\nThe gap between the regimes was measured on the forty loam plots only: clay is left out\n12:30 was the last reading\nhttps://example.org/trial is the protocol\n95% CI: 0.3 to 1.3",
+   "fields": [
+    [
+     "Plan",
+     "report The gap between the regimes was measured on the forty loam plots only: clay is left out 12:30 was the last reading https://example.org/trial is the protocol 95% CI: 0.3 to 1.3",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "an item that begins with a minus sign or a number keeps it, and a minus sign is no list mark",
+   "note": "- Open doubts:\n  - -0.3 t/ha at the two wettest plots\n  - 6 plots only under regime C\n  -0.1 is inside the interval",
+   "fields": [
+    [
+     "Open doubts",
+     "",
+     [
+      "• -0.3 t/ha at the two wettest plots",
+      "• 6 plots only under regime C -0.1 is inside the interval"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "the reviewer's lines",
+   "note": "- The question requires: the gap between B and A, with its interval\n- Established: 0.8 t/ha on loam [cell 3]\n- Verdict: TEST the gap without the two wettest plots\n- Re-check: cell 3\n- Shown: cell 2, cell 3",
+   "fields": [
+    [
+     "The question requires",
+     "the gap between B and A, with its interval",
+     []
+    ],
+    [
+     "Established",
+     "0.8 t/ha on loam [cell 3]",
+     []
+    ],
+    [
+     "Verdict",
+     "TEST the gap without the two wettest plots",
+     []
+    ],
+    [
+     "Re-check",
+     "cell 3",
+     []
+    ],
+    [
+     "Shown",
+     "cell 2, cell 3",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "what the page must escape",
+   "note": "- Names: df, <b>gap</b> & \"fit\"\n  - yield_t_ha < 3 & soil == 'clay'",
+   "fields": [
+    [
+     "Names",
+     "df, <b>gap</b> & \"fit\"",
+     [
+      "• yield_t_ha < 3 & soil == 'clay'"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "the limit, as it is: items at the margin that read 'Word: text' open fields of their own",
+   "note": "- Best estimate so far:\n- Gap: 0.8 t/ha\n- Check: holds without the wettest plots",
+   "fields": [
+    [
+     "Best estimate so far",
+     "",
+     []
+    ],
+    [
+     "Gap",
+     "0.8 t/ha",
+     []
+    ],
+    [
+     "Check",
+     "holds without the wettest plots",
+     []
+    ]
+   ]
+  },
+  {
+   "name": "an empty note",
+   "note": " \n\n",
+   "fields": []
+  }
+ ]
+}

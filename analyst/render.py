@@ -12,7 +12,7 @@ import html
 import re
 from typing import List
 
-from .notebook import Run, Turn
+from .notebook import Run, Turn, note_fields
 
 _BLANK = re.compile(r"\n[ \t]*(?=\n)")
 
@@ -36,20 +36,13 @@ def _first_line(text: str, width: int = 90) -> str:
 
 
 def _note_html(note: str) -> str:
-    rows = []
-    for ln in (note or "").splitlines():
-        s = ln.strip().lstrip("-• ").strip()
-        if not s:
-            continue
-        key, sep, val = s.partition(":")
-        if sep and len(key) <= 40:
-            rows.append(f'<div class="nb-note-row"><span class="nb-note-key">{html.escape(key.strip())}</span>'
-                        f'<span class="nb-note-val">{html.escape(val.strip())}</span></div>')
-        else:
-            rows.append(f'<div class="nb-note-row"><span class="nb-note-val">{html.escape(s)}</span></div>')
-    if not rows:
-        rows.append('<div class="nb-note-row"><span class="nb-note-val nb-muted">no note yet</span></div>')
-    return '<div class="nb-note"><div class="nb-note-title">Working note</div>' + "".join(rows) + "</div>"
+    """The working note as a table: a row to each of its fields (notebook.note_fields) - the label and, beside it, the
+    field's text and then its items, a line each. Always both cells: the row is a grid of two columns, and a row of
+    one cell put its text in the label's narrow one (0432)."""
+    row = '<div class="nb-note-row"><span class="nb-note-key">{}</span><span class="nb-note-val{}">{}</span></div>'
+    rows = [row.format(html.escape(label), "", html.escape(text) + "".join(f'<span class="nb-note-item">{html.escape(x)}</span>' for x in items))
+            for label, text, items in note_fields(note)]
+    return '<div class="nb-note"><div class="nb-note-title">Working note</div>' + "".join(rows or [row.format("", " nb-muted", "no note yet")]) + "</div>"
 
 
 # the code trace's way in on a committed cell (2026-10-24; its name since 0329, an eye before): the cell's row in the Steps
