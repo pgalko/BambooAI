@@ -285,6 +285,7 @@ def init(api_keys=None):
     if vllm_host:
         # Use remote VLLM host
         base_url = vllm_host if vllm_host.startswith('http') else f"http://{vllm_host}"
+        base_url = base_url.rstrip('/')  # "http://host:8000/v1/" would otherwise become ".../v1//v1" (404)
         if not base_url.endswith('/v1'):
             base_url = f"{base_url}/v1"
     else:
