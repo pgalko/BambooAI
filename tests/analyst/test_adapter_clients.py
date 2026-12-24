@@ -130,6 +130,14 @@ check("vLLM: its timeout is made with the openai package's own class", isinstanc
 check("vLLM: 30 seconds to connect, 120 to write, no limit on the read and on the pool", four(timeout) == (30.0, None, 120.0, None), four(timeout))
 check("vLLM: no retries of the package's own (the dispatcher asks again), and localhost:8000/v1 where no server is named",
       getattr(client, "max_retries", None) == 0 and address(client) == "http://localhost:8000/v1", (getattr(client, "max_retries", None), address(client)))
+for named in ("http://gpu-box:8000/v1", "http://gpu-box:8000/v1/", "http://gpu-box:8000", "http://gpu-box:8000/", "gpu-box:8000/"):
+    for name in KEYS + PLACES:
+        os.environ.pop(name, None)
+    os.environ["REMOTE_VLLM"] = named
+    named_client = importlib.import_module("bambooai.models.vllm_models").init()
+    os.environ.pop("REMOTE_VLLM", None)
+    check(f"vLLM: REMOTE_VLLM={named} gives the client http://gpu-box:8000/v1, the /v1 never doubled by a trailing slash",
+          str(named_client.base_url).rstrip("/") == "http://gpu-box:8000/v1", str(named_client.base_url))
 asked_again = getattr(sys.modules.get("bambooai.models.vllm_models"), "TRANSPORT_ERRORS", ())
 check("vLLM: the four kinds of transport trouble the dispatcher asks again for are classes of the package",
       len(asked_again) == 4 and all(isinstance(kind, type) and issubclass(kind, Exception) for kind in asked_again), asked_again)
