@@ -15,8 +15,8 @@ keepalive = 5
 max_requests = 0 # Set to zero to prevent frequent worker restarts
 max_requests_jitter = 0
 
-# Basic configuration - plain HTTP
-bind = f"0.0.0.0:{os.getenv('ORCHESTRATOR_PORT', '8080')}"
+# Basic configuration - plain HTTP (defaults to loopback; override via ORCHESTRATOR_BIND_HOST in .env if needed)
+bind = f"{os.getenv('ORCHESTRATOR_BIND_HOST', '127.0.0.1')}:{os.getenv('ORCHESTRATOR_PORT', '8080')}"
 
 # Process naming
 proc_name = 'bambooai-orchestrator'

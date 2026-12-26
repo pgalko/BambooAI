@@ -11,8 +11,8 @@ load_dotenv('/etc/bambooai/shared.env')
 load_dotenv('/etc/bambooai/webapp-secrets.env')
 load_dotenv('/etc/bambooai/webapp.env')
 
-# Basic configuration
-bind = f"0.0.0.0:{os.getenv('APP_PORT', '5001')}"
+# Basic configuration (defaults to loopback; override via APP_BIND_HOST in .env if needed)
+bind = f"{os.getenv('APP_BIND_HOST', '127.0.0.1')}:{os.getenv('APP_PORT', '5001')}"
 workers = int(os.getenv('GUNICORN_WORKERS', '4'))
 worker_class = 'gthread'
 threads = 60  # High thread count for concurrent users
