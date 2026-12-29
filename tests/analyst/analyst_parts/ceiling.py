@@ -1,3 +1,93 @@
+# ---- a marker line written loosely is the marker it is (0434) ----
+from analyst.session import _exact_markers, strip_scaffold as _strip
+_cellb = "CELL\n```python\nm = df['x'].mean()\nprint('mean', round(m, 3))\n```"
+_exact = "###STEP###\nI take the mean.\n###NOTE###\n" + NOTE + "\n###ACTION###\n" + _cellb
+_read = lambda t: (lambda th, nt, ac: (th, nt, ac.verb, ac.arg, ac.more, ac.tool_call))(*parse_turn(t))
+_loose = lambda w: [f"###{w}", f"### {w} ###", f"###{w}##", f"####{w}####", f"  ###{w}  ", f"### {w}", f"###{w} #\r"]
+_each = [(w, f, _read(_exact.replace(f"###{w}###", f))) for w in ("STEP", "NOTE", "ACTION") for f in _loose(w)]
+_all3 = _read("### STEP\nI take the mean.\n###NOTE\n" + NOTE + "\n###ACTION\n" + _cellb)
+check("markers: each marker line written loosely - the closing hashes left off, spaces put in, a hash too few or too many - is read as the exact one, the step, the note and the "
+      "action the same; so are all three at once, and a report, a SHOW and a reply that opens with ###THINKING",
+      _read(_exact)[2:4] == ("cell", "m = df['x'].mean()\nprint('mean', round(m, 3))") and _read(_exact)[0] == "I take the mean." and _read(_exact)[1] == NOTE
+      and len(_each) == 21 and all(got == _read(_exact) for _, _, got in _each) and _all3 == _read(_exact)
+      and _read("###NOTE###\nn\n###ACTION\nREPORT\n## r\n\nThe mean [cell 1].")[2:4] == ("report", "## r\n\nThe mean [cell 1].")
+      and _read("###NOTE###\nn\n### ACTION ###\nSHOW 2")[2:4] == ("show", "2") and _read("###THINKING\nold\n###NOTE###\nn\n###ACTION###\nNAMES")[0] == "old",
+      [(w, f) for w, f, got in _each if got != _read(_exact)][:3])
+_inside = _read("###STEP###\ns\n###NOTE###\nn\n###ACTION\nCELL\n```python\n### NOTE\n###ACTION\nx = 1\n```")
+_rep = _read("###STEP###\ns\n###NOTE###\nn\n###ACTION###\nREPORT\n## r\n\n### NOTE\n\nA line.\n\n###ACTION\n\nAnother.")
+_fenced = _read("###STEP###\nThe form is:\n```\n### NOTE\n###ACTION\n```\n###NOTE###\nthe real note\n###ACTION###\nNAMES")
+_asis = [_exact, _exact.replace("###ACTION###", "###ACTION### "), "###STEP###\ns ###NOTE### n\n###ACTION###\nNAMES", "", "no markers at all\n### Action\n", _inside and "###ACTION###\nCELL\n```python\n###NOTE\n```",
+         "###NOTE###\nn\n###ACTION###\nNAMES\n###ACTION\n### STEP", '<invoke name="SHOW">\n2\n</invoke>']
+check("markers: what is not a marker line stays what it was - the word in small letters, in a sentence, with a colon or two hashes, or longer; a line inside a code block; and "
+      "anything after the action marker, a comment in the cell or a heading in the report, written as it was; a reply written exactly comes back the same, character for character",
+      all(_read("###STEP###\ns\n###NOTE###\nn\n" + f + "\n" + _cellb)[2:4] == ("invalid", "no ###ACTION### block")
+          for f in ("### Action", "###action###", "The ###ACTION marker is next", "###ACTION:", "##ACTION", "###ACTIONS", "###ACTION now"))
+      and _inside[2:4] == ("cell", "### NOTE\n###ACTION\nx = 1") and _inside[1] == "n"
+      and _rep[2:4] == ("report", "## r\n\n### NOTE\n\nA line.\n\n###ACTION\n\nAnother.") and _rep[1] == "n"
+      and _fenced[1] == "the real note" and _fenced[2] == "names" and "### NOTE\n###ACTION" in _fenced[0]
+      and all(_exact_markers(t) == t for t in _asis), ([t for t in _asis if _exact_markers(t) != t][:1], _inside, _fenced))
+check("markers: the Rewriter's reply wrapped in the three sections with a loose marker is unwrapped as with an exact one",
+      _strip("###STEP###\nI will rewrite.\n###NOTE###\nx\n###ACTION\nREPORT\n\n# T\nBody") == "# T\nBody"
+      and _strip("###STEP\nI will rewrite.\n### NOTE ###\nx\n###ACTION##\nREPORT\n\n# T\nBody") == "# T\nBody" and _strip("# T\nBody\n\n### NOTE\n") == "# T\nBody\n\n### NOTE")
+_lm = {"prompts": []}
+def _loose_llm(system, user, **hints):
+    if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+    _lm["prompts"].append(user)
+    if len(_lm["prompts"]) == 1:
+        return "###STEP###\nI take the mean.\n###NOTE###\n" + NOTE + "\n###ACTION\n" + _cellb, {"cost": 0.01}
+    return "###STEP\nIt is done.\n###NOTE\n" + NOTE.replace("none yet", "the mean") + "\n### ACTION ###\nREPORT\n## r\n\nThe mean [cell 1].", {"cost": 0.01}
+_klm = PersistentKernel(df=df)
+try:
+    _rlm = Session(_klm, Notebook("tloose"), _loose_llm, data_description="d").run("q", budget=Budget(turns=6, dollars=1.0, review_every=0))
+finally:
+    _klm.cleanup()
+check("markers: a run whose model leaves the closing hashes off loses no turn - the cell runs at turn 1 and is cell 1, the report is taken at turn 2 with its own note, "
+      "and no prompt says a reply had no valid action",
+      [(t.kind, t.cell_no) for t in _rlm.turns] == [("cell", 1), ("report", None)] and _rlm.status == "answered" and len(_lm["prompts"]) == 2
+      and _rlm.turns[0].thinking == "I take the mean." and _rlm.turns[0].note == NOTE and "the mean" in _rlm.turns[1].note and _rlm.turns[1].thinking == "It is done."
+      and not any("no valid action" in u or "no ###ACTION### block" in u for u in _lm["prompts"]) and "--- cell 1 ---" in _lm["prompts"][1],
+      ([(t.kind, t.cell_no) for t in _rlm.turns], len(_lm["prompts"])))
+# ---- a reply that is one python block and nothing else is the cell (0434) ----
+from analyst.session import BARE_CELL_TAKEN
+_bcode = "m = df['x'].mean()\nprint('mean', round(m, 3))"
+_bare = lambda t: (lambda th, nt, ac: (th, nt, ac.verb, ac.arg, ac.bare))(*parse_turn(t))
+check("bare cell: a reply that is one closed python block and nothing else is read as the cell, with no step and no note - tagged python, py or python3 in any case, blank lines around it, "
+      "either kind of line ending; a reply with its marker lines is not called bare",
+      all(_bare(t) == ("", "", "cell", _bcode, True) for t in ("```python\n" + _bcode + "\n```", "\n\n```py\n" + _bcode + "\n```\n\n", "```Python3  \n" + _bcode + "\n```  ",
+                                                             "```python\r\n" + _bcode.replace("\n", "\r\n") + "\r\n```\r\n"))
+      and parse_turn(_exact)[2].bare is False and parse_turn("###ACTION\n```python\n" + _bcode + "\n```")[2].bare is False, _bare("```python\n" + _bcode + "\n```"))
+_not_bare = ["Here is the code:\n```python\n" + _bcode + "\n```", "```python\n" + _bcode + "\n```\nThat is the mean.", "```python\nx = 1\n```\n\n```python\ny = 2\n```",
+             "```python\n" + _bcode, "```\n" + _bcode + "\n```", "```markdown\n## r\n\nThe mean.\n```", "```python\nREPORT\n## r\n\nThe mean [cell 1].\n```", "```python\n\n```",
+             "```python\nNAMES\n```", _bcode]
+check("bare cell: anything less than the whole reply being that one block stays a reply without an action - text before the block or after it, two blocks, a block left open, one not "
+      "said to be python, one that holds an action's word, an empty one, code in no block",
+      all(_read(t)[2:4] == ("invalid", "no ###ACTION### block") for t in _not_bare), [t[:40] for t in _not_bare if _read(t)[2:4] != ("invalid", "no ###ACTION### block")])
+_bm = {"prompts": []}
+_bare_replies = ["```python\n" + _bcode + "\n```",
+                 "###STEP###\nI count the rows.\n###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\nn = len(df)\nprint('rows', n)\n```",
+                 "```python\nprint(undefined_name)\n```",
+                 "###STEP###\ndone\n###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT\n## r\n\nThe mean [cell 1]."]
+def _bare_llm(system, user, **hints):
+    if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+    _bm["prompts"].append(user)
+    return _bare_replies[len(_bm["prompts"]) - 1], {"cost": 0.01}
+_kbm = PersistentKernel(df=df)
+try:
+    _rbm = Session(_kbm, Notebook("tbare"), _bare_llm, data_description="d").run("q", budget=Budget(turns=6, dollars=1.0, review_every=0))
+finally:
+    _kbm.cleanup()
+_bp = _bm["prompts"]
+_failed_block = "YOUR LAST CELL FAILED - it was rolled back, nothing it defined persists:\n```python\nprint(undefined_name)\n```\nERROR:\n"
+check("bare cell: the cell runs and the turn is not lost; the next prompt shows the cell, says in one sentence that the block was taken and what a reply holds, and asks for the note, "
+      "none being written yet - where it said the reply had no valid action; a reply in the format has no such sentence after it",
+      [(t.kind, t.cell_no, bool(t.error)) for t in _rbm.turns] == [("cell", 1, False), ("cell", 2, False), ("cell", None, True), ("report", None, False)] and _rbm.status == "answered"
+      and len(_bp) == 4 and "--- cell 1 ---\n```python\n" + _bcode in _bp[1] and "\n\n" + BARE_CELL_TAKEN + "\n\nTASK: turn 2;" in _bp[1]
+      and "YOUR NOTE (as you last wrote it):\n(none yet - write it this turn)" in _bp[1] and (_rbm.turns[0].thinking, _rbm.turns[0].note) == ("", "")
+      and not any("no valid action" in u for u in _bp) and BARE_CELL_TAKEN not in _bp[0] + _bp[2], ([(t.kind, t.cell_no, bool(t.error)) for t in _rbm.turns], _bp[1][-420:]))
+check("bare cell: later in a run the note before it is carried on and shown; a bare cell that fails is shown as any failed cell is, the block as it always reads, the sentence after it",
+      _rbm.turns[2].note == NOTE and _rbm.turns[2].thinking == "" and "YOUR NOTE (as you last wrote it):\n" + NOTE in _bp[3]
+      and _failed_block in _bp[3] and _bp[3].index(_failed_block) < _bp[3].index(BARE_CELL_TAKEN) and _bp[3].split(BARE_CELL_TAKEN, 1)[1].startswith("\n\nTASK: turn 4;")
+      and "- turn 3, after cell 2: print(undefined_name)  ->  NameError" in _bp[3], _bp[3][-700:])
 # ---- the failure ceiling: five failed cells in a row force the report ----
 LOOP = ["###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\nundefined_thing + %d\n```" % i for i in range(9)]
 seen_loop = {"n": 0, "halt_seen": False, "prompts": []}

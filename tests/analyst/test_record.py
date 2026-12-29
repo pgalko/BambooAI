@@ -648,6 +648,15 @@ check("when the record itself fails the run goes on to its report, the log says 
       (summary["infra_error"], _said))
 check("a run leaves no record open behind it: the host and the log manager hold none between runs", HOST._record is None and HOST.log_and_call_manager.record is None)
 
+_loose_reply = "###STEP###\ns\n###NOTE###\nn\n###ACTION\nCELL\n```python\nprint(1)\n```"
+check("a reply with a marker line written loosely is one BambooAI repaired - the note names it, the action is the cell as written - and the same reply written exactly is valid",
+      R.read_as(_loose_reply, Turn(kind="cell", code="print(1)")) == ({"state": "repaired", "valid": False, "notes": ["loose_marker"]}, {"type": "cell", "accepted_payload": "print(1)"})
+      and R.read_as(_loose_reply.replace("###NOTE###", "### NOTE").replace("###ACTION\n", "###ACTION###\n"), Turn(kind="cell", code="print(1)"))[0]["notes"] == ["loose_marker"]
+      and R.read_as(_loose_reply.replace("###ACTION\n", "###ACTION###\n"), Turn(kind="cell", code="print(1)")) == ({"state": "valid", "valid": True, "notes": []}, {"type": "cell", "accepted_payload": "print(1)"}),
+      R.read_as(_loose_reply, Turn(kind="cell", code="print(1)")))
+check("a reply that was one python block and nothing else, taken as the cell, is repaired too, with a note of its own",
+      R.read_as("```python\nprint(1)\n```", Turn(kind="cell", code="print(1)")) == ({"state": "repaired", "valid": False, "notes": ["bare_cell"]}, {"type": "cell", "accepted_payload": "print(1)"}),
+      R.read_as("```python\nprint(1)\n```", Turn(kind="cell", code="print(1)")))
 HOST.cleanup()
 n_fail = sum(1 for _, ok in results if not ok)
 print(f"\n{len(results) - n_fail} passed, {n_fail} failed")

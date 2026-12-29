@@ -457,9 +457,11 @@
         liveRaw += text;
         if (liveCard.classList.contains('quiet')) return true;      // a quiet card (the figures step's code) shows nothing
         if (noteSeen) return true;
-        const cut = liveRaw.indexOf('###NOTE###');
+        // a marker line written loosely - ###NOTE for ###NOTE### - is the marker, as the reader takes it (_exact_markers in
+        // analyst/session.py): three hashes or more, the word in capitals, then hashes or spaces, alone on its line
+        const cut = liveRaw.search(/###NOTE###|^[ \t]*#{3,}[ \t]*NOTE[ \t#]*$/m);
         let visible = cut >= 0 ? liveRaw.slice(0, cut) : liveRaw;
-        visible = visible.replace(/^\s*###(?:STEP|THINKING)###\s*/, '');      // the step's marker (THINKING until 0104)
+        visible = visible.replace(/^\s*(?:###(?:STEP|THINKING)###\s*|#{3,}[ \t]*(?:STEP|THINKING)[ \t#]*(?:\n\s*|$))/, '');      // the step's marker (THINKING until 0104)
         const call = visible.search(TOOL_CALL);
         if (call >= 0) visible = visible.slice(0, call);     // a tool call and its code are no step
         const think = liveCard.querySelector('.sp-think');

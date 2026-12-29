@@ -1173,18 +1173,34 @@ class BambooAI:
         return out
 
     @staticmethod
-    def _aux_compact(i, path, cols):
-        """A file's entry without its rows (the heads' budget is spent): the path, the column names when the describer
-        read them, and a note to read the file."""
+    def _aux_compact(i, path, cols, room=None):
+        """A file's entry without its rows (the heads' budget is spent, or the head could not show the names): the path,
+        the column names when the describer read them, and a note to read the file. `room`: the most characters the
+        names may take - past it the list stops and says how many it gave."""
         names = [c.strip() for c in str(cols or "").split(",") if c.strip()]
-        line = f"Columns ({len(names)}): {', '.join(names)}" if names else "Columns: read the file for them"
+        listed = ", ".join(names)
+        if room and len(listed) > room:
+            kept = listed[:room].rsplit(", ", 1)[0].split(", ")
+            listed = f"{', '.join(kept)}, ... [the first {len(kept)} are listed; read the file for the rest]"
+        line = f"Columns ({len(names)}): {listed}" if names else "Columns: read the file for them"
         return f"{i}.\nPath: {path}\n{line}\n(the rows are left out to keep the prompt short; read the file for them)"
+
+    def _names_cut(self, part):
+        """Whether the cut of a file's head falls in its first line, the column names (0434): the head is the first rows
+        as pandas prints them, each column as wide as its widest value, so a few cells of long text push the names past
+        AUX_HEAD_CHARS - and what stays in view is some of the names, none of the rest and no value at all."""
+        at = part.find("\nHead:\n")
+        end = part.find("\n", at + 7) if at >= 0 else -1
+        return at >= 0 and (end < 0 or end > self.AUX_HEAD_CHARS)
 
     def _auxiliary_block(self):
         """The auxiliary files as the analyst reads them: each one's path as the kernel sees it (relative to its working
         directory, the same path in both compute modes) and its first rows, from the executor in api mode or read here
         otherwise - the description the original BambooAI gave; a very wide head is cut with a note. The heads together
-        keep to AUX_BLOCK_CHARS: once the budget is spent, the files that follow show their path and columns alone."""
+        keep to AUX_BLOCK_CHARS: once the budget is spent, the files that follow show their path and columns alone. So
+        does a file whose head is cut inside its line of names (0434: of a file of planned work 15 names of 18 were in
+        view and no value; the analyst guesses a name it cannot see) - all the names, in fewer characters than the
+        cut head took; a head cut among its rows shows every name and stays as it was."""
         paths = [p for p in (self.auxiliary_datasets or []) if p]
         if not paths:
             return ""
@@ -1214,7 +1230,13 @@ class BambooAI:
                 if prof is not None:
                     part = f"{i}.\n" + profile_mod.aux_head(path, prof)
             if len(part) > self.AUX_HEAD_CHARS:
-                part = part[:self.AUX_HEAD_CHARS].rstrip() + "\n... [the head is cut here; read the file for the rest]"
+                named = None
+                if self._names_cut(part):                  # the cut would leave some of the names and no value: the names, all of them
+                    if columns is None:
+                        columns = self._aux_columns(paths[i - 1:])
+                    named = columns.get(path)
+                part = (self._aux_compact(i, path, named, room=self.AUX_HEAD_CHARS) if named       # not read: the cut head, as it was
+                        else part[:self.AUX_HEAD_CHARS].rstrip() + "\n... [the head is cut here; read the file for the rest]")
             if spent + len(part) > self.AUX_BLOCK_CHARS and kind not in ("context", "codes", "rider"):
                 if columns is None:
                     columns = self._aux_columns(paths[i - 1:])

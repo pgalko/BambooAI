@@ -141,6 +141,11 @@ LAST_TURNS_LINE = "The budget is nearly gone: write REPORT with what you have, a
 SOURCES_CITED = f"\n({sources.CITING})"
 TOOL_CALL_TAKEN = ("(Your last reply wrote its action as a tool call, and the action was taken from it. There are no tools: "
                    "reply in the turn format, as plain text.)")     # names no markup (2026-10-18)
+# ... and of a reply that was a code block with no step, no note and no marker line (0434): the cell is taken, where the
+# turn was spent on "no valid action", and the reply is still told what a turn holds - a model left to send bare
+# blocks writes no note, and the strip, the reviewer and a follow-up's names all read the note
+BARE_CELL_TAKEN = ("(Your last reply was a code block alone, and it was taken as the cell. A reply has its step, its note and its "
+                   "action, each under its marker line: reply in the turn format, and write the note this turn.)")
 # the report turn's effort (2026-10-18): the analysis is done and every number is in view - the report is writing. At the
 # seat's xhigh a Claude 5.5 analyst thought through its whole 32,000-token allowance on the report turn and sent nothing,
 # and the re-ask, the same call again, did the same. Medium, high for a model without it; a seat set lower stays lower
@@ -285,8 +290,9 @@ def strip_scaffold(text: str) -> str:
     when there is one, a leading REPORT line and a stray ###MARK### dropped (2026-10-17: the Rewriter's reply opened with
     ###STEP### ... ###NOTE### ... ###ACTION### REPORT, and the plain-language text began with its working note)."""
     t = (text or "").strip()
-    if "###ACTION###" in t:
-        t = t.rsplit("###ACTION###", 1)[1]
+    exact = _exact_markers(t)             # a marker line written loosely is the marker - and a text with no action marker stays as it is
+    if "###ACTION###" in exact:
+        t = exact.rsplit("###ACTION###", 1)[1]
     t = re.sub(r"^\s*REPORT\b[ \t]*\n?", "", t.strip())
     t = re.sub(r"^\s*###[A-Z]+###\s*", "", t)
     return t.strip()
@@ -332,6 +338,26 @@ def rewrite(llm: Callable, run: Run, system: str) -> Turn:
 
 _NOTE_RE = re.compile(r"###NOTE###\s*\n(.*?)\n###ACTION###", re.S)
 _STEP_MARK_RE = re.compile(r"###(?:STEP|THINKING)###[ \t]*\n?")       # the step's marker, and the one it replaced
+_LOOSE_MARK_RE = re.compile(r"#{3,}[ \t]*(STEP|THINKING|NOTE|ACTION)[ \t#]*")      # a marker line as a model may write it: ###ACTION, ### NOTE ###
+
+
+def _exact_markers(text: str) -> str:
+    """A reply with its marker lines made exact, before it is read (0434: a tuned model wrote ###ACTION, without the
+    hashes that close it, in five replies of fifteen - a third of a run's turns were spent on "no ###ACTION### block",
+    four whole cells and a whole report among them). A marker line is a line that holds three hashes or more, one of
+    the marker words in capitals, and then hashes or spaces - nothing else. Two limits keep the reading mechanical: a
+    line inside a code block is no marker, and nothing is looked at past the first action marker - what follows it is
+    the cell or the report, and not a character of that is changed. A reply written exactly comes back as it was."""
+    lines, fenced = text.split("\n"), False
+    for k, line in enumerate(lines):
+        fence = line.lstrip().startswith("```")
+        mark = None if fenced or fence else _LOOSE_MARK_RE.fullmatch(line.strip())
+        fenced = fenced != fence
+        if mark and line.strip() != f"###{mark.group(1)}###":
+            lines[k] = f"###{mark.group(1)}###"
+        if "###ACTION###" in lines[k]:
+            break
+    return "\n".join(lines)
 
 
 _NOTE_LINE_RE = re.compile(r"^(\s*[-•]\s*)\**\s*([^:*]{2,60}?)\s*\**\s*:\s*\**\s*(.*?)\s*\**\s*$")
@@ -587,6 +613,7 @@ class Action:
     arg: str = ""      # code, cell number, query, question or the report text
     more: tuple = ()   # the further actions a reply carried after this one, which did not run (2026-10-03)
     tool_call: bool = False    # read from a tool call the reply wrote in place of its marker lines (2026-10-18)
+    bare: bool = False         # the reply was one python block and nothing else, taken as the cell (0434)
 
 
 def answered_by_budget(turn: Turn) -> bool:
@@ -647,7 +674,8 @@ def parse_turn(text: str) -> tuple[str, str, Action]:
     THINKING, filled before the action, is the pattern the Claude 5.5 classifiers decline as reasoning extraction).
     A reply with no valid action that writes one as a tool call, in the model's own markup, is read from the call on as the
     action block (2026-10-18: Sonnet 5.5, though there are no tools, began about one turn in five with a call - and stopped,
-    or wrote the code after it, or filled the marker lines after it with filler)."""
+    or wrote the code after it, or filled the marker lines after it with filler). A marker line written loosely is read
+    as the marker (_exact_markers)."""
     thinking, note, action = _parse_marked(text)
     call = _TOOL_CALL_RE.search(text or "") if action.verb == "invalid" and action.arg != "empty reply" else None
     if call:
@@ -662,8 +690,12 @@ def _parse_marked(text: str) -> tuple[str, str, Action]:
     text = text or ""
     if not text.strip():
         return "", "", Action("invalid", "empty reply")
+    text = _exact_markers(text)
     marks = [m.start() for m in re.finditer(r"###ACTION###", text)]
     if not marks:
+        bare = _bare_cell(text)
+        if bare:
+            return "", "", bare
         m_note = _NOTE_RE.search(text)
         note = clean_note(m_note.group(1)) if m_note else ""
         thinking = text[:text.find("###NOTE###")].strip() if "###NOTE###" in text else ""
@@ -752,6 +784,23 @@ _ACTION_WORD_ANY_CASE_RE = re.compile(r"^\s*(cell|show|names|search|read|ask|rep
 _TOOL_CALL_RE = re.compile(r"<(?:invoke|function_calls)\b")                # a tool call, in the markup models are trained on
 _INVOKE_RE = re.compile(r"<invoke\s+name\s*=\s*[\"']([^\"']*)[\"']\s*>(.*?)</invoke>", re.S)
 _TAG_LINE_RE = re.compile(r"^[ \t]*</?(?:invoke|parameter|function_calls|code)\b[^>\n]*>[ \t]*(?:\n|\Z)", re.M)
+
+
+_BARE_FENCE_RE = re.compile(r"```(?:python3?|py)[ \t]*", re.I)
+
+
+def _bare_cell(text: str) -> Optional[Action]:
+    """The cell of a reply that is one python block and nothing else - no step, no note, no marker line - or None
+    (0434: 64 lost replies of 362 in a benchmark's runs of an untuned model, most of them a run's first or second).
+    The block is read as one under an action marker is (_actions_in). Nothing less than the whole reply counts: text
+    before or after the block, a second block, a block left open, one not said to be python, an empty one and one that
+    holds an action's word all stay what they were, a reply without an action."""
+    lines = text.strip().split("\n")
+    if (len(lines) < 3 or not _BARE_FENCE_RE.fullmatch(lines[0].strip()) or lines[-1].strip() != "```"
+            or any(ln.strip().startswith("```") for ln in lines[1:-1])):
+        return None
+    acts = _actions_in(text.strip())[0]
+    return Action("cell", acts[0].arg, bare=True) if len(acts) == 1 and acts[0].verb == "cell" else None
 
 
 def _compiles(code: str) -> bool:
@@ -1172,6 +1221,9 @@ class Session:
             if action.tool_call:                       # the reply's form, said with what it held (2026-10-18)
                 logger.warning("Analyst turn %d: the action came as a tool call, without the marker lines; taken (%s)", turn_no, action.verb)
                 held = (held + "\n" if held else "") + TOOL_CALL_TAKEN
+            if action.bare:                            # a code block and nothing else: taken, and said the same way (0434)
+                logger.warning("Analyst turn %d: the reply was a code block alone, without the marker lines; taken as the cell", turn_no)
+                held = (held + "\n" if held else "") + BARE_CELL_TAKEN
             self.emit({"type": "turn_end", "run": run.id, "turn": turn_no, "kind": action.verb,
                        "thinking": thinking, "note": note, "code": action.arg if action.verb == "cell" else "",
                        "elapsed": usage.get("elapsed"), "cost": usage.get("cost", 0.0),

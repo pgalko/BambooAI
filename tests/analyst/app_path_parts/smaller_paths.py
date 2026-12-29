@@ -105,6 +105,38 @@ check("the auxiliary block keeps to its budget: six wide files and a context fil
       and all(f"Path: {_wide[k]}" in _compact[k - 4] for k in (4, 5)) and f"Path: {_ctx}\nColumns: id, kind, date" in _descw and "Rows: 4 (the rows are passages" in _descw
       and len(_descw) < B.BambooAI.AUX_BLOCK_CHARS + 2 * 600 + 1200, (len(_descw), [len(e) for e in _entries]))
 check("the auxiliary block under the budget is as it was: every head whole", "(the rows are left out" not in B.BambooAI(df=None, df_id=None, user_id="u1", auxiliary_datasets=_wide[:3])._auxiliary_block())
+# a file whose line of names passes the head's cut shows its names, all of them, not a part of that line (0434)
+from unittest import mock as _mock
+_wn, _wr, _ww = (os.path.join(_auxdir, n) for n in ("planned_wide.csv", "rows_cut.csv", "very_wide.csv"))
+_pn = ["plot_id", "date", "regime", "soil", "field_note", "steps", "plan_doc", "availability", "tags"]
+pd.DataFrame({c: (["the rain gauge was moved in June " * 60] * 5 if c in ("field_note", "steps", "plan_doc") else [f"{c}_{r}" for r in range(5)]) for c in _pn}).to_csv(_wn, index=False)
+pd.DataFrame({f"yield_{c}": [f"value_{c}_{r}" for r in range(5)] for c in range(60)}).to_csv(_wr, index=False)        # its names fit, its rows do not
+pd.DataFrame({f"plot_measurement_number_{c}_t_ha": ["the rain gauge was moved " * 8] * 5 for c in range(300)}).to_csv(_ww, index=False)
+_hostn = B.BambooAI(df=None, df_id=None, user_id="u1", auxiliary_datasets=[_laps, _wn, _wr, _ww])
+with _mock.patch.object(B.BambooAI, "_aux_columns", autospec=True, side_effect=B.BambooAI._aux_columns) as _asked:
+    _en = _hostn._auxiliary_block().split("AUXILIARY FILES", 1)[1].split("\n", 1)[1].split("\n\n")
+_left_out = "\n(the rows are left out to keep the prompt short; read the file for them)"
+check("a file whose names pass the head's cut is shown by its names, all of them and nothing cut: the path, the count, the names, that the rows are left out - in fewer characters "
+      "than a cut head takes; the names are asked for once, for the files from that one on",
+      len(_en) == 4 and _en[1] == f"2.\nPath: {_wn}\nColumns (9): plot_id, date, regime, soil, field_note, steps, plan_doc, availability, tags" + _left_out
+      and len(_en[1]) < 400 and _asked.call_count == 1 and _asked.call_args[0][1] == [_wn, _wr, _ww], (_en[1][:300], _asked.call_count))
+check("a file as it was: one whose head is not cut, and one whose head is cut among its rows - every name in its first line, the note of the cut at its end",
+      "Head:" in _en[0] and "head is cut" not in _en[0] and "Columns (" not in _en[0]
+      and _en[2].split("Head:\n", 1)[1].split("\n")[0].split() == [f"yield_{c}" for c in range(60)] and _en[2].endswith("\n... [the head is cut here; read the file for the rest]")
+      and "Columns (" not in _en[2] and len(_en[2]) <= B.BambooAI.AUX_HEAD_CHARS + 60, (_en[0][:80], _en[2][-90:]))
+_kept = re.search(r"\[the first (\d+) are listed; read the file for the rest\]", _en[3])
+check("a list of names longer than a head's room stops inside it and says how many it gave, each name whole; the count is of all the columns",
+      _en[3].startswith(f"4.\nPath: {_ww}\nColumns (300): plot_measurement_number_0_t_ha, plot_measurement_number_1_t_ha, ") and _kept is not None and 50 < int(_kept.group(1)) < 300
+      and f"plot_measurement_number_{int(_kept.group(1)) - 1}_t_ha, ... [the first {_kept.group(1)} are listed; read the file for the rest]" + _left_out in _en[3]
+      and f"plot_measurement_number_{_kept.group(1)}_t_ha" not in _en[3] and len(_en[3]) <= B.BambooAI.AUX_HEAD_CHARS + 250
+      and B.BambooAI._aux_compact(1, "x.csv", "a, bb, ccc, dddd", room=8) == "1.\nPath: x.csv\nColumns (4): a, bb, ... [the first 2 are listed; read the file for the rest]" + _left_out
+      and B.BambooAI._aux_compact(1, "x.csv", "a, bb, ccc, dddd") == "1.\nPath: x.csv\nColumns (4): a, bb, ccc, dddd" + _left_out, (_en[3][:120], _en[3][-200:], len(_en[3])))
+with _mock.patch.object(B.BambooAI, "_aux_columns", return_value={}):
+    _unread = _hostn._auxiliary_block().split("AUXILIARY FILES", 1)[1].split("\n", 1)[1].split("\n\n")[1]
+check("where the names cannot be read the entry is the cut head, as before; _names_cut says where a head's cut falls",
+      _unread.startswith(f"2.\nPath: {_wn}\nHead:\n") and _unread.endswith("\n... [the head is cut here; read the file for the rest]") and "Columns" not in _unread
+      and _hostn._names_cut("1.\nPath: p\nHead:\n" + "n" * 3100 + "\nrow") is True and _hostn._names_cut("1.\nPath: p\nHead:\n" + "n" * 3100) is True
+      and _hostn._names_cut("1.\nPath: p\nHead:\nnames\n" + "r" * 3100) is False and _hostn._names_cut("1.\nPath: p\nError: " + "e" * 3100) is False, _unread[:120])
 check("the compact entry without the columns says to read the file", B.BambooAI._aux_compact(3, "x.csv", None) == "3.\nPath: x.csv\nColumns: read the file for them\n(the rows are left out to keep the prompt short; read the file for them)")
 # the rider profile (2026-10-16, docs/RIDER_PROFILE_DESIGN.md): its DATA entry is the columns, the count and a line assembled from
 # the file's own rows - the measurements and each sport group's thresholds, the rest counted - never a head of five of a settings file

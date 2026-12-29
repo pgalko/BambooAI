@@ -19,7 +19,7 @@ import time
 
 from analyst import tools
 from analyst.context import parse_context_scope
-from analyst.session import REPORT_EMPTY, _reads_like_report, answered_by_budget, parse_turn, result_records
+from analyst.session import REPORT_EMPTY, _exact_markers, _reads_like_report, answered_by_budget, parse_turn, result_records
 from bambooai import training
 from logger_config import get_logger
 
@@ -47,7 +47,8 @@ def read_as(text, turn, cut=False, declined=False):
         return ({"state": "lost", "valid": False, "notes": ["declined"] if declined else [why] + (["cut_at_length"] if cut else [])},
                 {"type": "none", "accepted_payload": None})
     # an action was taken: as written, or from a reply that broke the format - the report where the reply marked none among them
-    notes = [name for name, held in (("tool_call_form", parsed.tool_call), ("several_actions", parsed.more), ("unmarked_report", parsed.verb != turn.kind)) if held]
+    notes = [name for name, held in (("tool_call_form", parsed.tool_call), ("several_actions", parsed.more), ("unmarked_report", parsed.verb != turn.kind),
+                                     ("loose_marker", _exact_markers(text or "") != (text or "")), ("bare_cell", parsed.bare)) if held]
     payload = turn.text if turn.kind == "report" else parsed.arg if parsed.verb == turn.kind else None
     return {"state": "repaired" if notes else "valid", "valid": not notes, "notes": notes}, {"type": turn.kind, "accepted_payload": payload or None}
 

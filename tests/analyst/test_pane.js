@@ -512,6 +512,20 @@ check('a branch from a token (0425): where its own turns begin stands a card - t
   && same(Array.from(cardTk.querySelectorAll('.said')).map(x => x.textContent), ['" all" in place of " mostly"', '" mean\u21b5" in place of "<b>"']) && !cardTk.innerHTML.includes('<b>')
   && same(toldTk, [TK]) && pane4.querySelectorAll('.sp-hint').length === 1 && pane4.querySelector('.sp-kept') !== null, cardTk && cardTk.innerHTML);
 delete w.BranchUI;
+// a marker line written loosely is the marker, in the live text of a reply as it streams too (0434)
+w.paneRunStart({mode:'Quick', of:2, dollars:0.2});
+w.paneTurnStart({turn:1, of:2, seat:'Analyst', model:'m', chain_id:1788644999});
+const liveThink = () => Array.from(doc.body.querySelectorAll('.sp-turn.live .sp-think')).pop();
+const liveSeen = [];
+['###', 'STEP', '\n', 'I look first.', '\n###', 'NOTE', '\n- Question as understood: q\n', '###ACTION\n```python\nprint(1)\n```'].forEach(t => { w.paneToken(t); liveSeen.push(liveThink().textContent); });
+check('live: marker lines written loosely are the markers - the step is shown without its marker line once the word is there, and neither the note nor the cell is shown after ###NOTE',
+  liveSeen[1] === '' && liveSeen[3] === 'I look first.' && liveSeen[5].trim() === 'I look first.' && liveSeen[7].trim() === 'I look first.' && !liveSeen.slice(5).some(t => t.includes('#') || t.includes('Question') || t.includes('print')), JSON.stringify(liveSeen));
+w.paneTurnEnd({turn:1, kind:'cell', thinking:'I look first.', note:'- Question as understood: q', code:'print(1)', elapsed:1, cost:0});
+w.paneTurnStart({turn:2, of:2, seat:'Analyst', model:'m', chain_id:1788644999});
+w.paneToken('### STEP ###\nA sentence with ###NOTE in it stays.\nSo does ### Note\n###NOTE##\n- Question as understood: q');
+check('live: only a line that is a marker cuts the step - the word inside a sentence or in small letters does not; an exact marker reads as before',
+  liveThink().textContent === 'A sentence with ###NOTE in it stays.\nSo does ### Note\n', JSON.stringify(liveThink().textContent));
+w.paneTurnEnd({turn:2, kind:'report', thinking:'x', note:'- Question as understood: q', code:'', elapsed:1, cost:0});
 // every check above is printed and counted here (2026-11-15: the loop sat above the last checks, which then counted as passed whatever they found;
 // three of them read the first pane after the second had taken its place)
 let fails = 0; for (const [n, ok, d] of results) { console.log((ok ? '  ok   ' : '  FAIL ') + n + (ok ? '' : '  <- ' + (d || ''))); if (!ok) fails++; }
