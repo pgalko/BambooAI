@@ -144,6 +144,29 @@ TOOL_CALL_TAKEN = ("(Your last reply wrote its action as a tool call, and the ac
 # ... and of a reply that was a code block with no step, no note and no marker line (0434): the cell is taken, where the
 # turn was spent on "no valid action", and the reply is still told what a turn holds - a model left to send bare
 # blocks writes no note, and the strip, the reviewer and a follow-up's names all read the note
+# what a failed cell had printed before it raised, under its error (0435). The kernel read a step's print buffer only when
+# the step ended without error, so the output of a cell that ran thirty lines and failed on the thirty-third was lost;
+# the next prompt held the code and a line of error, and the cause was often in what had been printed (a table of one
+# column where five were meant). The block above it reads as it always did; this follows it. The end of the output,
+# nearest to the line that raised. BAMBOO_FAILED_OUTPUT=off leaves it out, so the two forms can be measured
+PRINTED_BEFORE = "WHAT IT PRINTED BEFORE THE ERROR (the cell was rolled back: none of this is a result, and the report takes no number from it):"
+FAILED_OUTPUT_CHARS = 2000
+FAILED_OUTPUT_SWITCH = "BAMBOO_FAILED_OUTPUT"
+
+
+def _printed_before(out: str) -> str:
+    """What stands under a failed cell's error in the next prompt: the label and the end of what the cell printed, from
+    the start of a line, with what was left out counted - or '' where it printed nothing, or the switch is off."""
+    text = (out or "").rstrip()
+    if not text.strip() or os.getenv(FAILED_OUTPUT_SWITCH, "").strip().lower() == "off":
+        return ""
+    if len(text) > FAILED_OUTPUT_CHARS:
+        at = text.find("\n", len(text) - FAILED_OUTPUT_CHARS) + 1
+        at = at if 0 < at < len(text) else len(text) - FAILED_OUTPUT_CHARS
+        text = f"... [the first {at:,} characters are left out]\n" + text[at:]
+    return f"{PRINTED_BEFORE}\n{text}"
+
+
 BARE_CELL_TAKEN = ("(Your last reply was a code block alone, and it was taken as the cell. A reply has its step, its note and its "
                    "action, each under its marker line: reply in the turn format, and write the note this turn.)")
 # the report turn's effort (2026-10-18): the analysis is done and every number is in view - the report is writing. At the
@@ -1256,6 +1279,9 @@ class Session:
                         tools.run_prelude(self.kernel, self.kernel_prelude)      # ... and the document objects
                         extra = ("YOUR LAST CELL FAILED - it was rolled back, nothing it defined persists:\n"
                                  f"```python\n{action.arg.rstrip()}\n```\nERROR:\n{tools.condense_error(err, code=action.arg)}")
+                        printed = _printed_before(out)
+                        if printed:                                # under the error, one blank line between
+                            extra = extra.rstrip("\n") + "\n\n" + printed
                 if turn.cell_no is None:
                     # a cell that failed and one that was not run count alike, in a row (0431: only the failed ones did, and
                     # nothing but the turns' limit ended a run of cells that draw)

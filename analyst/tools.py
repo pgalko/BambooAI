@@ -21,7 +21,8 @@ def run_cell(kernel, code: str) -> Tuple[str, str, List[dict], List[dict], dict]
     """Run one cell. Returns (stdout, error, figures, results, reach) - the results being the records the kernel kept
     for each RESULT(...) call (2026-10-06), reach the kernel's record of what the cell touched outside the data and
     the restricted word it was refused for, {"reaches": [...], "refused": ""} (2026-10-28; an older kernel gives
-    neither). A failed cell is rolled back by the kernel; nothing of it survives except the traceback we show."""
+    neither). A failed cell is rolled back by the kernel; nothing of it survives except the traceback we show and what
+    it had printed before it raised (0435; a kernel older than that returns no output for it)."""
     stdout, error, plots = kernel.execute(code)
     reach = {"reaches": list(getattr(kernel, "last_reaches", []) or []), "refused": str(getattr(kernel, "last_refused", "") or "")}
     return shown(stdout), (error or ""), list(plots or []), list(getattr(kernel, "last_results", []) or []), reach

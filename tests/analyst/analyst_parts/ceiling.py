@@ -88,6 +88,60 @@ check("bare cell: later in a run the note before it is carried on and shown; a b
       _rbm.turns[2].note == NOTE and _rbm.turns[2].thinking == "" and "YOUR NOTE (as you last wrote it):\n" + NOTE in _bp[3]
       and _failed_block in _bp[3] and _bp[3].index(_failed_block) < _bp[3].index(BARE_CELL_TAKEN) and _bp[3].split(BARE_CELL_TAKEN, 1)[1].startswith("\n\nTASK: turn 4;")
       and "- turn 3, after cell 2: print(undefined_name)  ->  NameError" in _bp[3], _bp[3][-700:])
+# ---- what a failed cell printed before it raised is shown under its error (0435) ----
+from analyst.session import PRINTED_BEFORE, FAILED_OUTPUT_CHARS
+from analyst.render import _cell_html as _cell_view
+from analyst.session import evidence_text as _evidence
+from unittest import mock as _mock
+_fo_cells = ["t = df.groupby('arm')['x'].mean()\nprint('the table')\nprint(t.round(2).to_string())\nRESULT('groups', len(t))\nprint(t['no such arm'])\nprint('never')",
+             "for i in range(400):\n    print('row', i, 'of the long table')\nundefined_name",
+             "undefined_name\nprint('never')"]
+def _fo_run(name):
+    seen = []
+    def llm(system, user, **hints):
+        if system.startswith("You are drawing the figures"): return "NONE", {"cost": 0}
+        seen.append(user)
+        k = len(seen) - 1
+        if k < len(_fo_cells):
+            return "###STEP###\ns\n###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\n" + _fo_cells[k] + "\n```", {"cost": 0.01}
+        return "###STEP###\ndone\n###NOTE###\n" + NOTE + "\n###ACTION###\nREPORT\n## r\n\nNothing was established.", {"cost": 0.01}
+    kk = PersistentKernel(df=df)
+    try:
+        nb = Notebook(name)
+        return Session(kk, nb, llm, data_description="d").run("q", budget=Budget(turns=8, dollars=1.0, review_every=0)), seen, nb
+    finally:
+        kk.cleanup()
+_fo, _fp, _fo_nb = _fo_run("tprinted")
+_fo_block = "YOUR LAST CELL FAILED - it was rolled back, nothing it defined persists:\n```python\n" + _fo_cells[0] + "\n```\nERROR:\n"
+_fo_tail = _fp[1].split(PRINTED_BEFORE + "\n", 1)[1].split("\n\nTASK:", 1)[0] if PRINTED_BEFORE in _fp[1] else ""
+check("failed output: the prompt after a cell that printed and then raised shows, under the failed cell's block as it always reads, one labelled line and what the cell had printed up "
+      "to the line that raised - not what came after it; the turn keeps the output whole",
+      _fo.turns[0].error and _fo.turns[0].cell_no is None and _fo.turns[0].stdout.startswith("the table\n") and "RESULT: groups: " in _fo.turns[0].stdout
+      and "never" not in _fo.turns[0].stdout and _fp[1].count(_fo_block) == 1 and 0 <= _fp[1].find(_fo_block) < _fp[1].find("\n\n" + PRINTED_BEFORE + "\n") and "\n\n\n" + PRINTED_BEFORE not in _fp[1]
+      and _fo_tail == _fo.turns[0].stdout.rstrip() and "rolled back" in PRINTED_BEFORE and "result" in PRINTED_BEFORE, (_fo.turns[0].stdout[:80], _fp[1][-500:]))
+check("failed output: what a rolled-back cell printed is no result - its RESULT line is not among the results so far, the turn holds no record of it, and it is no evidence for a report",
+      _fo.turns[0].results == [] and "RESULTS SO FAR" not in _fp[1] and _fp[1].count("RESULT: groups: ") == 1 and _fp[1].find("RESULT: groups: ") > _fp[1].find(PRINTED_BEFORE) >= 0
+      and _fo.cells() == [] and "groups" not in "".join(_evidence(c) for c in Notebook.path_cells(_fo_nb, _fo.id)), _fp[1][-300:])
+_fo_long = (_fp[2].split(PRINTED_BEFORE + "\n", 1) + [""])[1].split("\n\n", 1)[0]
+_left = re.match(r"\.\.\. \[the first ([\d,]+) characters are left out\]\n", _fo_long)
+check("failed output: a long output is shown by its end - at most %d characters, from the start of a line, the count of what is left out above it; the turn keeps it whole; "
+      "the count of attempts in a row follows as before" % FAILED_OUTPUT_CHARS,
+      _left is not None and _fo_long.endswith("row 399 of the long table") and len(_fo_long) - _left.end() <= FAILED_OUTPUT_CHARS
+      and _fo_long[_left.end():].startswith("row ") and int(_left.group(1).replace(",", "")) + len(_fo_long) - _left.end() == len(_fo.turns[1].stdout.rstrip())
+      and _fo.turns[1].stdout.count("\n") == 400 and _fp[2].split(_fo_long, 1)[1].startswith("\n\n2 attempts in a row have failed."), (_fo_long[:90], len(_fo_long)))
+check("failed output: a cell that raised before it printed anything is shown exactly as before - no label, nothing after the error",
+      PRINTED_BEFORE not in _fp[3] and _fo.turns[2].stdout == "" and "YOUR LAST CELL FAILED" in _fp[3] and "3 attempts in a row have failed." in _fp[3], _fp[3][-300:])
+with _mock.patch.dict(os.environ, {"BAMBOO_FAILED_OUTPUT": "off"}):
+    _fo_off, _fp_off, _ = _fo_run("tprintedoff")
+check("failed output: with BAMBOO_FAILED_OUTPUT=off the prompts are as they were before - not a word of the output - while the turn still keeps it, for the record",
+      not any(PRINTED_BEFORE in u or "RESULT: groups: " in u for u in _fp_off) and _fp_off[1].split(_fo_block, 1)[1].split("\n\nTASK:", 1)[0].rstrip("\n") == _fp[1].split(_fo_block, 1)[1].split("\n\n" + PRINTED_BEFORE, 1)[0]
+      and _fo_off.turns[0].stdout == _fo.turns[0].stdout, _fp_off[1][-300:])
+_fo_html, _fo_plain = _cell_view(_fo.turns[0], 0), _cell_view(_fo.turns[2], 2)
+check("failed output: the Investigation tab shows it under the failed cell's error, whole, as its own fold; a failed cell that printed nothing has the error alone",
+      _fo_html.count('<span class="nb-out-label">Error</span>') == 1 and _fo_html.count('<span class="nb-out-label">Printed before the error</span>') == 1
+      and _fo_html.find("Printed before the error") > _fo_html.find(">Error<") >= 0 and "RESULT: groups: " in _fo_html and "the table" in _fo_html
+      and _fo_html.count('<details class="nb-out nb-out--before">') == 1 and ".nb-out--before .nb-out-label" in open(os.path.join(ROOT, "web_app", "static", "css", "tabs.css")).read()
+      and "Printed before the error" not in _fo_plain and ">Error<" in _fo_plain, _fo_html[-400:])
 # ---- the failure ceiling: five failed cells in a row force the report ----
 LOOP = ["###NOTE###\n" + NOTE + "\n###ACTION###\nCELL\n```python\nundefined_thing + %d\n```" % i for i in range(9)]
 seen_loop = {"n": 0, "halt_seen": False, "prompts": []}

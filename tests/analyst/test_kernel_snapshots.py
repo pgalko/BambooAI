@@ -557,6 +557,17 @@ check("rehydrate: it stops at the cell that fails, whose record keeps the state 
       n == 1 and "cell 5 failed on replay" in err and [t.snap for t in more] == [f"{k.uid}:{k.last_step}", "old:5", ""], [t.snap for t in more])
 k.cleanup()
 
+# what a step printed before it raised comes back with the error (0435)
+kf = PersistentKernel(df=frame())
+kf.execute("base = 1")
+_before = kf.last_step
+_pr = kf.execute("kept_here = 41\nprint('rows read:', 3)\nRESULT('n', 3)\nprint('the table')\nundefined_name\nprint('never')")
+check("a step that raises hands back what it had printed up to then, with the error - and is rolled back all the same: no step added, nothing it defined left, no record of its RESULT",
+      (_pr[0] or "").startswith("rows read: 3\nRESULT: n: +3") and _pr[0].endswith("\nthe table\n") and _pr[0].count("\n") == 3 and "NameError" in _pr[1] and "never" not in _pr[0] and kf.last_step == _before == 1 and kf.last_results == []
+      and "NameError" in (kf.execute("print(kept_here)")[1] or "") and kf.execute("print(base)")[:2] == ("1\n", None), (_pr[0], (_pr[1] or "")[-120:]))
+check("a step that raises before it prints hands back no output, as before; a step that ends well, its output as before",
+      kf.execute("undefined_name\nprint('never')")[0] is None and kf.execute("print('fine')")[:2] == ("fine\n", None), kf.execute("undefined_name")[0])
+kf.cleanup()
 n_fail = sum(1 for _, ok in results if not ok)
 print(f"\n{len(results) - n_fail} passed, {n_fail} failed")
 sys.exit(1 if n_fail else 0)

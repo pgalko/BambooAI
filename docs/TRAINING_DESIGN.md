@@ -606,7 +606,7 @@ shortened and wrapped for reading:
 | `action.accepted_payload` | What BambooAI took from the reply: the code, the cell numbers, the query, the question, or the report |
 | `execution.status` | `success`; `error`: the cell failed and was rolled back; `refused`: the executor refused a restricted operation; `skipped`: not run, as a cell that draws a figure during the analysis, or a search past its limit. `null` where the action runs nothing |
 | `execution.state_committed` | Whether what the cell made stays in the kernel |
-| `execution.stdout` | What the cell printed, or what a `show`, `names`, `search` or `read` returned: whole, as BambooAI's own notebook keeps it. That is more than the next prompt shows of it. `truncated` is true only at the notebook's guard of 2,000,000 characters |
+| `execution.stdout` | What the cell printed, or what a `show`, `names`, `search` or `read` returned: whole, as BambooAI's own notebook keeps it. For a cell that failed, what it printed before the error (from 0435 and executor image v81 on; empty before), of which the next prompt shows the end. That is more than the next prompt shows of it. `truncated` is true only at the notebook's guard of 2,000,000 characters |
 | `execution.logged_results` | The `RESULT(...)` lines the cell recorded |
 | `infra_error` | `null`, or `{category, message}`. Categories: `model_unreachable`, `provider_error`, `executor_unreachable`, `time_limit`, `dataset_changed`, `internal` |
 | `token_capture` | Section 14 |

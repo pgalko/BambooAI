@@ -80,6 +80,9 @@ try:
     check("executor: DS.save writes under datasets/<user>/generated, /cache/inspect lists it under generated_datasets, and the download route serves it (the Dataset cache's Generated section, 2026-10-06)",
           "DATASET: Merged_laps.csv - 3 rows x " in (out8.get("stdout") or "") and [d["filename"] for d in listing] == ["Merged_laps.csv"] and served.status_code == 200
           and served.data.decode().splitlines()[0].startswith("a,"), (r2, out8.get("stdout"), out8.get("error"), listing, served.status_code))
+    out_f = (c.post("/kernel/execute", json={"session_id": sid2, "code": "print('the table')\nRESULT('n', 3)\nundefined_name\nprint('never')"}).get_json() or {})
+    check("executor: a step that raises returns what it had printed up to then beside the error, and no RESULT record (0435: the output came back empty)",
+          (out_f.get("stdout") or "").startswith("the table\nRESULT: n: +3") and (out_f.get("stdout") or "").count("\n") == 2 and "NameError" in (out_f.get("error") or "") and not out_f.get("results"), out_f)
     out9 = (c.post("/kernel/execute", json={"session_id": sid2, "code": "DS.save('a note', 'notes.txt')\nDS.save(df.head(3), 'laps.json')"}).get_json() or {})
     pv_txt = c.post("/cache/preview_aux", json={"file_path": os.path.join("datasets", "u9", "generated", "notes.txt"), "user_id": "u9"}).get_json() or {}
     pv_json = c.post("/cache/preview_aux", json={"file_path": os.path.join("datasets", "u9", "generated", "laps.json"), "user_id": "u9"}).get_json() or {}

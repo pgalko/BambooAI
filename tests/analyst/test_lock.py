@@ -171,7 +171,7 @@ check("what is not there, and what is not under datasets/, is not handed out; th
                                                                     {"path": "../" + os.path.basename(BASE) + "/outside.txt"}, {"path": os.path.join(BASE, "outside.txt")}, {})] == [404] * 6
       and c.post("/cache/export", query_string={"df_id": "frame-1"}).status_code == 405 and sorted(m["df_id"] for m in E.df_cache.get_all_metadata()) == held_before
       and E.df_cache.get("frame-1").equals(stands))
-check("the executor's build is v80, and says what it brought", " v80 (" in E.EXECUTOR_BUILD and "/cache/export" in E.EXECUTOR_BUILD and " v80 (" in c.get("/health").get_json().get("build", ""))
+check("the executor's build says what v80 brought, the route, and stands at v81", " v81 (" in E.EXECUTOR_BUILD and "/cache/export" in E.EXECUTOR_BUILD and " v81 (" in c.get("/health").get_json().get("build", ""))
 
 
 def free_port():

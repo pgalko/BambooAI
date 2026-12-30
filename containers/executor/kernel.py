@@ -1349,6 +1349,7 @@ for _line in sys.stdin:
         _source_fp = _source_fingerprint()         # before the first cell can change the frame
     _stdout = None
     _error = None
+    _buf = io.StringIO()          # what the step prints: read when it ends - and when it raises (0435: it was left unread)
     _step_no = _req.get("step")
     _before = {_k: id(_v) for _k, _v in G.items()
                if not _k.startswith("_") and not _ALIAS_RE.match(_k)}
@@ -1356,7 +1357,6 @@ for _line in sys.stdin:
         with open(_code_path, "r", encoding="utf-8") as _f:
             _user_code = _f.read()
         G["_CURRENT_CODE"] = _user_code
-        _buf = io.StringIO()
         plt.close("all")
         G["_IN_CELL"] = True
         with redirect_stdout(_buf):
@@ -1369,6 +1369,8 @@ for _line in sys.stdin:
                 _stdout = (_stdout.rstrip("\n") + "\n" if _stdout else "") + _warn + "\n"
     except Exception:
         _error = traceback.format_exc()
+        if _stdout is None:
+            _stdout = _buf.getvalue() or None      # what the step had printed before it raised
     finally:
         G["_IN_CELL"] = False
         plt.close("all")

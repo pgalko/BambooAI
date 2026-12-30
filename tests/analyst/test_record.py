@@ -657,6 +657,9 @@ check("a reply with a marker line written loosely is one BambooAI repaired - the
 check("a reply that was one python block and nothing else, taken as the cell, is repaired too, with a note of its own",
       R.read_as("```python\nprint(1)\n```", Turn(kind="cell", code="print(1)")) == ({"state": "repaired", "valid": False, "notes": ["bare_cell"]}, {"type": "cell", "accepted_payload": "print(1)"}),
       R.read_as("```python\nprint(1)\n```", Turn(kind="cell", code="print(1)")))
+_ft = Turn(kind="cell", code="print('the table')\nundefined_name", stdout="the table\n", error="Traceback (most recent call last):\nNameError: name 'undefined_name' is not defined")
+check("a failed step's record holds what the cell printed before the error (0435), beside the error's kind and message",
+      (lambda e: (e["status"], e["stdout"], e["error_type"], e["state_committed"]))(R.execution(_ft)) == ("error", "the table\n", "NameError", False), R.execution(_ft))
 HOST.cleanup()
 n_fail = sum(1 for _, ok in results if not ok)
 print(f"\n{len(results) - n_fail} passed, {n_fail} failed")

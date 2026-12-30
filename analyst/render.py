@@ -85,6 +85,11 @@ def _cell_html(turn: Turn, index: int) -> str:
         parts.append(f'<details class="nb-out nb-out--error"><summary><span class="nb-chevron"></span>'
                      f'<span class="nb-out-label">Error</span><span class="nb-out-peek">{last}</span></summary>'
                      f'<pre class="nb-out-body">{_pre(tail)}</pre></details>')
+        out = turn.stdout or ""                  # what it had printed before it raised (0435)
+        if out.strip():
+            parts.append(f'<details class="nb-out nb-out--before"><summary><span class="nb-chevron"></span>'
+                         f'<span class="nb-out-label">Printed before the error</span><span class="nb-out-peek">{_first_line(out, 110)}</span>'
+                         f'<span class="nb-cell-meta">{len(out):,} chars</span></summary><pre class="nb-out-body">{_pre(out)}</pre></details>')
     else:
         out = turn.stdout or ""
         peek = _first_line(out, 110) or "(no output)"

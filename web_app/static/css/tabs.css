@@ -121,6 +121,9 @@
 .briefing-content details[open] > summary .nb-chevron { transform: rotate(90deg); }
 .briefing-content .nb-out-label { color: var(--accent-color); white-space: nowrap; }
 .briefing-content .nb-out--error .nb-out-label { color: var(--error-color); }
+/* what a failed cell printed before it raised (0435): no result, so no accent; the error's fold above joins it squarely */
+.briefing-content .nb-out--before .nb-out-label { color: var(--text-tertiary); }
+.briefing-content details.nb-out:has(+ details.nb-out) { border-radius: 0; }
 .briefing-content .nb-out--restricted { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; font-size: 12px; color: var(--text-tertiary); font-style: italic; }
 .briefing-content .nb-out--restricted .nb-out-label { color: var(--c-kernel); font-style: normal; }
 .briefing-content .nb-out-peek { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Courier New', Courier, monospace; color: var(--text-tertiary); }
